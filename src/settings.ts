@@ -82,6 +82,7 @@ export class PracticeSettings extends PluginSettingTab {
     const { config: s, t } = this.plugin
     const save = (index = false, rebuild = false) => this.plugin.run(() => this.plugin.settingsChanged(index, rebuild))
     const row = (en: string, zh: string) => new Setting(root).setName(t(en, zh))
+    const heading = (en: string, zh: string) => new Setting(root).setName(t(en, zh)).setHeading()
     const issue = (input: HTMLInputElement | HTMLTextAreaElement, message: string, saved: string) => {
       const setting = input.closest('.setting-item')!
       if (setting.querySelector('.cp-field-error')) return
@@ -131,7 +132,7 @@ export class PracticeSettings extends PluginSettingTab {
     const scheduled = this.plugin.scheduledRules
     const baseline = queueRules(scheduled?.rules ?? s)
     const draft = this.draft ??= { ...baseline }
-    row('Daily queue rules', '每日出题规则').setHeading().setDesc(scheduled
+    heading('Daily queue rules', '每日出题规则').setDesc(scheduled
       ? t('Editing the rules scheduled for ' + scheduled.from + '.', '正在编辑将于 ' + scheduled.from + ' 生效的规则。')
       : t('Edit the rules together, then save. Changes apply tomorrow by default.', '改完后统一保存，默认明天生效。'))
     let saveButton: ButtonComponent | undefined
@@ -217,9 +218,9 @@ export class PracticeSettings extends PluginSettingTab {
       })
       updateSave()
     })
-    row('Review status', '复习状态').setHeading()
+    heading('Review status', '复习状态')
     numeric('stableDays', 'Stable after this review interval (days)', '达到稳固的复习间隔（天）', 1, 180)
-    row('Templates', '模板').setHeading()
+    heading('Templates', '模板')
     for (const [key, en, zh] of [['practice', 'Practice prompt', '练习提示词'], ['mock', 'Mock interview prompt', '模拟面试提示词']] as const) {
       const setting = row(en, zh).setDesc('{{title}} · {{id}} · {{path}} · {{url}} · {{date}}')
       setting.settingEl.addClass('cp-template')
