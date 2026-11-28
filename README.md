@@ -4,7 +4,7 @@ Practice coding problems and schedule reviews from your own Markdown notes. Each
 
 ## Quick start
 
-1. Download **main.js**, **manifest.json** and **styles.css** from the same GitHub release. Create the folder `.obsidian/plugins/coding-practice/` inside your vault and place all three files there. Restart Obsidian, enable community plugins and turn on **Coding Practice**. [Release downloads](https://github.com/daniellaah/ObsidianCodingPractice/releases)
+1. In Obsidian, open **Settings → Community plugins → Browse** and search for **Coding Practice** by Bo Gao. Select **Install**, then **Enable**. You can also open the install dialog from the [community directory](https://community.obsidian.md/plugins/coding-practice).
 2. Open **Coding Practice: Open practice workbench** from the command palette, or click the code icon in the ribbon. Check the destination folder and select **Import 250 problems**. This one-time action works offline and creates Blind 75, NeetCode 150 and NeetCode 250 together. New vaults use `Coding/Problems`.
 3. Open the first problem, practice, then select **Good** or press **3**. Your rating is saved in the note's `practice_log`. Select **Undo** to reverse the rating. From **Library → Add problem** you can add another problem by URL.
 4. Before upgrading, back up the problem folder and the plugin's `data.json`. This preserves both your notes and queue preferences. Reinstalling an earlier bundle alone cannot restore edits made to notes.
@@ -20,6 +20,8 @@ Practice coding problems and schedule reviews from your own Markdown notes. Each
 ![空 Vault 导入三张题单后的题库](docs/starter-library.png)
 
 ## 开始练习
+
+在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Coding Practice**，选择 Bo Gao 发布的插件，点击 **安装** 并 **启用**。也可以从[社区目录](https://community.obsidian.md/plugins/coding-practice)打开安装页。
 
 1. 安装并启用插件，打开空工作台，点击 **导入 250 道题**。插件会在题库目录里一次建立 Blind 75、NeetCode 150、NeetCode 250 的全部题目，重合题共用一篇笔记。导入可离线完成，每日练习仍按你的配额安排。新安装默认目录为 `Coding/Problems`；已配置的目录或已有的旧默认目录会继续使用，可在导入前通过设置更换。已有题库或导入中断时，可运行命令 **导入全部三个内置题单** 补齐缺少的题目和题单标签。之后用 **新增题目** 按链接扩充题库。
 2. 用命令 **打开练习工作台**、功能区的代码图标或状态栏的剩余题数打开工作台。练习页默认收起队列，直接打开今日首道待练题。顶部显示当天进度，点击「练习队列」会在卡片位置显示队列，可换题、调序或跳过，点「返回练习」继续当前题。卡片显示来源、题号和题名。点击 **在 LeetCode 练习**（或其他来源的原题链接）前往练习平台，返回工作台继续当前题。通过 **打开笔记** 在对应 Markdown 中记录思路和反馈，也可以让 Agent 整理进去。无外链时，打开笔记是主操作。
@@ -97,7 +99,7 @@ practice_log:
 
 ## 开发与部署
 
-使用 Node.js 24。常规安装直接下载同一 Release 的三个附件。开发部署脚本会复制这三个文件；若目标 Vault 的 Git 规则忽略插件的 `data.json`，脚本还会在目标 Vault 的 `.gitignore` 追加一条例外规则。
+使用 Node.js 24。手动安装时，从同一 GitHub Release 下载 `main.js`、`manifest.json` 和 `styles.css`，放入 Vault 的 `.obsidian/plugins/coding-practice/`，重启 Obsidian 并启用插件。开发部署脚本会复制这三个文件；若目标 Vault 的 Git 规则忽略插件的 `data.json`，脚本还会在目标 Vault 的 `.gitignore` 追加一条例外规则。[Release 下载](https://github.com/daniellaah/ObsidianCodingPractice/releases)
 
 ```sh
 npm ci
