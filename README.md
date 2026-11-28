@@ -1,6 +1,12 @@
 # Coding Practice for Obsidian
 
-Practice coding problems and schedule reviews from your own Markdown notes. Each problem has one note across all its study lists. The workbench is available in English and Chinese on Obsidian desktop 1.10.3 or later.
+Import Blind 75, NeetCode 150 and NeetCode 250 together. The lists share 250 Markdown notes, one per problem. Rate an attempt in your daily queue and the workbench schedules your next review.
+
+[Install from the Obsidian community directory](https://community.obsidian.md/plugins/coding-practice) · [中文使用指南](#中文使用指南)
+
+![The Coding Practice library in Obsidian after importing all three study lists](docs/starter-library.png)
+
+Available in English and Chinese on Obsidian desktop 1.10.3 or later.
 
 ## Quick start
 
@@ -16,8 +22,6 @@ Practice coding problems and schedule reviews from your own Markdown notes. Each
 ## 中文使用指南
 
 在 Obsidian 里打开一道题，完成练习后直接评级。插件把评级记入题目笔记的 `practice_log` 属性，并据此安排下一次复习。笔记正文保留你和 AI 陪练写下的内容。插件读取旧版评级和面试来源，写入练习数据时只更新笔记属性。当前版本支持 Obsidian 1.10.3 及以上的桌面版。
-
-![空 Vault 导入三张题单后的题库](docs/starter-library.png)
 
 ## 开始练习
 
@@ -98,6 +102,8 @@ practice_log:
 每道题的评级记录（`practice_log`）和暂停状态保存在题目笔记的属性中，练习内容保存在正文中。插件会为新增或编辑过的题目补齐可从 `practice_log` 重算的属性。设置、当日手动加题、跳过名单和队列顺序保存在 Vault 的 `.obsidian/plugins/coding-practice/data.json`。
 
 ## 开发与部署
+
+日常贡献、版本 PR、发布标签和升级验收步骤见[维护指南](CONTRIBUTING.md)。
 
 使用 Node.js 24。手动安装时，从同一 GitHub Release 下载 `main.js`、`manifest.json` 和 `styles.css`，放入 Vault 的 `.obsidian/plugins/coding-practice/`，重启 Obsidian 并启用插件。开发部署脚本会复制这三个文件；若目标 Vault 的 Git 规则忽略插件的 `data.json`，脚本还会在目标 Vault 的 `.gitignore` 追加一条例外规则。[Release 下载](https://github.com/daniellaah/ObsidianCodingPractice/releases)
 
