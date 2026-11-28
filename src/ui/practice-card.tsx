@@ -1,0 +1,40 @@
+import { useSyncExternalStore } from 'react'
+import { ArrowUpRight, CodeXml, FileText } from 'lucide-react'
+import { Keymap } from 'obsidian'
+import type CodingPlugin from '../main'
+import { RATINGS, reviewAfter, type Problem, type Rating } from '../model'
+import { ratingDescription, ratingLabel } from '../strings'
+import { Button } from './controls'
+
+export function PracticeCard({ plugin, problem, openNote, rate }: {
+  plugin: CodingPlugin; problem: Problem; openNote: (newTab: boolean) => void; rate: (rating: Rating) => void
+}) {
+  const { t, locks } = plugin
+  const busy = useSyncExternalStore(locks.subscribe, () => locks.busy(problem.id))
+  const day = plugin.day()
+  const last = problem.attempts.filter(attempt => attempt.date === day).at(-1)
+  const platform = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
+  const action = problem.source === 'custom' ? t('Open original problem', '打开原题') : t('Practice on ' + platform, '在 ' + platform + ' 练习')
+  return <>
+    <div className="cp-card-face">
+      <div className="cp-card-source"><CodeXml aria-hidden="true"/>{platform}
+        {problem.number !== null && <span>#{problem.number}</span>}</div>
+      <h2 className="cp-title">{problem.title}</h2>
+      <div className="cp-toolbar">
+        {problem.url && <a className="cp-button cp-card-primary" href={problem.url} target="_blank" rel="noopener noreferrer">{action}<ArrowUpRight/></a>}
+        <Button className={problem.url ? undefined : 'cp-card-primary'} variant={problem.url ? 'ghost' : 'default'}
+          onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText/>{t('Open note', '打开笔记')}</Button>
+      </div>
+    </div>
+    <div className="cp-rating-bar" aria-busy={busy}>
+      {last && <p className="cp-rated-today">{t('Rated today', '今天已评')} · {ratingLabel(last.rating,t)} · {t('Rating again adds a record.', '再次评级将追加一条记录。')}</p>}
+      <details className="cp-rating-guide"><summary>{t('How did this attempt go?', '本次完成情况与评级说明')}</summary>
+        <dl>{RATINGS.map(r => <div key={r}><dt>{ratingLabel(r,t)}</dt><dd>{ratingDescription(r,t)}</dd></div>)}</dl>
+      </details>
+      <div className="cp-ratings" role="group" aria-label={t('Practice rating', '练习评级')}>{RATINGS.map((rating, i) =>
+        <Button key={rating} data-rating={rating} title={ratingDescription(rating, t)} aria-description={ratingDescription(rating, t)} disabled={busy} className="cp-rate" aria-keyshortcuts={String(i + 1)}
+          onClick={e => { if (e.detail <= 1) rate(rating) }}><span>{ratingLabel(rating, t)}<small>{reviewAfter(problem.attempts, day, rating).interval}{t('d later',' 天后')}</small></span><kbd aria-hidden="true">{i + 1}</kbd></Button>
+      )}</div>
+    </div>
+  </>
+}

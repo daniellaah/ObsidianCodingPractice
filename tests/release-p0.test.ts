@@ -1,0 +1,178 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import type { App, PluginManifest, TFile } from 'obsidian'
+import { parse } from 'yaml'
+import CodingPlugin, { type RatingReceipt } from '../src/main'
+import { addProblem } from '../src/add'
+import { splitNote } from '../src/storage'
+
+vi.mock('obsidian', async () => ({
+  Plugin: class {
+    addStatusBarItem() { return { createEl: () => ({ addClass() {}, setText() {}, setAttribute() {} }) } }
+    registerDomEvent() {} registerView() {} addSettingTab() {} addRibbonIcon() {} addCommand() {} registerEvent() {} registerInterval() {}
+  },
+  TFile: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {},
+  Notice: class { setMessage() {} hide() {} }, parseYaml: (await import('yaml')).parse,
+  debounce: () => Object.assign(() => {}, {cancel() {}}), getLanguage: () => 'en',
+}))
+
+const oldBody = '# Practice History\n## 2026-01-04\n- Source: `historical_backfill`\n- Coding rating: `good`\n'
+const note = (props: string, body = 'My solution\n') => '---\ntitle: Test\nother: "007" # keep\n' + props + '---\n' + body
+const props = (text: string) => parse(splitNote(text)!.yaml)
+function fixture() {
+  const files = new Map<string, { file: TFile; text: string }>()
+  function put(path: string, text: string) {
+    const file = files.get(path)?.file ?? { path } as TFile
+    files.set(path, { file, text })
+  }
+  let failedPath = ''
+  let saved = { logMigrated: true, settings: { folder: 'Empty', fields: { practice_log: 'ratings' } } }
+  const app = {
+    vault: {
+      on() {},
+      getMarkdownFiles: () => [...files.values()].map(x => x.file),
+      cachedRead: async (file: TFile) => files.get(file.path)!.text,
+      getFileByPath: (path: string) => files.get(path)?.file,
+      process: async (file: TFile, edit: (before: string) => string) => {
+        if (failedPath === file.path) throw Error('read only')
+        const text = edit(files.get(file.path)!.text)
+        put(file.path, text)
+        return text
+      },
+      getFolderByPath: () => ({}),
+      getAbstractFileByPath: (path: string) => files.get(path)?.file,
+      create: async (path: string, text: string) => {
+        if (files.has(path)) throw Error('duplicate path')
+        put(path, text)
+      },
+    },
+    workspace: { on() {}, onLayoutReady() {}, getLeavesOfType: () => [] },
+    metadataCache: { on() {} },
+  } as unknown as App
+  async function start() {
+    vi.stubGlobal('document', { createDocumentFragment: () => ({ createDiv: () => ({ createEl: () => ({}) }) }) })
+    vi.stubGlobal('window', { setTimeout, setInterval: () => 0 })
+    const plugin = new CodingPlugin(app, {} as PluginManifest)
+    plugin.app = app
+    plugin.loadData = async () => saved
+    plugin.saveData = async value => { saved = structuredClone(value) }
+    await plugin.onload()
+    await plugin.settingsChanged(true, false)
+    return plugin
+  }
+  return { files, put, start, read: (path: string) => files.get(path)!.text, fail: (path: string) => { failedPath = path } }
+}
+afterEach(() => vi.unstubAllGlobals())
+
+it('appends to a mapped scalar rating, rebuilds two entries after restart and undoes to the exact previous note', async () => {
+  const v = fixture(), path = 'Empty/scalar.md'
+  v.put(path, note('problem_id: custom:x\nratings: "2026-11-20 10:00 good"\n'))
+  const plugin = await v.start(), before = v.read(path)
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'hard', r => { receipt = r })
+  expect(props(v.read(path)).ratings).toHaveLength(2)
+  expect(props(v.read(path)).ratings[0]).toBe('2026-11-20 10:00 good')
+  expect((await v.start()).problems()[0].attempts).toHaveLength(2)
+  await receipt.undo()
+  expect(v.read(path)).toBe(before)
+})
+
+it('migrates individual notes after an empty start, retries failed writes, and preserves a mixed note', async () => {
+  const v = fixture()
+  const a = 'Old/a.md', b = 'Old/b.md', c = 'Old/c.md'
+  v.put(a, note('problem_id: custom:a\n', oldBody))
+  v.put(b, note('problem_id: custom:b\n', oldBody))
+  v.put(c, note('problem_id: custom:c\nratings: ["2026-04-15 easy", "keep unknown"]\n', oldBody))
+  const plugin = await v.start()
+  plugin.config.folder = 'Old'
+  v.fail(b)
+  await plugin.settingsChanged(true, false)
+  expect(props(v.read(a)).ratings).toEqual(['2026-01-04 good backfill'])
+  expect(v.read(a)).toContain('other: "007" # keep')
+  expect(props(v.read(b)).ratings).toBeUndefined()
+  const first = v.read(a)
+  v.fail('')
+  await v.start()
+  await v.start()
+  expect(v.read(a)).toBe(first)
+  expect(props(v.read(b)).ratings).toEqual(['2026-01-04 good backfill'])
+  expect(props(v.read(c)).ratings).toEqual(['2026-04-15 easy', 'keep unknown'])
+  expect(splitNote(v.read(b))!.body).toBe(oldBody)
+})
+
+it('holds duplicate, missing and mismatched identities out of queues, ratings and the starter import', async () => {
+  const v = fixture()
+  const a = 'Empty/One.md', b = 'Empty/Copy.md'
+  const url = 'source: https://leetcode.cn/problems/two-sum/\n'
+  v.put(a, note('problem_id: leetcode:1\n' + url))
+  v.put('Empty/Other.md', note('problem_id: custom:ok\n'))
+  const plugin = await v.start(), original = plugin.problems().find(p => p.id === 'leetcode:1')!
+  v.put(b, v.read(a))
+  await plugin.settingsChanged(true, false)
+  expect(plugin.problems().map(p => p.id)).toEqual(['custom:ok'])
+  await expect(plugin.rate(original,'hard')).rejects.toThrow()
+  expect(await plugin.addToQueue(original.id)).toBe(0)
+  await expect(addProblem(plugin, {
+    url: 'https://leetcode.com/problems/two-sum/', title: '', difficulty: '', companies: [], queue: true,
+  })).rejects.toThrow('Check problem identity')
+  v.files.delete(b)
+  for (const id of ['', 'problem_id: leetcode:2\n']) {
+    v.put(a, note(id + url + 'ratings: ["2026-03-01 easy"]\n'))
+    await plugin.settingsChanged(true, false)
+    expect(plugin.problems().map(p => p.id)).not.toContain('leetcode:1')
+    expect(plugin.identities.conflicts().get(a)?.repair).toBe(true)
+    await plugin.importBuiltIn()
+    expect([...v.files.values()].filter(x => props(x.text).problem_id === 'leetcode:1')).toHaveLength(0)
+  }
+  const issue = plugin.identities.conflicts().get(a)!
+  await plugin.repairIdentity(issue)
+  const repaired = plugin.problems().find(p => p.id === 'leetcode:1')!
+  expect(repaired.path).toBe(a)
+  expect(repaired.attempts).toHaveLength(1)
+  expect(props(v.read(a)).ratings).toEqual(['2026-03-01 easy'])
+  expect(v.read(a)).toContain('other: "007" # keep')
+  const moved = 'Empty/subfolder/renamed.md'
+  v.put(moved, v.read(a))
+  v.files.delete(a)
+  await plugin.settingsChanged(true, false)
+  expect(plugin.problems().find(p => p.id === 'leetcode:1')?.path).toBe(moved)
+  expect(plugin.identities.conflicts().size).toBe(0)
+})
+
+it('rejects a stale confirmation if the source changed on disk or another note has claimed the suggested ID', async () => {
+  const v = fixture()
+  const path = 'Empty/question.md'
+  const original = note('source: https://leetcode.com/problems/two-sum/\n')
+  v.put(path, original)
+  const plugin = await v.start()
+  const issue = plugin.identities.conflicts().get(path)!
+  v.put(path, original.replace('two-sum', 'add-two-numbers'))
+  await expect(plugin.repairIdentity(issue)).rejects.toThrow('Problem identity changed')
+  expect(props(v.read(path)).problem_id).toBeUndefined()
+  v.put(path, original)
+  v.put('Empty/another.md', note('problem_id: leetcode:1\n'))
+  await plugin.settingsChanged(true, false)
+  expect(plugin.identities.conflicts().get(path)?.repair).toBe(false)
+  await expect(plugin.repairIdentity(issue)).rejects.toThrow()
+  expect(v.read(path)).toBe(original)
+})
+
+it('stops an in-flight import at the original folder when the destination changes', async () => {
+  const v = fixture(), plugin = await v.start()
+  const create = plugin.app.vault.create.bind(plugin.app.vault)
+  let started!: () => void, resume!: () => void
+  const writing = new Promise<void>(resolve => { started = resolve })
+  const gate = new Promise<void>(resolve => { resume = resolve })
+  plugin.app.vault.create = async (...args) => {
+    started()
+    await gate
+    return create(...args)
+  }
+  const importing = plugin.importBuiltIn()
+  await writing
+  plugin.config.folder = 'Alternate'
+  await plugin.settingsChanged(true, false)
+  resume()
+  await importing
+  expect([...v.files.keys()]).toEqual(['Empty/LeetCode/LeetCode_0001_Two_Sum.md'])
+  expect(plugin.problems()).toEqual([])
+})

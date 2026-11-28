@@ -1,0 +1,40 @@
+{
+  "name": "obsidian-coding-practice",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Coding practice library and review queue inside Obsidian",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "deploy": "node deploy.mjs",
+    "lint": "eslint src",
+    "check:catalog": "node scripts/check-catalog.mjs",
+    "verify": "npm run check:catalog && npm run lint && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "^1.14.4",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.82.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ts-fsrs": "6.0.1",
+    "yaml": "^2.9.1"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,10 @@
+---
+name: Bug report
+about: Report an issue with the plugin
+---
+
+**Environment** — plugin version, Obsidian version, operating system and interface language.
+
+**Steps to reproduce** — include the command or button used and the expected and actual result.
+
+**Example** — if the issue depends on note properties, include a minimal synthetic example with personal content removed.

@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { defaultSettings } from '../src/config'
+import { orderedPending, parseProblem, type Problem } from '../src/model'
+import { planQueue, unavailableProblems, type Skip } from '../src/queue'
+
+function note(n: number, parent: string, names: string[], date = '', suspended = false) {
+  const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: 'Problem ' + n,
+    patterns: [parent], subpatterns: names, suspended, practice_log: date ? [date + ' good'] : [] }, '')
+  if (typeof p === 'string') throw new Error(p)
+  return p
+}
+describe('extra practice batches', () => {
+  const day = '2026-11-28'
+  const library = Array.from({ length: 12 }, (_, i) => ({
+    ...note(i + 1, i % 2 ? 'Tree' : 'Graph', [], i < 5 ? '2026-10-10' : ''),
+    problemSets: ['Blind75'],
+  }))
+  const rules = { ...defaultSettings, practiceScope: 'blind75' as const, reviewLimit: 2, newLimit: 1 }
+  it('scales the active mix and applies the configured presentation order', () => {
+    const plan = planQueue(library, [], day, { ...rules, mixPolicy: 'new-first' }, [], 6).plan
+    expect(plan.due).toHaveLength(4)
+    expect(plan.fresh).toHaveLength(2)
+    expect(orderedPending(plan)).toEqual([...plan.fresh, ...plan.due])
+    const mixed = planQueue(library, [], day, { ...rules, mixPolicy: 'interleave' }, [], 6).plan
+    expect(orderedPending(mixed)).toEqual([mixed.due[0], mixed.due[1], mixed.fresh[0], mixed.due[2], mixed.due[3], mixed.fresh[1]])
+  })
+  it('respects zero limits, scope, skips, completions, future reviews and suspended notes', () => {
+    const special = [note(30, 'P', []), { ...library[6], suspended: true }, note(31, 'P', [], day), note(32, 'P', [], '2026-11-27')]
+    special[2].problemSets = special[3].problemSets = ['Blind75']
+    const result = planQueue([...special, library[5], library[7]], [], day, { ...rules, reviewLimit: 0 }, [
+      { on: day, kind: 'fresh', id: library[5].id },
+    ], 20)
+    expect(orderedPending(result.plan)).toEqual([library[7]])
+    expect(orderedPending(planQueue(library, [], day, { ...rules, reviewLimit: 0, newLimit: 0 }, [], 3).plan)).toEqual([])
+  })
+  it('fills from the other enabled category and uses the actual daily Pattern strategy', () => {
+    const done = { ...note(100, 'Tree', [], day), problemSets: ['Blind75'] }
+    const pool = [done, ...library.slice(5)]
+    const result = planQueue(pool, [], day, { ...rules, selectionMode: 'pattern' }, [], 2).plan
+    expect(result.fresh).toHaveLength(2)
+    expect(result.fresh.map(p => p.patterns[0])).toEqual(['Graph', 'Graph'])
+  })
+})
+
+describe('same-day skips', () => {
+  const day = '2026-11-27'
+  const a = note(1, 'P', []), b = note(2, 'P', [], '2026-11-01')
+  const c = note(3, 'P', [], '2026-11-02'), d = note(4, 'P', []), e = note(5, 'P', [], day)
+  const options = { ...defaultSettings, reviewLimit: 2, newLimit: 2 }
+  const added = [{ id: a.id, on: day }]
+  const skips: Skip[] = [{ id: a.id, on: day, kind: 'manual' }, { id: b.id, on: day, kind: 'due' }, { id: d.id, on: day, kind: 'fresh' }]
+  const library = [a, b, c, d, e]
+  it('removes only the skipped slots, with stable results after loading saved skips', () => {
+    const result = planQueue(library, added, day, options, JSON.parse(JSON.stringify(skips)))
+    expect(result.plan).toEqual({ manual: [], due: [c], fresh: [], done: [e] })
+    expect([...unavailableProblems(result.plan, result.skipped)]).toEqual([[c.id, 'queued'], [e.id, 'done'], [a.id, 'skipped'], [b.id, 'skipped'], [d.id, 'skipped']])
+    expect(planQueue(library, added, day, options, skips.slice(1)).plan.manual).toEqual([a])
+    expect(planQueue(library, added, '2026-11-28', options, skips)).toEqual(planQueue(library, [], '2026-11-28', options, []))
+  })
+
+  it('keeps a skipped slot empty if a different due note later ranks ahead', () => {
+    const next = note(6, 'P', [], '2026-09-01')
+    expect(planQueue([...library, next], added, day, options, [skips[1]]).plan.due).toEqual([next])
+  })
+
+  it('ignores duplicate, deleted, suspended or completed skips', () => {
+    const paused: Problem = { ...a, suspended: true }
+    expect(planQueue([paused, b, c, d, e], added, day, options, [...skips, skips[1], { ...skips[0], id: 'missing' }, { ...skips[0], id: e.id }]).skipped).toEqual([b, d])
+  })
+})
