@@ -25,4 +25,4 @@ if (ignored()) {
   }
   if (ignored()) console.warn('Git also ignores a parent directory of ' + state + '. Review the vault ignore rules.')
 }
-console.log('Deployed to ' + target)
+process.stdout.write('Deployed to ' + target + '\n')

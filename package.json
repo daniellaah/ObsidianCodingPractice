@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "deploy": "node deploy.mjs",
-    "lint": "eslint src",
+    "lint": "eslint src scripts *.mjs manifest.json package.json LICENSE",
     "check:catalog": "node scripts/check-catalog.mjs",
     "verify": "npm run check:catalog && npm run lint && npm test && npm run build"
   },

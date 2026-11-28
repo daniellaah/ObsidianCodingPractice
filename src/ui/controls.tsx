@@ -1,5 +1,5 @@
 // Coss UI registry patterns (https://coss.com/ui), scoped to the Obsidian theme.
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import { forwardRef, useState, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { Checkbox as Check } from '@base-ui/react/checkbox'
 import { Input as BaseInput } from '@base-ui/react/input'
 import { Menu } from '@base-ui/react/menu'
@@ -8,12 +8,14 @@ import { Tabs as Tab } from '@base-ui/react/tabs'
 import { Check as CheckIcon } from 'lucide-react'
 import { clsx } from 'clsx'
 
-export function Button({ variant = 'outline', type = 'button', className, ...props }: ComponentProps<'button'> & { variant?: 'outline' | 'ghost' | 'default' }) {
-  return <button type={type} data-slot="button" data-variant={variant} className={clsx('cp-button', className)} {...props}/>
-}
-export function Input({ className, ...props }: ComponentProps<'input'>) {
-  return <BaseInput data-slot="input" className={clsx('cp-input', className)} {...props}/>
-}
+type ButtonProps = ComponentPropsWithoutRef<'button'> & { variant?: 'outline' | 'ghost' | 'default' }
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'outline', type = 'button', className, ...props }, ref) {
+  return <button ref={ref} type={type} data-slot="button" data-variant={variant} className={clsx('cp-button', className)} {...props}/>
+})
+export const Input = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<'input'>>(function Input({ className, ...props }, ref) {
+  return <BaseInput ref={ref} data-slot="input" className={clsx('cp-input', className)} {...props}/>
+})
 export function Badge({ className, ...props }: ComponentProps<'span'>) {
   return <span data-slot="badge" className={clsx('cp-badge', className)} {...props}/>
 }
