@@ -55,7 +55,12 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean } = {
 export const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{\{(\w+)\}\}/g, (match, key: string) => Object.hasOwn(values, key) ? values[key] : match)
 
-export function canonical(properties: Record<string, unknown>, fields: Fields) {
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function canonical(input: unknown, fields: Fields) {
+  const properties = isRecord(input) ? input : {}
   return Object.fromEntries(fieldNames.map(key => [key, properties[fields[key]]]))
 }
 

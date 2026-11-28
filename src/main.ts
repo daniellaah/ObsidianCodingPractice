@@ -58,7 +58,7 @@ export default class CodingPlugin extends Plugin {
   run = (action: () => Promise<unknown>) => { void action().catch(error => new Notice(errorText(error, this.t))) }
 
   override async onload() {
-    const saved: Saved = await this.loadData() ?? {}
+    const saved = (await this.loadData() as Saved | null) ?? {}
     this.config = loadSettings(saved.settings)
     if (!saved.settings?.folder && this.app.vault.getFolderByPath(legacyFolder)) this.config.folder = legacyFolder
     if (!validFields(this.config.fields)) throw new Error('Invalid property mappings')

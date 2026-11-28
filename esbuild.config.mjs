@@ -8,6 +8,13 @@ const build = await esbuild.build({
   target: 'es2022',
   platform: 'browser',
   external: ['obsidian', 'electron', '@codemirror/*', '@lezer/*'],
+  // Use one renderer for our components and their React-compatible dependencies.
+  alias: {
+    'react': 'preact/compat',
+    'react-dom': 'preact/compat',
+    'react/jsx-runtime': 'preact/jsx-runtime',
+    'react-dom/client': 'preact/compat/client',
+  },
   define: { 'process.env.NODE_ENV': '"production"' },
   minify: true,
   outfile: 'main.js',
@@ -23,6 +30,7 @@ for (const [input, usage] of Object.entries(build.metafile.outputs['main.js'].in
   const root = input.match(/^.*node_modules\/(?:@[^/]+\/)?[^/]+/)[0]
   bundled.add(root)
 }
+if (bundled.has('node_modules/react-dom')) throw Error('Unexpected second DOM renderer in the release bundle')
 for (const root of [...bundled].sort()) {
   const pkg = JSON.parse(await readFile(root + '/package.json', 'utf8'))
   const files = (await readdir(root)).filter(f => /^(license|licence|copying|notice)(?:$|[.-])/i.test(f)).sort()

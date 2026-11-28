@@ -38,12 +38,12 @@ export async function importLibrary(app: App, folder: string, fields: Fields, da
           const file = app.vault.getFileByPath(existingNote.path)
           if (!file) { conflictCount++; conflicts.push(existingNote.path); continue }
           let matched = false
-          await app.fileManager.processFrontMatter(file, fm => {
+          await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
             if (fm[fields.problem_id] !== problem.id || !current() || blockedPaths(problem.id, problemUrl(problem.url)).length) return
             const url = problemUrl(fm[fields.source])
             if (url && url !== problemUrl(problem.url)) return
             const values = fm[fields.problem_sets] ?? []
-            if (!Array.isArray(values)) return
+            if (!Array.isArray(values) || !values.every((value: unknown) => typeof value === 'string')) return
             fm[fields.problem_sets] = [...new Set([...values, ...sets])]
             matched = true
           })

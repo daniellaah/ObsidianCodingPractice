@@ -1,4 +1,5 @@
 import { Modal, Notice, requestUrl } from 'obsidian'
+import { isRecord } from './config'
 import { problemUrl } from './identity'
 import type CodingPlugin from './main'
 import { DIFFICULTIES, displayTitle, type Difficulty, type Problem } from './model'
@@ -12,15 +13,17 @@ const QUESTION = 'query q($s: String!) { question(titleSlug: $s) { questionFront
 
 /** A LeetCode problem's number, title and difficulty; null when LeetCode cannot be reached. */
 export async function lookup(slug: string): Promise<{ number: number; title: string; difficulty: Difficulty } | null> {
-  let question: { questionFrontendId?: string; title?: string; difficulty?: string } | null | undefined
+  let question: unknown
   try {
     const response = await requestUrl({ url: 'https://leetcode.com/graphql', method: 'POST', contentType: 'application/json',
       headers: { Referer: `https://leetcode.com/problems/${slug}/` }, body: JSON.stringify({ query: QUESTION, variables: { s: slug } }), throw: false })
     if (response.status !== 200) return null
-    if (!response.json?.data || !Object.hasOwn(response.json.data, 'question')) return null
-    question = response.json.data.question
+    const payload: unknown = response.json
+    if (!isRecord(payload) || !isRecord(payload.data) || !Object.hasOwn(payload.data, 'question')) return null
+    question = payload.data.question
   } catch { return null }
   if (!question) throw new AddProblemError('unknown-slug', slug)
+  if (!isRecord(question) || typeof question.title !== 'string') return null
   const number = Number(question.questionFrontendId)
   if (!Number.isInteger(number) || number <= 0 || !question.title) return null
   return { number, title: question.title, difficulty: DIFFICULTIES.includes(question.difficulty as Difficulty) ? question.difficulty as Difficulty : 'Unknown' }
