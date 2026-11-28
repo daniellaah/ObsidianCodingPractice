@@ -1,0 +1,10 @@
+---
+name: Feature request
+about: Suggest an improvement to your practice workflow
+---
+
+**What would you like to do?**
+Describe the problem and the outcome you want.
+
+**How do you handle it today?**
+Describe your current steps or workaround, if any.
