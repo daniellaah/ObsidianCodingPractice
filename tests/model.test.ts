@@ -6,7 +6,7 @@ import {
 import { noteText, notePath, parseLink, practicePrompt } from '../src/notes'
 import { inList, libraryRows, noLibraryFilters, reportedAt } from '../src/library'
 import { planQueue } from '../src/queue'
-import { defaultSettings } from '../src/config'
+import { defaultSettings, promptTemplate } from '../src/config'
 import { relativeDay } from '../src/strings'
 
 const NOTE = `# Problem
@@ -178,6 +178,23 @@ describe('a new note', () => {
       + 'problem_sets: []\npatterns: []\nsubpatterns: []\ncompanies: ["Amazon"]\ncreated_at: "2026-11-27"\nupdated_at: null\npractice_log: []\nlast_practiced: null\nnext_review: null\nreview_interval: null\npractice_count: 0\npractice_status: \"new\"\n---\n\n'
       + '# Problem\n\n# Code\n\n# Practice History\n')
     expect(legacyHistory(text)).toEqual([])
+  })
+
+  it('renders the practice default in the interface language and preserves custom prompts', () => {
+    const sample = problem('leetcode:15', '', { title: '3Sum', path: 'Coding/3Sum.md', url: 'https://leetcode.com/problems/3sum/' })
+    const locales = [
+      { t: (en: string) => en, opening: 'Practice 15. 3Sum with me.' },
+      { t: (_en: string, zh: string) => zh, opening: '请和我一起练习 15. 3Sum.' },
+    ]
+    for (const { t, opening } of locales) {
+      const template = promptTemplate(defaultSettings, 'practice', t)
+      expect(template.replace(/\p{Script=Han}/gu, '')).toMatch(/^[\x20-\x7e\n]+$/)
+      const prompt = practicePrompt(sample, 'practice', '2026-11-27', template)
+      for (const text of [opening, sample.path, sample.url, sample.id, '# Practice History', '## 2026-11-27', '"整理"'])
+        expect(prompt).toContain(text)
+      expect(prompt).not.toContain('{{')
+      expect(promptTemplate({ ...defaultSettings, practice: 'My template' }, 'practice', t)).toBe('My template')
+    }
   })
 
   it('hands a chat the note and the rules without the saved solution', () => {

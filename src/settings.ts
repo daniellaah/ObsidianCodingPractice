@@ -1,6 +1,6 @@
 import { LISTS } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
-import { defaultSettings, fill, fieldNames, queueRules, sameRules, validFields, type Settings } from './config'
+import { defaultSettings, fill, fieldNames, promptTemplate, queueRules, sameRules, validFields, type Settings } from './config'
 import type CodingPlugin from './main'
 import { addDays, type Limits } from './model'
 
@@ -281,7 +281,8 @@ export class PracticeSettings extends PluginSettingTab {
       row(en, zh, setting => {
         setting.settingEl.addClass('cp-template')
         setting.addTextArea(input => {
-          input.setValue(s[key])
+          const activeTemplate = () => promptTemplate(s, key, t)
+          input.setValue(activeTemplate())
           const tools = setting.settingEl.createDiv({cls:'cp-template-tools'})
           const preview = setting.settingEl.createEl('pre', {cls:'cp-template-preview'})
           preview.hidden = true
@@ -303,15 +304,15 @@ export class PracticeSettings extends PluginSettingTab {
           }
           input.inputEl.addEventListener('input', () => { if (!preview.hidden) updatePreview() })
           tools.createEl('button', {text:t('Restore default','恢复默认模板')}).onclick = () => {
-            input.setValue(defaultSettings[key])
-            input.inputEl.dispatchEvent(new Event('input', {bubbles:true}))
             s[key] = defaultSettings[key]
+            input.setValue(activeTemplate())
+            input.inputEl.dispatchEvent(new Event('input', {bubbles:true}))
             save()
           }
           input.inputEl.onblur = () => {
             const value = input.getValue()
-            if (value === s[key]) return
-            if (!value.trim()) { issue(input.inputEl, t('Enter a template.', '请填写模板。'), s[key]); return }
+            if (value === activeTemplate()) return
+            if (!value.trim()) { issue(input.inputEl, t('Enter a template.', '请填写模板。'), activeTemplate()); return }
             s[key] = value
             save()
           }

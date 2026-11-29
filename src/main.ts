@@ -1,7 +1,7 @@
 import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml, type WorkspaceLeaf } from 'obsidian'
 import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
-import { canonical, defaultSettings, legacyFolder, loadSettings, queueRules, sameRules, validFields } from './config'
+import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields } from './config'
 import { RATINGS, activity, addDays, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt, type Mode } from './notes'
 import { PracticeSettings } from './settings'
@@ -652,7 +652,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   async copy(p: Problem, mode: Mode) {
-    await navigator.clipboard.writeText(practicePrompt(p, mode, this.day(), this.config[mode]))
+    await navigator.clipboard.writeText(practicePrompt(p, mode, this.day(), promptTemplate(this.config, mode, this.t)))
     new Notice(this.t('Prompt copied', '提示词已复制'))
   }
 
