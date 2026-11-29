@@ -5,27 +5,28 @@ import { createRoot, type Root } from 'react-dom/client'
 import { RATINGS, daysBetween, displayTitle, review, type Problem, type Rating, type Today } from './model'
 import type CodingPlugin from './main'
 import { unavailableProblems } from './queue'
-import { WorkspaceTabs, type WorkTab } from './ui/workspace-tabs'
+import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
 import type { RatingReceipt } from './main'
 import { difficultyLabel, ratingLabel } from './strings'
 import { QueueHeading, SessionEnd } from './ui/queue-heading'
 import { PracticeCard } from './ui/practice-card'
 import { QueuePicker } from './queue-picker'
 
-export const WORKBENCH = 'coding-practice-workbench'
+// Obsidian persists this type in saved layouts and bookmarks. Keep it stable across display-name changes.
+export const PRACTICE_VIEW_TYPE = 'coding-practice-workbench'
 
-export class WorkbenchView extends ItemView {
+export class PracticeView extends ItemView {
   private currentEl!: HTMLElement
   private list!: HTMLElement
   private detailRoot?: Root
   private shellRoot?: Root
   private desk!: HTMLElement
-  private tab: WorkTab = 'practice'
+  private tab: PracticeTab = 'practice'
   private selectedId = ''
   private submitting = false
   private dragged = ''
   private openingNotes = new Map<string, Promise<void>>()
-  /** The tab this workbench opens notes in, reused from one problem to the next. */
+  /** The tab this view opens notes in, reused from one problem to the next. */
   private noteLeaf?: WorkspaceLeaf
   private receipts: RatingReceipt[] = []
   private feedback!: HTMLElement
@@ -38,14 +39,14 @@ export class WorkbenchView extends ItemView {
 
   constructor(leaf: WorkspaceLeaf, private plugin: CodingPlugin) { super(leaf) }
 
-  override getViewType() { return WORKBENCH }
-  override getDisplayText() { return this.plugin.t('Practice workbench', '练习工作台') }
-  override getIcon() { return 'panels-top-left' }
+  override getViewType() { return PRACTICE_VIEW_TYPE }
+  override getDisplayText() { return this.plugin.manifest.name }
+  override getIcon() { return 'code-2' }
 
   override async onOpen() {
     const root = this.contentEl
     root.empty()
-    root.addClass('cp-workbench', 'cp-ui')
+    root.addClass('cp-practice-view', 'cp-ui')
     // A click on empty space keeps focus inside the view, so the shortcuts keep working.
     root.tabIndex = -1
     this.shellRoot = createRoot(root.createDiv({ cls: 'cp-shell-host' }))
@@ -127,10 +128,10 @@ export class WorkbenchView extends ItemView {
 
   currentProblem() { return this.plugin.problems().find(p => p.id === this.selectedId) }
   private renderShell() {
-    this.shellRoot?.render(createElement(WorkspaceTabs, { plugin: this.plugin, desk: this.desk, tab: this.tab, change: tab => this.showTab(tab) }))
+    this.shellRoot?.render(createElement(PracticeTabs, { plugin: this.plugin, desk: this.desk, tab: this.tab, change: tab => this.showTab(tab) }))
   }
 
-  showTab(tab: WorkTab) {
+  showTab(tab: PracticeTab) {
     this.tab = tab
     this.setQueueExpanded(false)
     if (tab === 'practice') {
@@ -272,7 +273,7 @@ export class WorkbenchView extends ItemView {
     })
   }
 
-  /** Show a problem's note: its open tab if there is one, else the tab this workbench last used, else a new tab.
+  /** Show a problem's note: its open tab if there is one, else the tab this view last used, else a new tab.
    *  With `tab`, always a new tab. */
   private async revealNote(p: Problem, tab = false) {
     const pending = this.openingNotes.get(p.path)

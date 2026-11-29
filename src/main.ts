@@ -11,7 +11,7 @@ import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './i
 import { RatingLocks } from './practice-session'
 import { planQueue, unavailableProblems, type Skip } from './queue'
 
-import { WorkbenchView, WORKBENCH } from './workbench'
+import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
 export type RatingReceipt = {
   day: string; days: number; problem: Problem; rating: Rating; canUndo: () => boolean; undo: () => Promise<void>
@@ -77,7 +77,7 @@ export default class CodingPlugin extends Plugin {
     this.status = this.addStatusBarItem().createEl('button', {cls:'cp-status-button', attr:{type:'button'}})
     this.status.addClass('mod-clickable')
     this.registerDomEvent(this.status, 'click', () => this.run(() => this.open()))
-    this.registerView(WORKBENCH, leaf => new WorkbenchView(leaf, this))
+    this.registerView(PRACTICE_VIEW_TYPE, leaf => new PracticeView(leaf, this))
     this.addSettingTab(new PracticeSettings(this))
     this.addRibbonIcon('code-2', 'Coding Practice', () => this.run(() => this.open()))
     this.commands()
@@ -137,7 +137,7 @@ export default class CodingPlugin extends Plugin {
         if (!checking) this.run(() => action(p))
         return true
       } })
-    command('open', 'Open practice workbench', '打开练习工作台', () => this.open())
+    command('open', 'Open practice', '打开练习', () => this.open())
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
     command('import-library', 'Import all three built-in lists', '导入全部三个内置题单', () => this.importBuiltIn(), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
@@ -160,7 +160,7 @@ export default class CodingPlugin extends Plugin {
 
   current(): Problem | undefined {
     const leaf = this.app.workspace.getMostRecentLeaf()
-    if (leaf?.view instanceof WorkbenchView) return leaf.view.isPracticeTab() ? leaf.view.currentProblem() : undefined
+    if (leaf?.view instanceof PracticeView) return leaf.view.isPracticeTab() ? leaf.view.currentProblem() : undefined
     return this.noteIn(leaf)
   }
 
@@ -190,7 +190,7 @@ export default class CodingPlugin extends Plugin {
 
   private invalidate() { this.library = undefined; this.snapshot = undefined; if (this.ready) this.refresh() }
   private views() {
-    return this.app.workspace.getLeavesOfType(WORKBENCH).map(leaf => leaf.view).filter(view => view instanceof WorkbenchView)
+    return this.app.workspace.getLeavesOfType(PRACTICE_VIEW_TYPE).map(leaf => leaf.view).filter(view => view instanceof PracticeView)
   }
   renderCurrent() { this.views().forEach(view => view.renderCurrent()) }
   private render() {
@@ -198,7 +198,7 @@ export default class CodingPlugin extends Plugin {
     const { plan } = this.today()
     const n = plan.manual.length + plan.due.length + plan.fresh.length
     this.status.setText(this.t(`Practice · ${n} left`, `练习 · 还剩 ${n} 题`))
-    this.status.setAttribute('aria-label', this.t(`Open practice workbench · ${n} remaining`, `打开练习工作台 · 还剩 ${n} 题`))
+    this.status.setAttribute('aria-label', this.t(`Open practice · ${n} remaining`, `打开练习 · 还剩 ${n} 题`))
     this.views().forEach(view => view.render())
     for (const listener of this.queueListeners) listener()
   }
@@ -386,7 +386,7 @@ export default class CodingPlugin extends Plugin {
         Object.assign(this.config, rules)
         if (this.order === orderAtConfirmation) this.order = undefined
         this.snapshot = undefined
-        for (const view of this.views()) if (view instanceof WorkbenchView) view.resetQueueSelection()
+        for (const view of this.views()) if (view instanceof PracticeView) view.resetQueueSelection()
         this.render()
       }
       saved = true
@@ -506,14 +506,14 @@ export default class CodingPlugin extends Plugin {
     new Notice(this.t('Rating removed', '已撤销评级'))
   }
 
-  /** A rating command in the workbench behaves like its rating buttons: it takes the typed note and moves on. */
+  /** A rating command in the practice view behaves like its rating buttons: it takes the typed note and moves on. */
   private async rateCurrent(p: Problem, rating: Rating) {
     const view = this.app.workspace.getMostRecentLeaf()?.view
-    if (view instanceof WorkbenchView) await view.submit(p, rating)
+    if (view instanceof PracticeView) await view.submit(p, rating)
     else await this.rate(p, rating)
   }
 
-  /** Suspend or resume. A suspended problem leaves today's list, so the workbench moves on as after a skip. */
+  /** Suspend or resume. A suspended problem leaves today's list, so the practice view moves on as after a skip. */
   async suspend(p: Problem) {
     const t = this.t, value = !p.suspended
     if (value) this.leaving(p.id)
@@ -525,13 +525,13 @@ export default class CodingPlugin extends Plugin {
     })
   }
 
-  /** Tell each workbench that a pending problem is about to leave the list, so a selected one hands over to the next. */
+  /** Tell each open practice view that a pending problem is about to leave the list, so a selected one hands over to the next. */
   private leaving(id: string) {
     const pending = this.pending()
     const index = pending.findIndex(p => p.id === id)
     if (index < 0) return
     for (const view of this.views()) {
-      if (view instanceof WorkbenchView) view.advanceAfterSkip(id, pending[index + 1] ?? pending.find(p => p.id !== id))
+      if (view instanceof PracticeView) view.advanceAfterSkip(id, pending[index + 1] ?? pending.find(p => p.id !== id))
     }
   }
 
@@ -645,22 +645,22 @@ export default class CodingPlugin extends Plugin {
   }
 
   open(): Promise<void> {
-    this.opening ??= this.openWorkbench().finally(() => { this.opening = undefined })
+    this.opening ??= this.openPracticeView().finally(() => { this.opening = undefined })
     return this.opening
   }
 
-  private async openWorkbench() {
+  private async openPracticeView() {
     const ws = this.app.workspace
     const root = ws.getMostRecentLeaf()?.getRoot() ?? ws.rootSplit
-    let leaf = ws.getLeavesOfType(WORKBENCH).find(candidate => candidate.getRoot() === root)
+    let leaf = ws.getLeavesOfType(PRACTICE_VIEW_TYPE).find(candidate => candidate.getRoot() === root)
     if (!leaf) {
       const recent = ws.getMostRecentLeaf()
       leaf = recent?.getViewState().type === 'empty' && !recent.getViewState().pinned ? recent : ws.getLeaf('tab')
-      await leaf.setViewState({ type: WORKBENCH })
+      await leaf.setViewState({ type: PRACTICE_VIEW_TYPE })
     }
     await ws.revealLeaf(leaf)
     ws.setActiveLeaf(leaf, { focus: false })
-    if (leaf.view instanceof WorkbenchView) {
+    if (leaf.view instanceof PracticeView) {
       leaf.view.showTab('practice')
       leaf.view.focusQueue()
     }
@@ -682,9 +682,9 @@ export default class CodingPlugin extends Plugin {
     return leaf
   }
 
-  async next(workbench?: WorkbenchView) {
+  async next(practiceView?: PracticeView) {
     const active = this.app.workspace.getMostRecentLeaf()
-    const view = workbench ?? (active?.view instanceof WorkbenchView ? active.view : undefined)
+    const view = practiceView ?? (active?.view instanceof PracticeView ? active.view : undefined)
     const remaining = this.pending()
     const path = (view ? view.currentProblem() : this.current())?.path
     const current = remaining.findIndex(item => item.path === path)

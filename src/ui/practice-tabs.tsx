@@ -12,9 +12,9 @@ import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigge
 import { StarterLibrary } from './queue-heading'
 import { ShadowReport } from './shadow-report'
 
-export type WorkTab = 'practice' | 'library' | 'activity'
-export function WorkspaceTabs({ plugin, desk, tab, change }: {
-  plugin: CodingPlugin; desk: HTMLElement; tab: WorkTab; change: (tab: WorkTab) => void
+export type PracticeTab = 'practice' | 'library' | 'activity'
+export function PracticeTabs({ plugin, desk, tab, change }: {
+  plugin: CodingPlugin; desk: HTMLElement; tab: PracticeTab; change: (tab: PracticeTab) => void
 }) {
   const [visitedLibrary, setVisitedLibrary] = useState(false)
   useEffect(() => { if (tab === 'library') setVisitedLibrary(true) }, [tab])
@@ -22,16 +22,16 @@ export function WorkspaceTabs({ plugin, desk, tab, change }: {
   const host = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { host.current?.appendChild(desk); return () => desk.remove() }, [desk])
   const { t } = plugin
-  return <Tabs className="cp-shell" value={tab} onValueChange={v => change(v as WorkTab)}>
-    <div className="cp-navigation"><TabsList aria-label={t('Workbench', '练习工作台')}>
+  return <Tabs className="cp-shell" value={tab} onValueChange={v => change(v as PracticeTab)}>
+    <div className="cp-navigation"><TabsList aria-label={t('Practice navigation', '练习导航')}>
       <TabsTrigger value="practice"><ListTodo/>{t('Practice', '练习')}</TabsTrigger>
       <TabsTrigger value="library"><BookOpen/>{t('Library', '题库')}</TabsTrigger>
       <TabsTrigger value="activity"><ActivityIcon/>{t('Activity', '活动')}</TabsTrigger>
     </TabsList></div>
     {!plugin.ready && <p className="cp-empty" role="status">{t('Reading problem notes…','正在读取题目笔记…')}</p>}
-    <TabsContent keepMounted value="practice" className="cp-work-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
-    <TabsContent keepMounted value="library" className="cp-work-panel">{plugin.ready && (tab === 'library' || visitedLibrary) && <Library plugin={plugin}/>}</TabsContent>
-    <TabsContent keepMounted value="activity" className="cp-work-panel">{plugin.ready && (tab === 'activity') && <ActivityPage plugin={plugin} picked={activityDate} pick={setActivityDate}/>}</TabsContent>
+    <TabsContent keepMounted value="practice" className="cp-tab-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
+    <TabsContent keepMounted value="library" className="cp-tab-panel">{plugin.ready && (tab === 'library' || visitedLibrary) && <Library plugin={plugin}/>}</TabsContent>
+    <TabsContent keepMounted value="activity" className="cp-tab-panel">{plugin.ready && (tab === 'activity') && <ActivityPage plugin={plugin} picked={activityDate} pick={setActivityDate}/>}</TabsContent>
   </Tabs>
 }
 

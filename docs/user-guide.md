@@ -5,10 +5,12 @@
 ## Install and import the starter lists
 
 1. In Obsidian desktop 1.10.3 or later, open **Settings → Community plugins**. If prompted, enable community plugins. Select **Browse**, search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
-2. Open the command palette and run **Coding Practice: Open practice workbench**. The code icon in the ribbon and the remaining-problem count in the status bar also open it.
-3. The empty workbench shows the destination folder. A new vault uses `Coding/Problems`. To use another location, create a folder in the vault, select **Choose problem folder** and enter its path in settings.
+2. Click the **Coding Practice** code icon in the ribbon or the remaining-problem count in the status bar to open the plugin.
+3. The **Practice** tab shows the destination folder. A new vault uses `Coding/Problems`. To use another location, create a folder in the vault, select **Choose problem folder** and enter its path in settings.
 4. Select **Import 250 problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. The **Library** tabs show 75, 150 and 250 members respectively. Practice history starts empty.
 5. If you already have problem notes or an import was interrupted, run **Coding Practice: Import all three built-in lists**. It fills in missing problems and list memberships. Your configured folder takes precedence.
+
+Blind 75 was created by Yangshun Tay. The catalog uses the edition published by NeetCode, which also created NeetCode 150 and NeetCode 250. [List sources and notices](../catalog/README.md)
 
 ![First import showing the three starter lists, destination folder and import button](screenshots/onboarding.png)
 
