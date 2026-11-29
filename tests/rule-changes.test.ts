@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { App, PluginManifest } from 'obsidian'
+import type { App, PluginManifest, WorkspaceLeaf } from 'obsidian'
 import CodingPlugin from '../src/main'
 import { defaultSettings, legacyFolder, queueRules } from '../src/config'
 import { parseProblem, type Limits } from '../src/model'
+import { PracticeView } from '../src/practice-view'
 
 vi.mock('obsidian', () => ({
   Plugin: class {
@@ -126,5 +127,91 @@ describe('saving daily rules', () => {
     expect(plugin.config.practiceScope).toBe('all')
     expect(plugin.scheduledRules?.from).toBe(tomorrow)
     expect(await plugin.saveRules(rules, 'now', day, preview)).toBe(true)
+  })
+})
+
+describe('resuming practice', () => {
+  it('restores the displayed default after reordering and remembers its replacement if it leaves the queue', async () => {
+    const { plugin, data } = await load()
+    const view = new PracticeView({} as WorkspaceLeaf, plugin)
+    const selected = () => view['queueSelection'](day, plugin.folder, plugin.pending(), plugin.today().plan.done)
+    expect(selected()).toBe(problems[0])
+    await plugin.moveToTop(problems[1].id)
+    expect(selected()).toBe(problems[0])
+
+    const reopened = (await load(day, data())).plugin
+    const reopenedView = new PracticeView({} as WorkspaceLeaf, reopened)
+    expect(reopenedView['queueSelection'](day, reopened.folder, reopened.pending(), [])).toBe(problems[0])
+    await plugin.skipToday(problems[0].id)
+    expect(selected()).toBe(problems[1])
+    await plugin.persist()
+    expect((await load(day, data())).plugin.resumeId()).toBe(problems[1].id)
+  })
+
+  it('scopes legacy and new skips to their folders even when both contain the same problem', async () => {
+    const { plugin, data } = await load(day, { settings: { folder: 'A' }, skips: [{ id: problems[0].id, on: day, kind: 'fresh' }] })
+    const id = problems[0].id
+    expect(plugin.today().skipped).toEqual([problems[0]])
+    plugin.config.folder = 'B'
+    await plugin.settingsChanged(false, false)
+    expect(plugin.today().skipped).toEqual([])
+    expect(plugin.pending()).toContain(problems[0])
+    await plugin.skipToday(id)
+    await plugin.undoSkip(id, day, 'A')
+    expect(plugin.today().skipped).toEqual([problems[0]])
+    await plugin.undoSkip(id, day, 'B')
+    expect(plugin.pending()).toContain(problems[0])
+    const reopened = (await load(day, data())).plugin
+    reopened.config.folder = 'A'
+    await reopened.settingsChanged(false, false)
+    expect(reopened.today().skipped).toEqual([problems[0]])
+    await reopened.undoSkip(id, day, 'A')
+    expect(reopened.pending()).toContain(problems[0])
+  })
+
+  it('keeps a same-day selection through a restart, scoped to folder and day', async () => {
+    const { plugin, data } = await load()
+    plugin.rememberSelection(problems[1].id)
+    await plugin.persist()
+    const reopened = (await load(day, data())).plugin
+    expect(reopened.resumeId()).toBe(problems[1].id)
+    reopened.config.folder = 'Another'
+    expect(reopened.resumeId()).toBe('')
+    expect((await load(tomorrow, data())).plugin.resumeId()).toBe('')
+  })
+
+  it('expires daily queue choices and uses the new rules on rollover and cold start', async () => {
+    const { plugin, advance, data } = await load()
+    const libraryBefore = structuredClone(plugin.problems())
+    await plugin.addToQueue(problems[2].id)
+    await plugin.addToQueue(problems[3].id)
+    await plugin.moveToTop(problems[3].id)
+    await plugin.skipToday(problems[2].id)
+    await plugin.saveRules(rules, 'tomorrow', day)
+    const savedYesterday = data()
+
+    advance()
+    const reopened = (await load(tomorrow, savedYesterday)).plugin
+    for (const session of [plugin, reopened]) {
+      await session.settingsChanged(false, false)
+      expect(session.today().plan.manual).toEqual([])
+      expect(session.today().skipped).toEqual([])
+      expect(session.today().plan.fresh).toEqual([problems[2]])
+      expect(session.pending()).toEqual([problems[2]])
+      expect(session.problems()).toEqual(libraryBefore)
+    }
+    expect(data().added).toEqual([])
+    expect(data()).not.toHaveProperty('order')
+  })
+
+  it('expires unfinished extra practice batches with the previous day’s queue', async () => {
+    const { plugin, advance, data } = await load()
+    for (const p of plugin.pending()) await plugin.skipToday(p.id)
+    const picks = plugin.extraProblems(2)
+    expect(await plugin.addExtraProblems(2, day, picks.map(p => p.id))).toBe(2)
+    advance()
+    await plugin.settingsChanged(false, false)
+    expect(data().added).toEqual([])
+    expect(plugin.pending()).toEqual(problems.slice(0, 2))
   })
 })

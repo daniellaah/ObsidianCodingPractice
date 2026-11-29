@@ -2,13 +2,13 @@ import { ArrowLeft, BookOpenCheck, ListTodo, Plus } from 'lucide-react'
 import { Button, Progress } from './controls'
 import type { Translate } from '../strings'
 
-export function QueueHeading({ t, pending, done, expanded, queueId, toggle }: {
-  t: Translate; pending: number; done: number; expanded: boolean; queueId: string; toggle: () => void
+export function QueueHeading({ t, pending, done, skipped, expanded, queueId, toggle }: {
+  t: Translate; pending: number; done: number; skipped: number; expanded: boolean; queueId: string; toggle: () => void
 }) {
-  const total = done + pending
+  const total = done + pending + skipped
   return <>
     <div className="cp-rail-head">
-      <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done}/{total}</span>
+      <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done}/{total}{skipped > 0 && t(' · Skipped ' + skipped, ' · 已跳过 ' + skipped)}</span>
       <Button variant="ghost" className="cp-queue-toggle" aria-expanded={expanded} aria-controls={queueId} onClick={toggle}>
         {expanded ? <><ArrowLeft/>{t('Back to practice', '返回练习')}</> : <><ListTodo/>{t('Practice queue', '练习队列')}</>}
       </Button>
@@ -27,8 +27,8 @@ export function StarterLibrary({ t, folder, add, settings }: { t: Translate; fol
   </>
 }
 
-export function SessionEnd({ t, done, activity, pick, emptyLibrary, folder, add, settings }: {
-  t: Translate; done: number; emptyLibrary: boolean; folder: string; add: () => void; settings: () => void; activity: () => void; pick: () => void
+export function SessionEnd({ t, done, skipped, showSkipped, activity, pick, emptyLibrary, folder, add, settings }: {
+  t: Translate; done: number; skipped: number; showSkipped: () => void; emptyLibrary: boolean; folder: string; add: () => void; settings: () => void; activity: () => void; pick: () => void
 }) {
   if (emptyLibrary) return <section className="cp-session-end">
     <BookOpenCheck aria-hidden="true"/><h2>{t('Your problem library is empty', '题库里还没有题目')}</h2>
@@ -36,8 +36,10 @@ export function SessionEnd({ t, done, activity, pick, emptyLibrary, folder, add,
   </section>
   return <section className="cp-session-end">
     <BookOpenCheck aria-hidden="true"/>
-    <h2>{done ? t("Today's queue is complete", '今日队列已完成') : t('No problems scheduled', '今日暂无待练题目')}</h2>
-    {done > 0 && <p>{t('Practiced ' + done + ' today', '今天练了 ' + done + ' 道题')}</p>}
+    <h2>{skipped ? t('No more problems in today’s queue', '今日队列已处理完') : done ? t("Today's queue is complete", '今日队列已完成') : t('No problems scheduled', '今日暂无待练题目')}</h2>
+    {skipped > 0 && <p>{t('Completed ' + done + ' · Skipped ' + skipped, '完成 ' + done + ' 道 · 跳过 ' + skipped + ' 道')}</p>}
+    {skipped > 0 && <Button onClick={showSkipped}>{t('Review skipped problems', '查看并恢复跳过的题')}</Button>}
+    {done > 0 && !skipped && <p>{t('Practiced ' + done + ' today', '今天练了 ' + done + ' 道题')}</p>}
     <Button variant="default" className="cp-extra-practice" aria-haspopup="dialog" onClick={pick}><Plus aria-hidden="true"/>{t('Add practice problems', '追加练习')}</Button>
     {done > 0 && <Button variant="ghost" onClick={activity}>{t('View activity', '查看活动')}</Button>}
   </section>

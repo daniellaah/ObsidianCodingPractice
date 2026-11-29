@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '../src/config'
-import { orderedPending, parseProblem, type Problem } from '../src/model'
-import { planQueue, unavailableProblems, type Skip } from '../src/queue'
+import { orderedPending, parseProblem, practiceStatus, review, type Problem } from '../src/model'
+import { planQueue, queueOverview, unavailableProblems, type Skip } from '../src/queue'
 
 function note(n: number, parent: string, names: string[], date = '', suspended = false) {
   const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: 'Problem ' + n,
@@ -67,4 +67,32 @@ describe('same-day skips', () => {
     const paused: Problem = { ...a, suspended: true }
     expect(planQueue([paused, b, c, d, e], added, day, options, [...skips, skips[1], { ...skips[0], id: 'missing' }, { ...skips[0], id: e.id }]).skipped).toEqual([b, d])
   })
+})
+
+
+it('gives backfill-only problems their first new slot and spends it on their first scheduled rating', () => {
+  const day = '2026-11-28', p = note(1, 'Array', [], day)
+  p.attempts[0].scheduled = false
+  const pool = [p, note(2, 'Tree', [])], rules = { ...defaultSettings, newLimit: 1 }
+  expect(practiceStatus(review(p.attempts), 30)).toBe('unscheduled')
+  expect(planQueue(pool, [], day, rules, []).plan.fresh).toEqual([p])
+  p.attempts.push({ date: day, scheduled: true, rating: 'good' })
+  const plan = planQueue(pool, [], day, rules, []).plan
+  expect(plan.done).toEqual([p])
+  expect(plan.fresh).toEqual([])
+  expect(review(p.attempts).nextReview).toBe('2026-12-05')
+})
+
+it('counts the active scope’s outstanding reviews including manual slots and individually restorable skips', () => {
+  const day = '2026-11-28'
+  const library = Array.from({length: 8}, (_, i) => note(i+1, 'P', [], '2026-10-01'))
+  const rules = { ...defaultSettings, reviewLimit: 2, newLimit: 0 }
+  const added = [{id: library[5].id, on: day}]
+  const skips: Skip[] = [{id: library[0].id, on: day, kind:'due'}]
+  const {plan, skipped} = planQueue(library, added, day, rules, skips)
+  const overview = queueOverview(library, plan, skipped, day, rules)
+  expect(overview.dueCount).toBe(8)
+  expect(overview.remainingDue).toHaveLength(6)
+  expect(overview.remainingDue).toContain(library[0])
+  expect(overview.remainingDue).not.toContain(library[5])
 })

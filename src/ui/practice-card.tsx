@@ -12,7 +12,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   const { t, locks } = plugin
   const busy = useSyncExternalStore(locks.subscribe, () => locks.busy(problem.id))
   const day = plugin.day()
-  const last = problem.attempts.filter(attempt => attempt.date === day).at(-1)
+  const last = problem.attempts.filter(attempt => attempt.scheduled && attempt.date === day).at(-1)
   const platform = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
   const action = problem.source === 'custom' ? t('Open original problem', '打开原题') : t('Practice on ' + platform, '在 ' + platform + ' 练习')
   return <>

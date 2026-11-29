@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { canonical, defaultSettings, loadSettings, validFields } from '../src/config'
-import { splitNote, updateNote } from '../src/storage'
+import { removeRating, splitNote, updateNote } from '../src/storage'
 
 const settings = defaultSettings
 const day = '2026-11-27', rate = { kind: 'rate' as const, day, time: '10:35', rating: 'hard' as const }
@@ -126,5 +126,19 @@ describe('nonstandard practice logs', () => {
       expect(() => apply(withLog(log))).toThrow('Unsupported practice log format')
       expect(() => apply(withLog(log), { kind: 'sync' })).toThrow('Unsupported practice log format')
     }
+  })
+})
+
+describe('merging an undo with independent note edits', () => {
+  it.each(['block', 'flow', 'scalar'])('removes the only surviving rating from a %s log', layout => {
+    const before = '---\r\nproblem_id: custom:x\r\ntitle: X\r\npractice_log: []\r\n---\r\nSolution'
+    const after = apply(before)
+    const entry = props(after).practice_log[0]
+    const encoded = layout === 'scalar' ? JSON.stringify(entry) : layout === 'flow' ? JSON.stringify([entry]) : '\r\n- ' + entry
+    const current = before.replace('practice_log: []', 'practice_log: ' + encoded).replace('title: X', 'title: Revised') + '\r\nNew paragraph'
+    const result = removeRating(current, before, after, 'X.md', 'custom:x', settings)
+    expect(props(result)).toMatchObject({ practice_log: [], practice_count: 0, title: 'Revised', next_review: null })
+    expect(result).not.toMatch(/(?<!\r)\n/)
+    expect(splitNote(result)!.body).toBe('Solution\r\nNew paragraph')
   })
 })

@@ -5,11 +5,11 @@ import { canonical, defaultSettings, legacyFolder, loadSettings, queueRules, sam
 import { RATINGS, activity, addDays, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt, type Mode } from './notes'
 import { PracticeSettings } from './settings'
-import { mirrors, splitNote, updateNote, writeProperties, type NoteChange } from './storage'
+import { mirrors, ratingConflict, removeRating, splitNote, updateNote, writeProperties, type NoteChange } from './storage'
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
-import { planQueue, unavailableProblems, type Skip } from './queue'
+import { planQueue, queueOverview, unavailableProblems, type Skip } from './queue'
 
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
@@ -18,7 +18,7 @@ export type RatingReceipt = {
 }
 type ScheduledRules = { from: string; rules: Limits }
 export type RulePreview = { day: string; added: number; removed: number; clearsOrder: boolean }
-type Saved = { scheduledRules?: ScheduledRules; skips?: Skip[]; order?: { day: string; ids: string[]; manual?: boolean }; settings?: Parameters<typeof loadSettings>[0]; added?: Added[] }
+type Saved = { selection?: { id: string; day: string; folder: string }; scheduledRules?: ScheduledRules; skips?: (Skip & { folder?: string })[]; order?: { day: string; ids: string[]; manual?: boolean }; settings?: Parameters<typeof loadSettings>[0]; added?: Added[] }
 /** The sidebar view of earlier versions. Its leaves are closed on load. */
 const RETIRED_SIDEBAR = 'coding-practice'
 const pause = () => new Promise<void>(resolve => window.setTimeout(resolve, 0))
@@ -33,7 +33,8 @@ export default class CodingPlugin extends Plugin {
   identities = new IdentityIndex()
   config = { ...defaultSettings }
   added: Added[] = []
-  private skips: Skip[] = []
+  private selection?: Saved['selection']
+  private skips: (Skip & { folder: string })[] = []
   private order?: Saved['order']
   scheduledRules?: ScheduledRules
   private opening?: Promise<void>
@@ -41,7 +42,7 @@ export default class CodingPlugin extends Plugin {
   ready = false
   private byPath = new Map<string, Problem>()
   private library?: Problem[]
-  private snapshot?: { day: string; skipped: Problem[]; plan: ReturnType<typeof dailyPlan>; activity: ReturnType<typeof activity> }
+  private snapshot?: ReturnType<typeof queueOverview> & { day: string; skipped: Problem[]; plan: ReturnType<typeof dailyPlan>; activity: ReturnType<typeof activity> }
   private stale = new Set<string>()
   private syncing?: Promise<void>
   private lastDay = ''
@@ -49,8 +50,8 @@ export default class CodingPlugin extends Plugin {
   private generation = 0
   private revisions = new WeakMap<TFile, number>()
   private persistence: Promise<void> = Promise.resolve()
-  /** This session's ratings per note, newest last, so each can be taken back while the note is as the rating left it. */
-  private ratings = new Map<string, { file: TFile; before: string; after: string; id: string }[]>()
+  /** This session's ratings per note, newest last, so each can be taken back while its log entry is identifiable. */
+  private ratings = new Map<string, { file: TFile; before: string; after: string; logField: string; id: string }[]>()
   private refresh = debounce(() => this.render(), 80, false)
   t = (en: string, zh: string) => (this.config.language === 'auto' ? getLanguage() : this.config.language).startsWith('zh') ? zh : en
   get folder() { return this.config.folder }
@@ -67,13 +68,14 @@ export default class CodingPlugin extends Plugin {
       this.activateScheduledRules(this.day())
     }
     this.added = saved.added ?? []
+    this.selection = saved.selection
     this.order = saved.order
     if (!this.order && !saved.settings?.mixPolicy) {
       // Older vaults without a saved row order displayed manual additions first.
       const day = this.day(), ids = this.added.filter(entry => entry.on === day).map(entry => entry.id)
       if (ids.length) this.order = { day, ids }
     }
-    this.skips = saved.skips ?? []
+    this.skips = (saved.skips ?? []).map(skip => ({ ...skip, folder: skip.folder ?? this.folder }))
     this.status = this.addStatusBarItem().createEl('button', {cls:'cp-status-button', attr:{type:'button'}})
     this.status.addClass('mod-clickable')
     this.registerDomEvent(this.status, 'click', () => this.run(() => this.open()))
@@ -177,13 +179,18 @@ export default class CodingPlugin extends Plugin {
     return this.library
   }
 
+  private folderAdditions() { return this.added.filter(a => !a.folder || a.folder === this.folder) }
+
+  private folderSkips() { return this.skips.filter(skip => skip.folder === this.folder) }
+
   today() {
     const day = this.day()
     this.activateScheduledRules(day)
     if (this.snapshot?.day !== day) {
       const library = this.problems()
-      const { plan, skipped } = planQueue(library, this.added, day, this.config, this.skips)
-      this.snapshot = { day, plan, skipped, activity: activity(library, day) }
+      const added = this.folderAdditions()
+      const { plan, skipped } = planQueue(library, added, day, this.config, this.folderSkips())
+      this.snapshot = { day, plan, skipped, ...queueOverview(library, plan, skipped, day, this.config), activity: activity(library, day) }
     }
     return this.snapshot
   }
@@ -256,7 +263,7 @@ export default class CodingPlugin extends Plugin {
       const { created, reused, conflicts, conflictCount, failure } = result
       const summary = t(`Created ${created} · reused ${reused} · conflicts ${conflictCount}`, `新增 ${created} 道 · 复用 ${reused} 道 · 冲突 ${conflictCount} 道`)
       if (!conflictCount && !failure) { new Notice(summary); return }
-      const message = document.createDocumentFragment()
+      const message = createFragment()
       message.createDiv({ text: summary })
       if (failure) message.createDiv({ text: t('Import paused at ', '导入暂停于 ') + failure.path + ' · ' + failure.message })
       for (const path of conflicts) {
@@ -316,7 +323,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   private savedState(): Saved {
-    return { settings: { ...this.config }, added: this.added,
+    return { settings: { ...this.config }, added: this.added, selection: this.selection,
       ...(this.scheduledRules && { scheduledRules: this.scheduledRules }),
       ...(this.skips.length ? { skips: this.skips } : {}), ...(this.order ? { order: this.order } : {}) }
   }
@@ -340,6 +347,7 @@ export default class CodingPlugin extends Plugin {
     this.activateScheduledRules(this.lastDay)
     if (this.order?.day !== this.lastDay) this.order = undefined
     this.added = this.added.filter(entry => entry.on === this.lastDay)
+    if (this.selection?.day !== this.lastDay) this.selection = undefined
     this.skips = this.skips.filter(entry => entry.on === this.lastDay)
     this.snapshot = undefined
     this.render()
@@ -359,7 +367,7 @@ export default class CodingPlugin extends Plugin {
     if (!this.ready) return
     const day = this.day()
     const before = new Set(this.pending().map(problem => problem.id))
-    const { plan } = planQueue(this.problems(), this.added, day, rules, this.skips)
+    const { plan } = planQueue(this.problems(), this.folderAdditions(), day, rules, this.folderSkips())
     const after = orderedPending(plan)
     const added = after.filter(problem => !before.has(problem.id)).length
     return { day, added, removed: before.size - (after.length - added), clearsOrder: this.hasManualOrder() }
@@ -435,7 +443,7 @@ export default class CodingPlugin extends Plugin {
   private async write(p: Problem, change: NoteChange) {
     const file = this.app.vault.getFileByPath(p.path)
     if (!file || !this.inside(p.path)) throw new Error(this.t('Problem note moved', '题目笔记已移动'))
-    let before = ''
+    let before = '', logField = ''
     const generation = this.generation
     const after = await this.app.vault.process(file, input => {
       // Recheck both the live index and this revision within the atomic write.
@@ -448,27 +456,31 @@ export default class CodingPlugin extends Plugin {
         if (identity?.error || identity?.url !== problemUrl(p.url)) throw new Error('Problem identity changed')
       }
       before = input
+      logField = this.config.fields.practice_log
       return updateNote(input, file.path, p.id, this.config, change, true)
     })
     this.revisions.set(file, (this.revisions.get(file) ?? 0) + 1)
     this.ingest(file, after, false)
-    return { file, before, after }
+    return { file, before, after, logField }
   }
 
-  /** The notice names the next review and can take the rating back while the note is unchanged. */
+  /** The notice names the next review and can take the rating back while the entry is identifiable. */
   async rate(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void) {
     return this.locks.run(p.id, () => this.recordRating(p, rating, onRecorded))
   }
 
   private async recordRating(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void) {
     const now = new Date(), day = practiceDay(now), t = this.t
-    const { file, before, after } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating })
+    const { file, before, after, logField } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating })
     const next = review(this.byPath.get(file.path)?.attempts ?? []).nextReview
     const days = next ? daysBetween(day, next) : 0
     const stack = this.ratings.get(file.path) ?? []
-    const entry = { file, before, after, id: p.id }
+    const entry = { file, before, after, logField, id: p.id }
     this.ratings.set(file.path, [...stack.slice(-9), entry])
-    const undo = () => this.undoRating(file.path, after)
+    const undo = async () => {
+      if (this.ratings.get(file.path)?.at(-1) !== entry) throw new Error(ratingConflict)
+      await this.undoRating(file.path, after)
+    }
     if (onRecorded) onRecorded({ day, days, problem: p, rating, undo, canUndo: () => this.ratings.get(file.path)?.at(-1) === entry })
     else this.undoNotice(t('Recorded', '已记录') + ' · ' + displayTitle(p) + ' · ' + ratingLabel(rating, t)
       + (next ? ' · ' + t(`next review ${next} (in ${days}d)`, `下次复习 ${next}（${days} 天后）`) : ''), undo)
@@ -485,25 +497,30 @@ export default class CodingPlugin extends Plugin {
     }
   }
 
-  /** Take back the latest rating of a note, provided the note is still as that rating left it. With `after`, only that rating. */
+  /** Serialize with rating writes and check the live identity inside the atomic edit. */
   async undoRating(path: string, after?: string) {
-    const stack = this.ratings.get(path) ?? []
-    const last = stack.at(-1)
-    if (!last || (after !== undefined && last.after !== after)) throw new Error('The note changed after this rating. Remove the entry in the note.')
-    let restored = false
-    const generation = this.generation
-    const text = await this.app.vault.process(last.file, current => {
-      if (last.file.path !== path) throw new Error('Problem identity changed')
-      this.assertWritable({ path, id: last.id }, generation)
-      restored = current === last.after
-      return restored ? last.before : current
+    const stack = this.ratings.get(path)
+    const last = stack?.at(-1)
+    if (!last || !stack || (after !== undefined && last.after !== after)) throw new Error(ratingConflict)
+    const ran = await this.locks.run(last.id, async () => {
+      const generation = this.generation
+      const text = await this.app.vault.process(last.file, current => {
+        if (last.file.path !== path || this.app.vault.getFileByPath(path) !== last.file) throw new Error('Problem identity changed')
+        if (this.config.fields.practice_log !== last.logField) throw new Error(ratingConflict)
+        this.assertWritable({ path, id: last.id }, generation)
+        const parts = splitNote(current)
+        const identity = parts && identifyNote(path, canonical(parseYaml(parts.yaml) ?? {}, this.config.fields))
+        if (!identity || identity.error || identity.id !== last.id) throw new Error('Problem identity changed')
+        this.assertUnambiguous(last.id, identity.url)
+        return removeRating(current, last.before, last.after, path, last.id, this.config)
+      })
+      stack.pop()
+      this.revisions.set(last.file, (this.revisions.get(last.file) ?? 0) + 1)
+      this.ingest(last.file, text, false)
+      this.renderCurrent()
+      new Notice(this.t('Rating removed', '已撤销评级'))
     })
-    if (!restored) { this.ratings.delete(path); throw new Error('The note changed after this rating. Remove the entry in the note.') }
-    stack.pop()
-    this.revisions.set(last.file, (this.revisions.get(last.file) ?? 0) + 1)
-    this.ingest(last.file, text, false)
-    this.renderCurrent()
-    new Notice(this.t('Rating removed', '已撤销评级'))
+    if (!ran) throw new Error(this.t('A rating is being saved. Try again.', '评级正在保存，请重试。'))
   }
 
   /** A rating command in the practice view behaves like its rating buttons: it takes the typed note and moves on. */
@@ -556,7 +573,7 @@ export default class CodingPlugin extends Plugin {
 
   extraProblems(count: number) {
     if (!this.ready || !Number.isSafeInteger(count) || count < 1 || this.pending().length) return []
-    const { plan } = planQueue(this.problems(), this.added, this.day(), this.config, this.skips, count)
+    const { plan } = planQueue(this.problems(), this.folderAdditions(), this.day(), this.config, this.folderSkips(), count)
     return orderedPending(plan)
   }
 
@@ -581,9 +598,20 @@ export default class CodingPlugin extends Plugin {
     if (!fresh.length) return 0
     this.order = { day, manual: this.hasManualOrder(), ids: [...this.queueOrder(), ...fresh] }
     const added = new Set(fresh)
-    this.added = [...this.added.filter(entry => entry.on === day && !added.has(entry.id)), ...fresh.map(id => ({ id, on: day }))]
+    const keep = this.added.filter(entry => entry.on !== day || (entry.folder && entry.folder !== this.folder) || !added.has(entry.id))
+    this.added = [...keep, ...fresh.map(id => ({ id, on: day, folder: this.folder }))]
     await this.saveQueue()
     return fresh.length
+  }
+
+  resumeId() {
+    return this.selection?.day === this.day() && this.selection.folder === this.folder ? this.selection.id : ''
+  }
+
+  rememberSelection(id: string) {
+    if (this.resumeId() === id) return
+    this.selection = id ? { id, day: this.day(), folder: this.folder } : undefined
+    this.run(() => this.persist())
   }
 
   async skipToday(id: string) {
@@ -592,16 +620,16 @@ export default class CodingPlugin extends Plugin {
     if (!kind) return false
     this.order = { day, manual: this.hasManualOrder(), ids: this.queueOrder() }
     this.leaving(id)
-    this.skips.push({ id, on: day, kind })
+    this.skips.push({ id, on: day, kind, folder: this.folder })
     await this.saveQueue()
     return true
   }
 
   /** Skip for today with a notice that can bring the problem back. */
   async skipWithUndo(p: Problem) {
-    const day = this.day()
+    const day = this.day(), folder = this.folder
     if (!await this.skipToday(p.id)) return
-    this.undoNotice(this.t('Skipped', '已跳过') + ' · ' + displayTitle(p), () => this.undoSkip(p.id, day))
+    this.undoNotice(this.t('Skipped', '已跳过') + ' · ' + displayTitle(p), () => this.undoSkip(p.id, day, folder))
   }
 
   /** Put a pending problem first in today's order. */
@@ -610,14 +638,16 @@ export default class CodingPlugin extends Plugin {
     if (first && first.id !== id) await this.move(id, first.id)
   }
 
-  async undoSkip(id: string, on: string) {
-    if (!this.ready || this.day() !== on || !this.skips.some(entry => entry.id === id && entry.on === on)) return
-    this.skips = this.skips.filter(entry => entry.id !== id || entry.on !== on)
+  async undoSkip(id: string, on: string, folder: string) {
+    if (!this.ready || this.day() !== on || this.folder !== folder) return
+    const remaining = this.skips.filter(entry => entry.id !== id || entry.on !== on || entry.folder !== folder)
+    if (remaining.length === this.skips.length) return
+    this.skips = remaining
     this.snapshot = undefined
     const p = this.problems().find(item => item.id === id)
     // A changed quota or recency ranking can move the original automatic slot out of today's plan.
-    if (p && !p.suspended && !p.attempts.some(a => a.date === on) && !this.pending().some(item => item.id === id))
-      this.added.push({ id, on })
+    if (p && !p.suspended && !p.attempts.some(a => a.scheduled && a.date === on) && !this.pending().some(item => item.id === id))
+      this.added.push({ id, on, folder: this.folder })
     await this.saveQueue()
   }
 

@@ -16,7 +16,7 @@ export function PickProblems({ plugin, close, save }: {
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
   const scope = plugin.config.practiceScope
-  const fresh = picks.filter(p => !p.attempts.length).length
+  const fresh = picks.filter(p => !p.attempts.some(a => a.scheduled)).length
   const status = !valid ? t('Enter a positive whole number.', '请输入大于零的整数。')
     : plugin.pending().length ? t('Finish the current queue first.', '当前队列还有待练题。')
     : !plugin.config.newLimit && !plugin.config.reviewLimit ? t('Both problem types are disabled in daily rules.', '每日规则中的新题和复习题上限均为 0。')

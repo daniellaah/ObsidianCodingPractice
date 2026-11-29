@@ -2,7 +2,7 @@ import { ItemView, Menu, setIcon, type ViewStateResult, type WorkspaceLeaf } fro
 import { createPortal } from 'react-dom'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { RATINGS, daysBetween, displayTitle, review, type Problem, type Rating, type Today } from './model'
+import { RATINGS, awaitsFirstSchedule, daysBetween, displayTitle, review, type Problem, type Rating, type Today } from './model'
 import type CodingPlugin from './main'
 import { unavailableProblems } from './queue'
 import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
@@ -23,6 +23,8 @@ export class PracticeView extends ItemView {
   private desk!: HTMLElement
   private tab: PracticeTab = 'practice'
   private selectedId = ''
+  private selectionDay = ''
+  private selectionFolder = ''
   private submitting = false
   private dragged = ''
   private openingNotes = new Map<string, Promise<void>>()
@@ -81,6 +83,7 @@ export class PracticeView extends ItemView {
   /** Why a pending problem is on today's list. */
   private reason(p: Problem, plan: Today, day: string) {
     const { t } = this.plugin
+    if (awaitsFirstSchedule(p)) return t('Awaiting first schedule', '待首次排期')
     if (plan.fresh.some(item => item.id === p.id)) return t('New', '新题')
     // A due problem says so even when it was added by hand.
     const next = review(p.attempts).nextReview
@@ -140,7 +143,7 @@ export class PracticeView extends ItemView {
     this.app.workspace.requestSaveLayout()
   }
 
-  resetQueueSelection() { this.selectedId = '' }
+  resetQueueSelection() { this.selectedId = ''; this.plugin.rememberSelection('') }
 
   isPracticeTab() { return this.tab === 'practice' }
 
@@ -164,8 +167,10 @@ export class PracticeView extends ItemView {
   }
 
   private renderHeading() {
+    const { plan, skipped } = this.plugin.today()
     this.headerRoot?.render(createElement(QueueHeading, {
-      t: this.plugin.t, pending: this.plugin.pending().length, done: this.plugin.today().plan.done.length, expanded: this.queueExpanded,
+      t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
+      expanded: this.queueExpanded,
       queueId: this.list.id, toggle: () => {
         this.setQueueExpanded(!this.queueExpanded)
         if (this.queueExpanded) (this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true], .cp-completed[open] [aria-current=true]')
@@ -178,6 +183,7 @@ export class PracticeView extends ItemView {
   advanceAfterSkip(id: string, next?: Problem) {
     if (this.selectedId !== id) return
     this.selectedId = next?.id ?? ''
+    this.plugin.rememberSelection(this.selectedId)
     this.app.workspace.requestSaveLayout()
   }
 
@@ -197,6 +203,7 @@ export class PracticeView extends ItemView {
       // animates in CSS; advancing a saved rating must only depend on queue state.
       const remaining = this.plugin.pending()
       this.selectedId = (remaining.find(item => item.id === successor?.id) ?? remaining[0])?.id ?? ''
+      this.plugin.rememberSelection(this.selectedId)
       this.render()
       if (this.isPracticeTab() && this.contentEl.ownerDocument.hasFocus()) this.focusQueue()
       return true
@@ -208,6 +215,7 @@ export class PracticeView extends ItemView {
 
   choose(p: Problem) {
     this.selectedId = p.id
+    this.plugin.rememberSelection(this.plugin.pending().some(item => item.id === p.id) ? p.id : '')
     this.app.workspace.requestSaveLayout()
     this.plugin.renderCurrent()
     const row = this.list.querySelector('[aria-current="true"]')
@@ -227,6 +235,12 @@ export class PracticeView extends ItemView {
     } else {
       const card = this.plugin.ready ? createElement(SessionEnd, {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
+        skipped: this.plugin.today().skipped.length,
+        showSkipped: () => {
+          this.setQueueExpanded(true)
+          const group = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')
+          if (group) { group.open = true; group.querySelector('button')?.focus() }
+        },
         activity: () => this.showTab('activity'), pick: () => new QueuePicker(this.plugin).open(),
         add: () => this.plugin.run(() => this.plugin.importBuiltIn()), settings: () => this.plugin.openSettings(),
       }) : null
@@ -398,6 +412,20 @@ export class PracticeView extends ItemView {
     }
   }
 
+  private queueSelection(day: string, folder: string, items: Problem[], done: Problem[]) {
+    if (this.selectionDay !== day || this.selectionFolder !== folder) {
+      this.selectionDay = day
+      this.selectionFolder = folder
+      this.selectedId = items.find(item => item.id === this.plugin.resumeId())?.id ?? ''
+    }
+    const selected = items.find(item => item.id === this.selectedId) ?? done.find(item => item.id === this.selectedId)
+    if (selected) return selected
+    const first = items[0]
+    this.selectedId = first?.id ?? ''
+    this.plugin.rememberSelection(this.selectedId)
+    return first
+  }
+
   render() {
     const { t } = this.plugin
     this.renderShell()
@@ -405,14 +433,14 @@ export class PracticeView extends ItemView {
     const hadFocus = this.contentEl.contains(active)
     const focusedRowId = active?.closest<HTMLElement>('.cp-line-select')?.dataset.id
     const expanded = this.list.querySelector<HTMLDetailsElement>('.cp-completed')?.open ?? false
+    const backlogOpen = this.list.querySelector<HTMLDetailsElement>('.cp-backlog')?.open ?? false
     const showSkipped = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')?.open ?? false
     this.list.empty()
     if (!this.plugin.ready) return
-    const { day, plan, skipped } = this.plugin.today()
+    const { day, plan, skipped, dueCount, remainingDue } = this.plugin.today()
     const items = this.plugin.pending()
-    const all = [...items, ...plan.done]
-    const p = all.find(p => p.id === this.selectedId) ?? items[0]
-    this.selectedId = p?.id ?? ''
+    const folder = this.plugin.folder
+    const p = this.queueSelection(day, folder, items, plan.done)
     this.list.setAttribute('aria-label', t('Practice queue', '练习队列'))
 
     const finished = plan.done.length
@@ -421,6 +449,23 @@ export class PracticeView extends ItemView {
     this.desk.toggleClass('has-next-card', items.length > 1)
     const pick = this.list.createDiv({ cls: 'cp-queue-tools' })
     pick.createEl('h3', { text: t('Practice queue', '练习队列') })
+    if (dueCount) {
+      const group = this.list.createEl('details', { cls: 'cp-backlog' })
+      group.open = backlogOpen
+      const remaining = remainingDue.length, scheduled = dueCount - remaining
+      group.createEl('summary', { text: t(
+        'Due in this scope ' + dueCount + ' · Queued ' + scheduled + ' · Remaining ' + remaining,
+        '当前范围到期 ' + dueCount + ' · 已安排 ' + scheduled + ' · 其余 ' + remaining) })
+      if (!remaining) group.createEl('p', { text: t('All due reviews are in today’s queue.', '到期题均已排入今日队列。') })
+      const skippedIds = new Set(skipped.map(item => item.id))
+      for (const problem of remainingDue) {
+        const row = group.createDiv({ cls: 'cp-restorable' })
+        row.createSpan({ cls: 'cp-line-name', text: displayTitle(problem) })
+        const isSkipped = skippedIds.has(problem.id)
+        this.button(row, isSkipped ? t('Restore', '恢复') : t('Add', '加入'), () =>
+          isSkipped ? this.plugin.undoSkip(problem.id, day, folder) : this.plugin.addToQueue(problem.id))
+      }
+    }
     const queue = this.list.createDiv({ cls: 'cp-queue' })
     for (const p of items) this.queueRow(queue, p, this.reason(p, plan, day))
     this.emptyQueueCard = items.length ? undefined : queue.createDiv()
@@ -437,7 +482,7 @@ export class PracticeView extends ItemView {
       for (const p of skipped) {
         const row = group.createDiv({ cls: 'cp-restorable' })
         row.createSpan({ cls: 'cp-line-name', text: displayTitle(p), attr: { title: displayTitle(p) } })
-        this.button(row, t('Restore', '恢复'), () => this.plugin.undoSkip(p.id, day))
+        this.button(row, t('Restore', '恢复'), () => this.plugin.undoSkip(p.id, day, folder))
       }
     }
 
