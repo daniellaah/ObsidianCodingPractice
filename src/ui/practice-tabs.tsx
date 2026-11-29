@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Activity as ActivityIcon, ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ListTodo, Plus, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Search } from 'lucide-react'
 import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
 import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
@@ -24,9 +24,9 @@ export function PracticeTabs({ plugin, desk, tab, change }: {
   const { t } = plugin
   return <Tabs className="cp-shell" value={tab} onValueChange={v => change(v as PracticeTab)}>
     <div className="cp-navigation"><TabsList aria-label={t('Practice navigation', '练习导航')}>
-      <TabsTrigger value="practice"><ListTodo/>{t('Practice', '练习')}</TabsTrigger>
-      <TabsTrigger value="library"><BookOpen/>{t('Library', '题库')}</TabsTrigger>
-      <TabsTrigger value="activity"><ActivityIcon/>{t('Activity', '活动')}</TabsTrigger>
+      <TabsTrigger value="practice">{t('Practice', '练习')}</TabsTrigger>
+      <TabsTrigger value="library">{t('Library', '题库')}</TabsTrigger>
+      <TabsTrigger value="activity">{t('Activity', '活动')}</TabsTrigger>
     </TabsList></div>
     {!plugin.ready && <p className="cp-empty" role="status">{t('Reading problem notes…','正在读取题目笔记…')}</p>}
     <TabsContent keepMounted value="practice" className="cp-tab-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
@@ -148,20 +148,25 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       </li>)}</ul>
     </section>}
     <header className="cp-library-controls">
-      <div className="cp-library-toolbar">
-        <select className="cp-compact-pool" aria-label={t('Library range','题库范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
-          {lists.map(key => <option key={key} value={key}>{key === 'all' ? t('All','全部') : LISTS[key]} · {pools[key].length}</option>)}
-        </select>
-        <div className="cp-library-lists" role="group" aria-label={t('Libraries', '题库范围')}>{lists.map(key =>
-          <Button key={key} variant="ghost" aria-pressed={list === key} onClick={() => switchPool(key)}>
-            {key === 'all' ? t('All','全部') : LISTS[key]}{(key === 'all' || key === 'leetcode') && <span className="cp-count">{pools[key].length}</span>}
-          </Button>)}</div>
-        <Button onClick={() => new AddProblemModal(plugin).open()}><Plus/>{t('Add problem', '新增题目')}</Button>
+      <div className="cp-page-heading"><h2>{t('Library','题库')}</h2>
+        <Button variant="default" onClick={() => new AddProblemModal(plugin).open()}><Plus/>{t('Add problem', '新增题目')}</Button>
       </div>
-      <section className="cp-library-progress">
-        <div><span>{t('Coverage for ','题单覆盖率 · ') + (set || (list === 'all' ? t('All','全部') : LISTS[list]))}</span><span>{t('Practiced', '已练')} <strong>{practiced}</strong></span><span>{t('Not practiced', '未练')} <strong>{members.length - practiced}</strong></span>
-          <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span></div>
-        <Progress value={coverage} aria-label={t('Library coverage', '题库练习覆盖率')} aria-valuetext={practiced + ' / ' + members.length}/>
+      <section className="cp-library-summary">
+        <div className="cp-library-toolbar">
+          <select className="cp-compact-pool" aria-label={t('Library range','题库范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
+            {lists.map(key => <option key={key} value={key}>{key === 'all' ? t('All','全部') : LISTS[key]} · {pools[key].length}</option>)}
+          </select>
+          <div className="cp-library-lists" role="group" aria-label={t('Libraries', '题库范围')}>{lists.map(key =>
+            <Button key={key} variant="ghost" aria-pressed={list === key} onClick={() => switchPool(key)}>
+              {key === 'all' ? t('All','全部') : LISTS[key]}{(key === 'all' || key === 'leetcode') && <span className="cp-count">{pools[key].length}</span>}
+            </Button>)}</div>
+        </div>
+        <div className="cp-library-progress">
+          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set || (list === 'all' ? t('All','全部') : LISTS[list]))}</strong>
+            <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span></div>
+          <Progress value={coverage} aria-label={t('Library coverage', '题库练习覆盖率')} aria-valuetext={practiced + ' / ' + members.length}/>
+          <small>{t('Practiced', '已练')} {practiced} · {t('Not practiced', '未练')} {members.length - practiced}</small>
+        </div>
       </section>
       <div className="cp-filters">
         <div className="cp-library-search"><div className="cp-search"><Search size={16}/><Input type="search" aria-label={t('Search problems', '搜索题库')}
@@ -277,8 +282,8 @@ function ActivityPage({ plugin, picked, pick }: { plugin: CodingPlugin; picked: 
   return <section className="cp-page"><header className="cp-page-heading"><h2>{t('Activity','练习活动')}</h2><span className="cp-muted">{start} — {day}</span></header>
     <dl className="cp-metrics">{[[t('Current streak','当前连续天数'),a.streak],[t('Longest streak','最长连续天数'),a.longest],[t('Active days','练习天数'),a.days],[t('Attempts','练习次数'),a.practices]].map(([label,value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    <section className="cp-calendar-card"><h3>{t('Practice calendar','练习日历')}</h3>
-      <button type="button" className="cp-button" aria-pressed={compact} onClick={() => setCompact(!compact)}>{t('12-week view','12 周视图')}</button>
+    <section className="cp-calendar-card"><div className="cp-page-heading"><h3>{t('Practice calendar','练习日历')}</h3>
+      <button type="button" className="cp-button" aria-pressed={compact} onClick={() => setCompact(!compact)}>{t('12-week view','12 周视图')}</button></div>
       <div className="cp-calendar-grid"><div className="cp-weekdays" aria-hidden="true">{t('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(s => <span key={s}>{s}</span>)}</div>
       <div className="cp-calendar-scroll" ref={calendar}><div className="cp-weeks" data-compact={compact}>{weeks.map(week => <div key={week[0]} className="cp-week"><small>{week.some(d => d.endsWith('-01')) ? Number(week.find(d=>d.endsWith('-01'))!.slice(5,7)) : ''}</small>{week.map(d => {
         const n = a.perDay[d] ?? 0
@@ -300,10 +305,11 @@ function ActivityPage({ plugin, picked, pick }: { plugin: CodingPlugin; picked: 
       <div className="cp-legend" aria-label={t('Daily practice count','每日练习次数')}>{[0,1,2,3].map(n =>
         <span key={n}><i aria-hidden="true" className={'cp-day cp-level-' + n}/>{n === 3 ? '3+' : n}</span>)}{t('practices / day','次 / 天')}</div>
     </section>
-    <div className="cp-page-heading"><h3>{t('Practice records','练习记录')}</h3>
+    <section className="cp-records"><div className="cp-page-heading"><h3>{t('Practice records','练习记录')}</h3>
       <input type="date" aria-label={t('Practice date','练习日期')} min={start} max={day} value={date} onChange={e=>pick(e.target.value)}/></div>
     {rows.map(p => <div key={p.id} className="cp-log-row"><NoteLink plugin={plugin} problem={p}/><span>{p.attempts.filter(at=>at.date===date).map(at=>ratingLabel(at.rating,t)).join(' · ')}</span></div>)}
     {!rows.length && <p className="cp-muted">{t('No ratings on this day.', '当天没有评级记录。')}</p>}
+    </section>
     <ShadowReport problems={plugin.problems()} today={day} t={t}/>
   </section>
 }

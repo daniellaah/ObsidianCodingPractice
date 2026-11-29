@@ -11,7 +11,7 @@ Practice coding interview problems in Obsidian. Start with Blind 75, NeetCode 15
 
 [Install in Obsidian](https://community.obsidian.md/plugins/coding-practice) · [User guide](docs/user-guide.md) · [中文使用指南](docs/user-guide.zh-CN.md)
 
-[![Practice view showing 3Sum, today's progress and four ratings with their review intervals](docs/screenshots/practice.png)](docs/screenshots/practice.png)
+[![Centered practice card showing today's progress and four ratings with their review intervals](docs/screenshots/practice.png)](docs/screenshots/practice.png)
 
 ## Quick start
 

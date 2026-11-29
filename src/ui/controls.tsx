@@ -28,7 +28,7 @@ export const Tabs = Tab.Root
 export const TabsContent = Tab.Panel
 export function TabsList({ children, ...props }: ComponentProps<typeof Tab.List>) {
   return <Tab.List data-slot="tabs-list" className="cp-tabs-list" activateOnFocus {...props}>
-    {children}<Tab.Indicator className="cp-tab-indicator"/>
+    {children}
   </Tab.List>
 }
 export function TabsTrigger(props: ComponentProps<typeof Tab.Tab>) {
