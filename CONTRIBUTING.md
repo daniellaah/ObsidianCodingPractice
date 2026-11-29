@@ -4,6 +4,8 @@ Use a short-lived branch and open a pull request against `main`. Small fixes can
 
 Use Node.js 24. Run `npm ci` and `npm run verify` locally. The PR checks run the same verification on Linux, macOS and Windows. The Linux job also attaches the three installable plugin files to the workflow run. Merge after the checks pass.
 
+After building, deploy locally with `npm run deploy -- "<vault path>"`. For a vault with a custom configuration folder, pass its name as the second argument, for example `npm run deploy -- "<vault path>" .obsidian-work`.
+
 ## Prepare a version PR
 
 1. Pick the next `x.y.z` version. Set it in `manifest.json` and run `npm version <version> --no-git-tag-version` to update the package and lockfile. Add the version and its minimum supported Obsidian version to `versions.json`.

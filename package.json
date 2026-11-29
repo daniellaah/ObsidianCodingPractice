@@ -4,6 +4,9 @@
   "private": true,
   "description": "Coding practice library and review queue inside Obsidian",
   "type": "module",
+  "config": {
+    "obsidianConfigDir": ".obsidian"
+  },
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs",
     "typecheck": "tsc --noEmit",

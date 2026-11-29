@@ -49,7 +49,7 @@ function fixture() {
     metadataCache: { on() {} },
   } as unknown as App
   async function start() {
-    vi.stubGlobal('document', { createDocumentFragment: () => ({ createDiv: () => ({ createEl: () => ({}) }) }) })
+    vi.stubGlobal('createFragment', () => ({ createDiv: () => ({ createEl: () => ({}) }) }))
     vi.stubGlobal('window', { setTimeout, setInterval: () => 0 })
     const plugin = new CodingPlugin(app, {} as PluginManifest)
     plugin.app = app
@@ -175,4 +175,41 @@ it('stops an in-flight import at the original folder when the destination change
   await importing
   expect([...v.files.keys()]).toEqual(['Empty/LeetCode/LeetCode_0001_Two_Sum.md'])
   expect(plugin.problems()).toEqual([])
+})
+
+it('undoes a rating after body and property edits, preserving independent history and recalculating mirrors', async () => {
+  const v = fixture(), path = 'Empty/edited.md'
+  v.put(path, note('problem_id: custom:x\nratings:\n  - 2026-01-01 hard backfill\n'))
+  const plugin = await v.start()
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
+  const edited = v.read(path).replace('title: Test','title: My title')
+    .replace('  - 2026-01-01 hard backfill','  - 2026-01-01 hard backfill\n  - 2026-11-01 easy')
+    + 'My retrospective\n'
+  v.put(path, edited)
+  await receipt.undo()
+  expect(props(v.read(path))).toMatchObject({ ratings: ['2026-01-01 hard backfill', '2026-11-01 easy'],
+    next_review: '2026-11-15', practice_count: 2, title: 'My title' })
+  expect(v.read(path)).toContain('other: "007" # keep')
+  expect(v.read(path)).toContain('My solution\nMy retrospective\n')
+})
+
+it('keeps a changed or ambiguous rating intact, and allows retry after the conflict is resolved', async () => {
+  const v = fixture(), path = 'Empty/conflict.md'
+  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  const plugin = await v.start()
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'easy', r => { receipt = r })
+  const after = v.read(path)
+  const entry = props(after).ratings[0] as string
+  for (const changed of [after.replace(entry, entry.replace('easy', 'hard')),
+    after.replace('ratings:', 'ratingsCopy:'), after.replace(entry, entry + ', ' + entry)]) {
+    v.put(path, changed)
+    await expect(receipt.undo()).rejects.toThrow()
+    expect(v.read(path)).toBe(changed)
+  }
+  v.put(path, after + 'Keep this edit.\n')
+  await receipt.undo()
+  expect(props(v.read(path))).toMatchObject({ ratings: [], practice_count: 0, next_review: null })
+  expect(v.read(path)).toContain('Keep this edit.')
 })

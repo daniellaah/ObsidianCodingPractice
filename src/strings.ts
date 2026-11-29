@@ -10,7 +10,7 @@ export const ratingDescription = (rating: Rating, t: Translate) => ({
   easy: t('I could implement and explain the solution fluently.', '独立写出解法，整个过程和讲解都很顺畅。'),
 })[rating]
 export const statusLabel = (status: Status, t: Translate) => ({
-  new: t('New', '新题'), learning: t('Learning', '学习中'), reviewing: t('Reviewing', '复习中'), stable: t('Stable', '稳固'),
+  new: t('New', '新题'), unscheduled: t('Awaiting first schedule', '待首次排期'), learning: t('Learning', '学习中'), reviewing: t('Reviewing', '复习中'), stable: t('Stable', '稳固'),
 })[status]
 
 export const difficultyLabel = (difficulty: Difficulty, t: Translate) => ({
@@ -49,7 +49,7 @@ export function errorText(error: unknown, t: Translate) {
     'no title': '缺少题名。',
     'Invalid problem properties': '无法读取这篇笔记的题目属性。',
     'Problem identity changed': '题目编号已变更，请重新选择题目。',
-    'The note changed after this rating. Remove the entry in the note.': '笔记在评级后有改动，请在笔记中手动删除这条记录。',
+    'This rating changed or cannot be identified. Check the practice log.': '这条评级已变更或无法唯一识别，请检查笔记的练习记录。',
     'Enter a LeetCode or FastPrep problem link': '请输入 LeetCode 或 FastPrep 题目链接。',
     'Use a public problem link': '请输入公开的题目链接。',
     'Use a LeetCode or FastPrep problem link': '请输入 LeetCode 或 FastPrep 题目链接。',

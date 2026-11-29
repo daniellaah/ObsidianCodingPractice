@@ -537,3 +537,7 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
   padding-block-end: var(--cp-bottom-clearance);
   scroll-padding-block-end: var(--cp-bottom-clearance);
 }
+
+.cp-backlog { padding: 8px 12px; font-size: var(--font-ui-small); }
+.cp-backlog[open] { max-height: 12rem; overflow-y: auto; }
+.cp-backlog summary { cursor: pointer; }

@@ -128,3 +128,51 @@ describe('saving daily rules', () => {
     expect(await plugin.saveRules(rules, 'now', day, preview)).toBe(true)
   })
 })
+
+describe('resuming practice', () => {
+  it('keeps a same-day selection through a restart, scoped to folder and day', async () => {
+    const { plugin, data } = await load()
+    plugin.rememberSelection(problems[1].id)
+    await plugin.persist()
+    const reopened = (await load(day, data())).plugin
+    expect(reopened.resumeId()).toBe(problems[1].id)
+    reopened.config.folder = 'Another'
+    expect(reopened.resumeId()).toBe('')
+    expect((await load(tomorrow, data())).plugin.resumeId()).toBe('')
+  })
+
+  it('expires daily queue choices and uses the new rules on rollover and cold start', async () => {
+    const { plugin, advance, data } = await load()
+    const libraryBefore = structuredClone(plugin.problems())
+    await plugin.addToQueue(problems[2].id)
+    await plugin.addToQueue(problems[3].id)
+    await plugin.moveToTop(problems[3].id)
+    await plugin.skipToday(problems[2].id)
+    await plugin.saveRules(rules, 'tomorrow', day)
+    const savedYesterday = data()
+
+    advance()
+    const reopened = (await load(tomorrow, savedYesterday)).plugin
+    for (const session of [plugin, reopened]) {
+      await session.settingsChanged(false, false)
+      expect(session.today().plan.manual).toEqual([])
+      expect(session.today().skipped).toEqual([])
+      expect(session.today().plan.fresh).toEqual([problems[2]])
+      expect(session.pending()).toEqual([problems[2]])
+      expect(session.problems()).toEqual(libraryBefore)
+    }
+    expect(data().added).toEqual([])
+    expect(data()).not.toHaveProperty('order')
+  })
+
+  it('expires unfinished extra practice batches with the previous day’s queue', async () => {
+    const { plugin, advance, data } = await load()
+    for (const p of plugin.pending()) await plugin.skipToday(p.id)
+    const picks = plugin.extraProblems(2)
+    expect(await plugin.addExtraProblems(2, day, picks.map(p => p.id))).toBe(2)
+    advance()
+    await plugin.settingsChanged(false, false)
+    expect(data().added).toEqual([])
+    expect(plugin.pending()).toEqual(problems.slice(0, 2))
+  })
+})

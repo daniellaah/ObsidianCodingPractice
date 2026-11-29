@@ -70,6 +70,47 @@ export function updateNote(text: string, path: string, expectedId: string, setti
   return writeProperties(parts, yaml, settings.fields, values, eol)
 }
 
+export const ratingConflict = 'This rating changed or cannot be identified. Check the practice log.'
+
+/** Undo the appended rating against the current file revision, keeping independent edits. */
+export function removeRating(current: string, before: string, after: string, path: string, id: string, settings: Settings) {
+  const live = splitNote(current), saved = splitNote(after), previous = splitNote(before)
+  if (!live || !saved || !previous) throw new Error(ratingConflict)
+  const field = settings.fields.practice_log
+  const recorded = parseDocument(saved.yaml).get(field, true)
+  if (!isSeq(recorded) || !recorded.items.length) throw new Error(ratingConflict)
+  let yaml: string
+  if (live.yaml === saved.yaml && (live.body === saved.body || parseDocument(previous.yaml).has(field))) {
+    yaml = previous.yaml
+  } else {
+    const doc = parseDocument(live.yaml)
+    const log = doc.get(field, true)
+    if (doc.errors.length) throw new Error(ratingConflict)
+    const entries: unknown[] = recorded.toJSON()
+    const target = entries.at(-1)
+    if (typeof target !== 'string') throw new Error(ratingConflict)
+    // Obsidian's property editor may normalize a one-item list to a text property.
+    const values: unknown[] = isSeq(log) ? log.toJSON() : isScalar(log) ? [log.value] : []
+    // Unchanged sequences disambiguate even identical ratings recorded in the same minute.
+    const unchanged = JSON.stringify(values) === JSON.stringify(entries)
+    const index = unchanged ? values.length - 1 : values.indexOf(target)
+    if (index < 0 || (!unchanged &&
+      (values.lastIndexOf(target) !== index || entries.indexOf(target) !== entries.length - 1))) throw new Error(ratingConflict)
+    const item = isSeq(log) ? log.items[index] : log
+    const line = isScalar(item) && item.range && isSeq(log) && !log.flow ? item.range : undefined
+    const start = line ? live.yaml.lastIndexOf('\n', line[0] - 1) + 1 : 0
+    if (line && /^ *- +$/.test(live.yaml.slice(start, line[0]))) {
+      const replacement = values.length === 1 ? '  []' + (live.header.endsWith('\r\n') ? '\r\n' : '\n') : ''
+      yaml = live.yaml.slice(0, start) + replacement + live.yaml.slice(line[2])
+    } else {
+      if (isSeq(log)) log.delete(index)
+      else doc.set(field, doc.createNode([]))
+      yaml = doc.toString({ lineWidth: 0 }).replace(/\n/g, live.header.endsWith('\r\n') ? '\r\n' : '\n')
+    }
+  }
+  return updateNote(live.header + yaml + live.closing + live.body, path, id, settings, { kind: 'sync' }, true)
+}
+
 export function writeProperties(parts: NonNullable<ReturnType<typeof splitNote>>, source: string, fields: Fields,
   values: Partial<Record<keyof Fields, string | number | boolean | null>>, eol: string) {
   const doc = parseDocument(source)

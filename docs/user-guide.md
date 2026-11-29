@@ -25,15 +25,17 @@ Open **Practice**. Your first pending problem appears with today's progress abov
 | 3 | Good | You solved it independently and can explain your approach. | At least 7 days |
 | 4 | Easy | You could implement and explain the solution fluently. | At least 14 days |
 
-The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. The confirmation shows the resulting interval. Select **Undo** to take back an accidental rating.
+The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. The confirmation shows the resulting interval. Select **Undo** to take back an accidental rating. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
 ![Practice card with source link, note button and rating choices](screenshots/practice.png)
 
 ### Manage today's queue
 
 - Select **Practice queue** to see pending and completed problems. Choose a row to switch problems. Select **Back to practice** or press **Esc** to return to the card.
-- Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day.
+- Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day. Reopening the practice tab resumes your selected pending problem or returns to the first pending problem if your selection has left the queue.
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
+- At the start of each local day, unfinished problems stay in the library with their practice history and review dates intact. The new queue uses the scope, limits and selection rules in effect that day. A problem from yesterday can appear again if those rules select it.
+- Expand the due count in **Practice queue** to see the remaining reviews in your active scope and add or restore individual problems. The end screen lists completed and skipped counts and links to the restore controls.
 - After the last problem, select **Add practice problems**. Enter a count, expand **Preview problems**, then confirm. Suggestions use today's active scope and selection rules. A category with a daily limit of zero is excluded.
 
 ![Expanded practice queue with review status and pending problems](screenshots/queue.png)
@@ -88,5 +90,6 @@ The same page contains the interface language, practice and mock-interview promp
 
 - **Back up the vault.** Include the problem folder and `.obsidian/plugins/coding-practice/data.json`. Notes contain your solutions, ratings, list memberships and suspension state. The data file contains settings, manual additions, skips and daily order. If your vault uses a custom configuration folder, substitute its name for `.obsidian` in these paths. Restore both from the same backup when recovering the vault.
 - **Update in Obsidian.** Open **Settings → Community plugins**, check for updates and update Coding Practice. Reopen a previously rated problem to inspect its history. For manual installation, copy `main.js`, `manifest.json` and `styles.css` from the same release into `.obsidian/plugins/coding-practice/`, restart Obsidian and enable the plugin. [Release downloads](https://github.com/daniellaah/ObsidianCodingPractice/releases)
+- **Start scheduling an old problem.** Problems with only historical `backfill` entries appear under **Awaiting first schedule** in the library. The daily queue uses a new-problem slot for their first scheduled attempt.
 - **Rebuild review properties.** The plugin derives `last_practiced`, `next_review`, `review_interval`, `practice_count` and `practice_status` from `practice_log`. After correcting the history, run **Coding Practice: Rebuild properties from history** if a value needs refreshing. Legacy notes with a recognized rating under `# Practice History` migrate when the log property is absent. A present log, including an empty list, is authoritative.
 - **Resolve a missing or duplicate ID.** Open the affected note from the library's diagnostics section. If its source URL uniquely identifies the problem, review and confirm the suggested repair. When two notes describe the same problem, keep the working copy in the problem folder and move the archive copy outside it.

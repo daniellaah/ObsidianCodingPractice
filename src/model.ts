@@ -265,15 +265,20 @@ export function calendarWeeks(today: string, weeks = 52): string[][] {
   return Array.from({ length: Math.ceil(days.length / 7) }, (_, week) => days.slice(week * 7, week * 7 + 7))
 }
 
-export type Status = 'new' | 'learning' | 'reviewing' | 'stable'
+export type Status = 'new' | 'unscheduled' | 'learning' | 'reviewing' | 'stable'
 
 export function practiceStatus(schedule: Review, stableDays: number): Status {
   if (!schedule.lastRating) return 'new'
+  if (!schedule.nextReview) return 'unscheduled'
   if (schedule.lastRating === 'again' || schedule.lastRating === 'hard') return 'learning'
   return (schedule.interval ?? 0) >= stableDays ? 'stable' : 'reviewing'
 }
 
-export type Added = { id: string; on: string }
+export type Added = { id: string; on: string; folder?: string }
+
+export function awaitsFirstSchedule(problem: Problem) {
+  return problem.attempts.length > 0 && !problem.attempts.some(a => a.scheduled)
+}
 export const NEW_POLICIES = ['subpattern', 'pattern', 'library', 'difficulty'] as const
 export const REVIEW_POLICIES = ['overdue', 'weakest', 'oldest'] as const
 export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave'] as const
@@ -415,11 +420,11 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     for (const key of inScope ? groupKeys(problem) : []) {
       if (lastDay > (recency.get(key) ?? '')) recency.set(key, lastDay)
     }
-    const firstToday = attempts.findIndex(attempt => attempt.date === today)
+    const firstToday = attempts.findIndex(attempt => attempt.scheduled && attempt.date === today)
     if (firstToday !== -1) {
       plan.done.push(problem)
       if (manual.has(problem.id)) continue
-      if (!firstToday) doneNew++
+      if (!attempts.slice(0, firstToday).some(a => a.scheduled)) doneNew++
       else {
         const prior = review(attempts.slice(0, firstToday)).nextReview
         if (prior && prior <= today) {
@@ -450,7 +455,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       if (options.selectionMode === 'separate' && options.reviewPolicy === 'oldest') rank = daysBetween(today, lastDay)
       due.push({ problem, date: next, rank })
     }
-    else if (!attempts.length) fresh.push(problem)
+    else if (!next) fresh.push(problem)
   }
   for (const id of manual) {
     const p = manualById.get(id)

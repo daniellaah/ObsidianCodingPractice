@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Activity as ActivityIcon, ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ListTodo, Plus, Search } from 'lucide-react'
 import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
-import { addDays, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
+import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
 import { INTERVIEW_STAGES, LISTS, inList, libraryRows, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
 import { unavailableProblems } from '../queue'
 import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
@@ -76,6 +76,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
   const companies = useMemo(() => unique(members.flatMap(p => p.companies)), [members])
   const subpatterns = useMemo(() => unique(members.flatMap(p => p.goals.filter(g => g.pattern === filters.pattern).map(g => g.name))), [members, filters.pattern])
   const matches = useMemo(() => libraryRows(members, 'all', filters, sort).filter(p => {
+    if (scope === 'unscheduled') return !p.suspended && awaitsFirstSchedule(p)
     if (scope === 'new') return !p.attempts.length
     if (scope === 'suspended') return p.suspended
     if (scope !== 'due') return true
@@ -185,7 +186,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
           {dropdown('stage', t('All interview stages','全部面试阶段'), INTERVIEW_STAGES)}
           {dropdown('difficulty', t('All difficulties','全部难度'), DIFFICULTIES)}
           <select aria-label={t('Review status', '复习状态')} value={scope} onChange={e => { chooseScope(e.target.value); setLimit(libraryPageSize) }}>
-            <option value="">{t('All review statuses', '全部复习状态')}</option><option value="due">{t('Due', '到期')}</option><option value="new">{t('Unpracticed', '未练过')}</option><option value="suspended">{t('Suspended', '已暂停')}</option></select>
+            <option value="">{t('All review statuses', '全部复习状态')}</option><option value="unscheduled">{t('Awaiting first schedule','待首次排期')}</option><option value="due">{t('Due', '到期')}</option><option value="new">{t('Unpracticed', '未练过')}</option><option value="suspended">{t('Suspended', '已暂停')}</option></select>
           {sets.some(s => !['Blind75','NeetCode150','NeetCode250'].includes(s)) && <select aria-label={t('Problem set','题单')} value={set} onChange={e => switchPool(list, e.target.value)}>
             <option value="">{t('All sets','全部题单')}</option>{sets.map(s => <option key={s}>{s}</option>)}</select>}
         </div>
@@ -195,7 +196,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
           const label = facetLabels[key as keyof LibraryFilters] + ' · ' + (key === 'difficulty' ? difficultyLabel(value as Problem['difficulty'],t) : value)
           return <Button key={key} aria-label={t('Remove ','移除 ') + label} onClick={() => change(key as keyof LibraryFilters,'')}>{label} ×</Button>
         })}
-        {scope && <Button onClick={() => chooseScope('')}>{{due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
+        {scope && <Button onClick={() => chooseScope('')}>{{unscheduled:t('Awaiting first schedule','待首次排期'),due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
         {set && <Button onClick={() => switchPool(list)}>{set} ×</Button>}
       </div>}
       <p className="cp-muted" role="status">{t(matches.length + ' shown', '匹配 ' + matches.length + ' 道题')}</p>
