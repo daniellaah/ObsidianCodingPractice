@@ -1,7 +1,6 @@
 # Coding Practice for Obsidian
 
 [![Latest release](https://img.shields.io/github/v/release/daniellaah/ObsidianCodingPractice)](https://github.com/daniellaah/ObsidianCodingPractice/releases/latest)
-[![Obsidian desktop 1.10.3 or later](https://img.shields.io/badge/Obsidian_desktop-1.10.3%2B-7c3aed)](https://community.obsidian.md/plugins/coding-practice)
 [![Check plugin](https://github.com/daniellaah/ObsidianCodingPractice/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/daniellaah/ObsidianCodingPractice/actions/workflows/check.yml)
 [![Obsidian desktop 1.10.3 or later](https://img.shields.io/badge/Obsidian_desktop-1.10.3%2B-7C3AED)](https://community.obsidian.md/plugins/coding-practice)
 [![MIT license](https://img.shields.io/github/license/daniellaah/ObsidianCodingPractice)](LICENSE)
