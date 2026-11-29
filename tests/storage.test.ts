@@ -86,11 +86,11 @@ describe('writing a practice note', () => {
       + '\n\nProblem ID: {{id}}\nNote: {{path}}\nLink: {{url}}\nPractice date: {{date}}\n\nRead the Problem section. Keep the saved solution and sub-pattern hidden until I choose an approach. '
     const earlier = oldHead
       + 'When I say 整理, add observations and my original code under the practice date in Practice History. If I have rated this session, extend that entry. Otherwise include one `- Rating:` line.'
-    expect(loadSettings({ practice: earlier }).practice).toBe(defaultSettings.practice)
+    expect(loadSettings({ practice: earlier }).practiceOverride).toBe(defaultSettings.practiceOverride)
     const previous = oldHead + 'When I say 整理, write what I learned, my mistakes and my original code into this note, in any format. Leave the note properties alone: I rate the practice in the Coding Practice plugin, which keeps the practice_log and review dates.'
-    expect(loadSettings({ practice: previous }).practice).toBe(defaultSettings.practice)
+    expect(loadSettings({ practice: previous }).practiceOverride).toBe(defaultSettings.practiceOverride)
     const edited = previous + '\nMy own instructions.'
-    expect(loadSettings({ practice: edited }).practice).toBe(edited)
+    expect(loadSettings({ practice: edited }).practiceOverride).toBe(edited)
   })
 })
 

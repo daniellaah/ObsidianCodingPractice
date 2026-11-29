@@ -301,18 +301,23 @@ export class PracticeSettings extends PluginSettingTab {
           show.setAttribute('aria-expanded', String(!preview.hidden))
           updatePreview()
         }
-        input.inputEl.addEventListener('input', () => { if (!preview.hidden) updatePreview() })
+        let edited = false
+        input.inputEl.addEventListener('input', event => {
+          edited = event.isTrusted
+          if (!preview.hidden) updatePreview()
+        })
         tools.createEl('button', {text:t('Restore default','恢复默认模板')}).onclick = () => {
-          s.practice = defaultSettings.practice
+          s.practiceOverride = defaultSettings.practiceOverride
           input.setValue(activeTemplate())
           input.inputEl.dispatchEvent(new Event('input', {bubbles:true}))
           save()
         }
         input.inputEl.onblur = () => {
           const value = input.getValue()
-          if (value === activeTemplate()) return
+          if (!edited) return
           if (!value.trim()) { issue(input.inputEl, t('Enter a template.', '请填写模板。'), activeTemplate()); return }
-          s.practice = value
+          edited = false
+          s.practiceOverride = value
           save()
         }
       })

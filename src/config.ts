@@ -35,11 +35,11 @@ export const defaultSettings = {
   newPolicy: 'subpattern' as Limits['newPolicy'], reviewPolicy: 'overdue' as Limits['reviewPolicy'],
   mixPolicy: 'reviews-first' as Limits['mixPolicy'], reviewsPerNew: 2,
   stableDays: 30, language: 'auto' as 'auto' | 'zh' | 'en',
-  practice: practiceDefaults.en,
+  practiceOverride: '',
 }
 export type Settings = typeof defaultSettings
 export function promptTemplate(settings: Settings, t: (en: string, zh: string) => string): string {
-  return settings.practice === defaultSettings.practice ? t(practiceDefaults.en, practiceDefaults.zh) : settings.practice
+  return settings.practiceOverride || t(practiceDefaults.en, practiceDefaults.zh)
 }
 
 /** A daily-rule draft must never include unrelated plugin settings. */
@@ -51,7 +51,7 @@ export function sameRules(a: Limits, b: Limits) {
   return (Object.keys(queueRules(a)) as (keyof Limits)[]).every(key => a[key] === b[key])
 }
 /** Only supported options are written back to the vault. */
-export function loadSettings(saved: Partial<Settings> & { rotate?: boolean } = {}): Settings {
+export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; practice?: string } = {}): Settings {
   const config = { ...defaultSettings }
   for (const key of Object.keys(defaultSettings) as (keyof Settings)[]) {
     if (saved[key] !== undefined) Object.assign(config, { [key]: saved[key] })
@@ -63,8 +63,10 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean } = {
   if (!MIX_POLICIES.includes(config.mixPolicy)) config.mixPolicy = defaultSettings.mixPolicy
   if (!Number.isInteger(config.reviewsPerNew) || config.reviewsPerNew < 1 || config.reviewsPerNew > 10)
     config.reviewsPerNew = defaultSettings.reviewsPerNew
-  if (config.practice === legacyPracticePrompt || config.practice === previousPracticePrompt)
-    config.practice = defaultSettings.practice
+  // Only older settings used the prompt text itself to identify a built-in default.
+  if (saved.practiceOverride === undefined && typeof saved.practice === 'string'
+    && ![legacyPracticePrompt, previousPracticePrompt, practiceDefaults.en].includes(saved.practice))
+    config.practiceOverride = saved.practice
   config.fields = { ...defaultFields, ...saved.fields }
   return config
 }

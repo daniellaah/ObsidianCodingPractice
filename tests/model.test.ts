@@ -6,7 +6,7 @@ import {
 import { noteText, notePath, parseLink, practicePrompt } from '../src/notes'
 import { inList, libraryRows, noLibraryFilters, reportedAt } from '../src/library'
 import { planQueue } from '../src/queue'
-import { defaultSettings, promptTemplate } from '../src/config'
+import { defaultSettings, loadSettings, promptTemplate } from '../src/config'
 import { relativeDay } from '../src/strings'
 
 const NOTE = `# Problem
@@ -193,10 +193,26 @@ describe('a new note', () => {
       for (const text of [opening, sample.path, sample.url, sample.id, '# Practice History', '## 2026-11-27', '"整理"'])
         expect(prompt).toContain(text)
       expect(prompt).not.toContain('{{')
-      expect(promptTemplate({ ...defaultSettings, practice: 'My template' }, t)).toBe('My template')
+      expect(promptTemplate({ ...defaultSettings, practiceOverride: 'My template' }, t)).toBe('My template')
     }
   })
 
+  it('copies an explicitly saved English default in Chinese until the user restores the default', () => {
+    const en = (english: string) => english
+    const zh = (_english: string, chinese: string) => chinese
+    const english = promptTemplate(defaultSettings, en)
+    const chinese = promptTemplate(defaultSettings, zh)
+    const settings = loadSettings({ language: 'zh', practice: english })
+    const sample = problem('leetcode:15', '', { title: '3Sum' })
+    const copy = () => practicePrompt(sample, '2026-11-27', promptTemplate(settings, zh))
+
+    expect(promptTemplate(settings, zh)).toBe(chinese)
+    settings.practiceOverride = english
+    expect(copy()).toMatch(/^Practice 15\. 3Sum with me\./)
+    expect(promptTemplate(loadSettings(settings), zh)).toBe(english)
+    settings.practiceOverride = defaultSettings.practiceOverride
+    expect(copy()).toMatch(/^请和我一起练习 15\. 3Sum\./)
+  })
 })
 
 describe('activity', () => {
