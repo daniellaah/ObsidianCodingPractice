@@ -1,0 +1,90 @@
+# Coding Practice user guide
+
+[Project home](../README.md) · [中文使用指南](user-guide.zh-CN.md) · [Install in Obsidian](https://community.obsidian.md/plugins/coding-practice)
+
+## Install and import the starter lists
+
+1. In Obsidian desktop 1.10.3 or later, open **Settings → Community plugins**. If prompted, enable community plugins. Select **Browse**, search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
+2. Open the command palette and run **Coding Practice: Open practice workbench**. The code icon in the ribbon and the remaining-problem count in the status bar also open it.
+3. The empty workbench shows the destination folder. A new vault uses `Coding/Problems`. To use another location, create a folder in the vault, select **Choose problem folder** and enter its path in settings.
+4. Select **Import 250 problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. The **Library** tabs show 75, 150 and 250 members respectively. Practice history starts empty.
+5. If you already have problem notes or an import was interrupted, run **Coding Practice: Import all three built-in lists**. It fills in missing problems and list memberships. Your configured folder takes precedence.
+
+![First import showing the three starter lists, destination folder and import button](screenshots/onboarding.png)
+
+## Complete a practice session
+
+Open **Practice**. Your first pending problem appears with today's progress above the card. Click **Practice on LeetCode** or the source link, solve the problem, then use **Open note** to record your approach, code or mistakes. Return to the card and choose the rating that describes this attempt.
+
+| Key | Rating | When to use it | Next review |
+| --- | --- | --- | --- |
+| 1 | Again | You needed a key hint or could not finish. | 1 day |
+| 2 | Hard | You solved it independently but got stuck along the way. | 3 days |
+| 3 | Good | You solved it independently and can explain your approach. | At least 7 days |
+| 4 | Easy | You could implement and explain the solution fluently. | At least 14 days |
+
+The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. The confirmation shows the resulting interval. Select **Undo** to take back an accidental rating.
+
+![Practice card with source link, note button and rating choices](screenshots/practice.png)
+
+### Manage today's queue
+
+- Select **Practice queue** to see pending and completed problems. Choose a row to switch problems. Select **Back to practice** or press **Esc** to return to the card.
+- Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day.
+- Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
+- After the last problem, select **Add practice problems**. Enter a count, expand **Preview problems**, then confirm. Suggestions use today's active scope and selection rules. A category with a daily limit of zero is excluded.
+
+![Expanded practice queue with review status and pending problems](screenshots/queue.png)
+
+![Extra practice dialog with a count and a preview of the proposed problem](screenshots/extra-practice.png)
+
+### Keyboard controls
+
+With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. In the expanded queue, **J / K** and the arrows move focus between rows. You can use **Shift + F10** on a focused library title to open its actions.
+
+## Browse the library and add a problem
+
+Select **Library** and choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, interview stage, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to practice it today.
+
+![Library showing list coverage, search, filters and the queue action](screenshots/library.png)
+
+1. Select **Library → Add problem** or run **Coding Practice: Add a problem by link**.
+2. Paste a supported LeetCode, leetcode.cn or FastPrep problem URL. A new LeetCode problem requires a connection to look up its number, title and difficulty. For FastPrep, enter the title. Expand the optional fields to set difficulty or company tags.
+3. Leave **Add to today** checked for immediate practice, or clear it to save the problem for later. Select **Create note**. An existing URL shows the matching problem and its queue status so you can reuse the note.
+
+![Add problem dialog with a LeetCode URL and Add to today selected](screenshots/add-problem.png)
+
+## Read your activity
+
+**Activity** shows your current and longest streaks, active days, attempt count and practice calendar. Select a date to see its problems and ratings. Multiple ratings on one day count as separate attempts. The last scheduling rating that day determines the next review.
+
+![Activity calendar and practice records for the selected day](screenshots/activity.png)
+
+Expand **FSRS trial** to compare upcoming review counts and cross-day predictions. The trial uses FSRS-6 with a 90% target retention. The daily queue follows the rating intervals shown on your practice card.
+
+![FSRS trial with historical predictions and upcoming due counts](screenshots/fsrs.png)
+
+## Configure daily practice
+
+Open **Settings → Coding Practice**. Under **Daily queue rules**, edit the options together, then select **Save rules**. **Apply tomorrow** starts the new rules on the next local calendar day. **Apply now** previews additions, removals and any effect on manual ordering before you confirm. Completed and skipped items remain recorded, and manual additions are counted separately.
+
+| Setting | Default | Options and effect |
+| --- | --- | --- |
+| Daily practice scope | All | Limit automatic picks and extra-practice suggestions to one of the three study lists. |
+| Daily limits | 10 reviews and 2 new problems | Set either limit to zero to disable automatic picks in that category. Changing scope during the day preserves used slots. |
+| Choose new problems | Rotate sub-patterns | Rotate patterns, follow library order or start with the easiest eligible problem. |
+| Choose review problems | Longest overdue first | Select from due and overdue problems. You can also prioritize the lowest last rating or the least recently practiced. |
+| Selection mode | Separate review and new policies | Daily Pattern rotation reserves the oldest due review first, then spreads other picks across patterns. |
+| Queue order | Reviews first | Put new problems first or interleave one new problem after every 1–10 reviews. |
+| Stable threshold | 30 days | A review interval at or above the threshold qualifies for stable status. |
+
+The same page contains the interface language, practice and mock-interview prompt templates, and advanced note property mappings. Use **Preview sample** to check a template with example values. Each mapped field must use a distinct property name.
+
+![Full plugin settings, including daily rules, the stable threshold, templates and advanced mappings](screenshots/settings.png)
+
+## Back up, update and troubleshoot
+
+- **Back up the vault.** Include the problem folder and `.obsidian/plugins/coding-practice/data.json`. Notes contain your solutions, ratings, list memberships and suspension state. The data file contains settings, manual additions, skips and daily order. If your vault uses a custom configuration folder, substitute its name for `.obsidian` in these paths. Restore both from the same backup when recovering the vault.
+- **Update in Obsidian.** Open **Settings → Community plugins**, check for updates and update Coding Practice. Reopen a previously rated problem to inspect its history. For manual installation, copy `main.js`, `manifest.json` and `styles.css` from the same release into `.obsidian/plugins/coding-practice/`, restart Obsidian and enable the plugin. [Release downloads](https://github.com/daniellaah/ObsidianCodingPractice/releases)
+- **Rebuild review properties.** The plugin derives `last_practiced`, `next_review`, `review_interval`, `practice_count` and `practice_status` from `practice_log`. After correcting the history, run **Coding Practice: Rebuild properties from history** if a value needs refreshing. Legacy notes with a recognized rating under `# Practice History` migrate when the log property is absent. A present log, including an empty list, is authoritative.
+- **Resolve a missing or duplicate ID.** Open the affected note from the library's diagnostics section. If its source URL uniquely identifies the problem, review and confirm the suggested repair. When two notes describe the same problem, keep the working copy in the problem folder and move the archive copy outside it.
