@@ -1,5 +1,5 @@
 /** A new problem's note: where it goes and what it starts with. Pure, so it runs in tests. */
-import { defaultSettings, defaultFields, fill, yamlKey, type Fields } from './config'
+import { defaultFields, fill, yamlKey, type Fields } from './config'
 import { type Difficulty, type Problem, type Source, displayTitle } from './model'
 
 export const FOLDERS: Record<Source, string> = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
@@ -50,8 +50,6 @@ export function noteText(problem: NewProblem, today: string, fields = defaultFie
   return ['---', ...lines, '---', '', '# Problem', '', '# Code', '', '# Practice History', ''].join('\n')
 }
 
-export type Mode = 'practice' | 'mock'
-
-export function practicePrompt(problem: Problem, mode: Mode, date: string, template = defaultSettings[mode]): string {
+export function practicePrompt(problem: Problem, date: string, template: string): string {
   return fill(template, { title: displayTitle(problem), id: problem.id, path: problem.path, url: problem.url ?? '', date })
 }

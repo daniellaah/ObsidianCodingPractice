@@ -6,7 +6,7 @@ import {
 import { noteText, notePath, parseLink, practicePrompt } from '../src/notes'
 import { inList, libraryRows, noLibraryFilters, reportedAt } from '../src/library'
 import { planQueue } from '../src/queue'
-import { defaultSettings } from '../src/config'
+import { defaultSettings, loadSettings, promptTemplate } from '../src/config'
 import { relativeDay } from '../src/strings'
 
 const NOTE = `# Problem
@@ -180,12 +180,38 @@ describe('a new note', () => {
     expect(legacyHistory(text)).toEqual([])
   })
 
-  it('hands a chat the note and the rules without the saved solution', () => {
-    const prompt = practicePrompt(problem('leetcode:15', '', { title: '3Sum', path: 'Job-Search/Coding/Problems/LeetCode/LeetCode_0015_3Sum.md', url: 'https://leetcode.com/problems/3sum/' }), 'mock', '2026-11-27')
-    expect(prompt).toContain('mock interview on 15. 3Sum')
-    expect(prompt).toContain('Problem ID: leetcode:15\nNote: Job-Search/Coding/Problems/LeetCode/LeetCode_0015_3Sum.md')
-    expect(prompt).toContain('Leave the note properties alone')
-    expect(prompt).not.toContain('- Rating:')
+  it('renders the practice default in the interface language and preserves custom prompts', () => {
+    const sample = problem('leetcode:15', '', { title: '3Sum', path: 'Coding/3Sum.md', url: 'https://leetcode.com/problems/3sum/' })
+    const locales = [
+      { t: (en: string) => en, opening: 'Practice 15. 3Sum with me.' },
+      { t: (_en: string, zh: string) => zh, opening: '请和我一起练习 15. 3Sum.' },
+    ]
+    for (const { t, opening } of locales) {
+      const template = promptTemplate(defaultSettings, t)
+      expect(template.replace(/\p{Script=Han}/gu, '')).toMatch(/^[\x20-\x7e\n]+$/)
+      const prompt = practicePrompt(sample, '2026-11-27', template)
+      for (const text of [opening, sample.path, sample.url, sample.id, '# Practice History', '## 2026-11-27', '"整理"'])
+        expect(prompt).toContain(text)
+      expect(prompt).not.toContain('{{')
+      expect(promptTemplate({ ...defaultSettings, practiceOverride: 'My template' }, t)).toBe('My template')
+    }
+  })
+
+  it('copies an explicitly saved English default in Chinese until the user restores the default', () => {
+    const en = (english: string) => english
+    const zh = (_english: string, chinese: string) => chinese
+    const english = promptTemplate(defaultSettings, en)
+    const chinese = promptTemplate(defaultSettings, zh)
+    const settings = loadSettings({ language: 'zh', practice: english })
+    const sample = problem('leetcode:15', '', { title: '3Sum' })
+    const copy = () => practicePrompt(sample, '2026-11-27', promptTemplate(settings, zh))
+
+    expect(promptTemplate(settings, zh)).toBe(chinese)
+    settings.practiceOverride = english
+    expect(copy()).toMatch(/^Practice 15\. 3Sum with me\./)
+    expect(promptTemplate(loadSettings(settings), zh)).toBe(english)
+    settings.practiceOverride = defaultSettings.practiceOverride
+    expect(copy()).toMatch(/^请和我一起练习 15\. 3Sum\./)
   })
 })
 

@@ -105,8 +105,7 @@ export class PracticeView extends ItemView {
     item(t('Open note', '打开笔记'), 'file-text', () => open(false))
     item(t('Open in new tab', '在新标签页打开'), 'file-plus', () => open(true))
     if (p.url) item(t('Open original problem', '打开原题'), 'arrow-up-right', async () => this.contentEl.ownerDocument.defaultView?.open(p.url!, '_blank', 'noopener,noreferrer'))
-    item(t('Copy practice prompt', '复制练习提示词'), 'copy', () => plugin.copy(p, 'practice'))
-    item(t('Copy mock interview prompt', '复制模拟面试提示词'), 'copy', () => plugin.copy(p, 'mock'))
+    item(t('Copy practice prompt', '复制练习提示词'), 'copy', () => plugin.copy(p))
     menu.addSeparator()
     const pending = plugin.pending()
     if (at > 0) item(t('Move up · Alt + ↑', '上移 · Alt + ↑'), 'arrow-up', () => plugin.move(p.id, pending[at - 1].id))
@@ -358,7 +357,7 @@ export class PracticeView extends ItemView {
       const position = index < 0 ? (down ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, index + (down ? 1 : -1)))
       if (items[position]) this.choose(items[position])
     } else if (key === 'enter' && p && !target.closest('button, a, [role=button], summary')) this.plugin.run(() => this.revealNote(p))
-    else if (key === 'c' && p) this.plugin.run(() => this.plugin.copy(p, 'practice'))
+    else if (key === 'c' && p) this.plugin.run(() => this.plugin.copy(p))
     else if (key.length === 1 && '1234'.includes(key) && p) { if (!event.repeat) this.plugin.run(() => this.submit(p, RATINGS[Number(key) - 1])) }
     else if (key === 'o' && p?.url) this.contentEl.ownerDocument.defaultView?.open(p.url, '_blank', 'noopener,noreferrer')
     else return
