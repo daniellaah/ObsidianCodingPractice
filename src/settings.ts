@@ -13,6 +13,7 @@ class SaveRulesModal extends Modal {
 
   override onOpen() {
     const { t } = this.plugin
+    this.modalEl.addClass('cp-ui', 'cp-rules-modal')
     this.setTitle(t('Save daily queue rules', '保存每日出题规则'))
     const hint = this.contentEl.createEl('p')
     const impact = this.contentEl.createEl('p', { attr: { 'aria-live': 'polite' } })
@@ -123,6 +124,7 @@ export class PracticeSettings extends PluginSettingTab {
     const define = (name: string, draw: (setting: Setting) => void, desc?: string, visible?: () => boolean): SettingRow => ({
       name, desc, visible, render: setting => {
         this.containerEl.addClass('cp-settings')
+        setting.settingEl.addClass('cp-setting-row')
         // update() can reuse a row. Its custom children belong to the previous render.
         setting.settingEl.querySelectorAll('.cp-template-tools, .cp-template-preview, .cp-field-error').forEach(el => el.remove())
         draw(setting)
@@ -160,6 +162,7 @@ export class PracticeSettings extends PluginSettingTab {
         input.focus()
       }
     }
+    heading('General', '通用')
     row('Problem folder', '题库目录', folderRow => folderRow.setClass('cp-folder-setting').addText(input => {
       input.setValue(s.folder)
       const suggestions = folderRow.controlEl.createEl('datalist', {attr: {id: crypto.randomUUID()}})
@@ -315,7 +318,7 @@ export class PracticeSettings extends PluginSettingTab {
         })
       }, '{{title}} · {{id}} · {{path}} · {{url}} · {{date}}')
     }
-    const mappings = fieldNames.map(field => define(field, setting => setting.addText(input => {
+    const mappings = fieldNames.map(field => define(field, setting => setting.setClass('cp-property-mapping').addText(input => {
       input.setValue(s.fields[field])
       input.inputEl.onblur = () => {
         const value = input.getValue().trim()

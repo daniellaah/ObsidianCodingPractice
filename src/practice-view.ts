@@ -446,7 +446,6 @@ export class PracticeView extends ItemView {
     const finished = plan.done.length
     this.renderHeading()
 
-    this.desk.toggleClass('has-next-card', items.length > 1)
     const pick = this.list.createDiv({ cls: 'cp-queue-tools' })
     pick.createEl('h3', { text: t('Practice queue', '练习队列') })
     if (dueCount) {

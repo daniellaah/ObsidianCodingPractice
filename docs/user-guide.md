@@ -16,7 +16,7 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 ## Complete a practice session
 
-Open **Practice**. Your first pending problem appears with today's progress above the card. Click **Practice on LeetCode** or the source link, solve the problem, then use **Open note** to record your approach, code or mistakes. Return to the card and choose the rating that describes this attempt.
+Open **Practice**. Your first pending problem appears with today's progress above the card. Click **Practice on LeetCode** or the source link, solve the problem, then use **Open note** to record your approach, code or mistakes. For a guided session, select **Copy practice prompt** on the same card. When you finish, compare the four review intervals and choose the rating that describes this attempt.
 
 | Key | Rating | When to use it | Next review |
 | --- | --- | --- | --- |
@@ -27,7 +27,16 @@ Open **Practice**. Your first pending problem appears with today's progress abov
 
 The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. The confirmation shows the resulting interval. Select **Undo** to take back an accidental rating. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
-![Practice card with source link, note button and rating choices](screenshots/practice.png)
+![Centered practice card with the source link, note and prompt actions, and the next review interval for each rating](screenshots/practice.png)
+
+<details>
+<summary>Practice card in a narrow pane with the dark theme</summary>
+
+In a narrow pane the card wraps its actions and hides the number hints. The four rating buttons still show their review intervals.
+
+![Practice card in a narrow pane with the dark theme](screenshots/practice-narrow-dark.png)
+
+</details>
 
 ### Manage today's queue
 
@@ -44,11 +53,11 @@ The card shows the interval for each choice. Saving a rating appends to the note
 
 ### Keyboard controls
 
-With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. In the expanded queue, **J / K** and the arrows move focus between rows. You can use **Shift + F10** on a focused library title to open its actions.
+Focus the active **Practice**, **Library** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. In the expanded queue, **J / K** and the arrows move focus between rows. You can use **Shift + F10** on a focused library title to open its actions.
 
 ## Browse the library and add a problem
 
-Select **Library** and choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, interview stage, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to practice it today.
+Open **Library**. Use the selector above the coverage bar to choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, interview stage, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to practice it today.
 
 ![Library showing list coverage, search, filters and the queue action](screenshots/library.png)
 
@@ -60,7 +69,7 @@ Select **Library** and choose **All**, **LeetCode** or a study list. The coverag
 
 ## Read your activity
 
-**Activity** shows your current and longest streaks, active days, attempt count and practice calendar. Select a date to see its problems and ratings. Multiple ratings on one day count as separate attempts. The last scheduling rating that day determines the next review.
+**Activity** shows your current and longest streaks, active days, attempt count and practice calendar. Select a date in the calendar to see its problems and ratings directly below it. Multiple ratings on one day count as separate attempts. The last scheduling rating that day determines the next review.
 
 ![Activity calendar and practice records for the selected day](screenshots/activity.png)
 

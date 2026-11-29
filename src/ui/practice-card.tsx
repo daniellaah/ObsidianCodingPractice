@@ -21,7 +21,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
         {problem.number !== null && <span>#{problem.number}</span>}</div>
       <h2 className="cp-title">{problem.title}</h2>
       <div className="cp-toolbar">
-        {problem.url && <a className="cp-button cp-card-primary" href={problem.url} target="_blank" rel="noopener noreferrer">{action}<ArrowUpRight/></a>}
+        {problem.url && <a className="cp-button cp-card-primary" data-variant="default" href={problem.url} target="_blank" rel="noopener noreferrer">{action}<ArrowUpRight/></a>}
         <Button className={problem.url ? undefined : 'cp-card-primary'} variant={problem.url ? 'ghost' : 'default'}
           onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText/>{t('Open note', '打开笔记')}</Button>
         <Button variant="ghost" aria-keyshortcuts="C" onClick={() => plugin.run(() => plugin.copy(problem, 'practice'))}>
