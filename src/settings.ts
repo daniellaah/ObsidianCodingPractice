@@ -276,49 +276,47 @@ export class PracticeSettings extends PluginSettingTab {
     }))
     heading('Review status', '复习状态')
     numeric('stableDays', 'Stable after this review interval (days)', '达到稳固的复习间隔（天）', 1, 180)
-    heading('Templates', '模板')
-    for (const [key, en, zh] of [['practice', 'Practice prompt', '练习提示词'], ['mock', 'Mock interview prompt', '模拟面试提示词']] as const) {
-      row(en, zh, setting => {
-        setting.settingEl.addClass('cp-template')
-        setting.addTextArea(input => {
-          const activeTemplate = () => promptTemplate(s, key, t)
+    heading('Template', '模板')
+    row('Practice prompt', '练习提示词', setting => {
+      setting.settingEl.addClass('cp-template')
+      setting.addTextArea(input => {
+        const activeTemplate = () => promptTemplate(s, t)
+        input.setValue(activeTemplate())
+        const tools = setting.settingEl.createDiv({cls:'cp-template-tools'})
+        const preview = setting.settingEl.createEl('pre', {cls:'cp-template-preview'})
+        preview.hidden = true
+        const updatePreview = () => {
+          preview.setText(fill(input.getValue(), {title:'1. Two Sum', id:'leetcode:1', path:s.folder + '/Two Sum.md',
+            url:'https://leetcode.com/problems/two-sum/', date:this.plugin.day()}))
+        }
+        const expand = tools.createEl('button', {text:t('Expand editor','展开编辑'), attr:{'aria-expanded':'false'}})
+        expand.onclick = () => {
+          const expanded = input.inputEl.classList.toggle('is-expanded')
+          expand.setAttribute('aria-expanded', String(expanded))
+          expand.setText(expanded ? t('Collapse editor','收起编辑') : t('Expand editor','展开编辑'))
+        }
+        const show = tools.createEl('button', {text:t('Preview sample','示例预览'), attr:{'aria-expanded':'false'}})
+        show.onclick = () => {
+          preview.hidden = !preview.hidden
+          show.setAttribute('aria-expanded', String(!preview.hidden))
+          updatePreview()
+        }
+        input.inputEl.addEventListener('input', () => { if (!preview.hidden) updatePreview() })
+        tools.createEl('button', {text:t('Restore default','恢复默认模板')}).onclick = () => {
+          s.practice = defaultSettings.practice
           input.setValue(activeTemplate())
-          const tools = setting.settingEl.createDiv({cls:'cp-template-tools'})
-          const preview = setting.settingEl.createEl('pre', {cls:'cp-template-preview'})
-          preview.hidden = true
-          const updatePreview = () => {
-            preview.setText(fill(input.getValue(), {title:'1. Two Sum', id:'leetcode:1', path:s.folder + '/Two Sum.md',
-              url:'https://leetcode.com/problems/two-sum/', date:this.plugin.day()}))
-          }
-          const expand = tools.createEl('button', {text:t('Expand editor','展开编辑'), attr:{'aria-expanded':'false'}})
-          expand.onclick = () => {
-            const expanded = input.inputEl.classList.toggle('is-expanded')
-            expand.setAttribute('aria-expanded', String(expanded))
-            expand.setText(expanded ? t('Collapse editor','收起编辑') : t('Expand editor','展开编辑'))
-          }
-          const show = tools.createEl('button', {text:t('Preview sample','示例预览'), attr:{'aria-expanded':'false'}})
-          show.onclick = () => {
-            preview.hidden = !preview.hidden
-            show.setAttribute('aria-expanded', String(!preview.hidden))
-            updatePreview()
-          }
-          input.inputEl.addEventListener('input', () => { if (!preview.hidden) updatePreview() })
-          tools.createEl('button', {text:t('Restore default','恢复默认模板')}).onclick = () => {
-            s[key] = defaultSettings[key]
-            input.setValue(activeTemplate())
-            input.inputEl.dispatchEvent(new Event('input', {bubbles:true}))
-            save()
-          }
-          input.inputEl.onblur = () => {
-            const value = input.getValue()
-            if (value === activeTemplate()) return
-            if (!value.trim()) { issue(input.inputEl, t('Enter a template.', '请填写模板。'), activeTemplate()); return }
-            s[key] = value
-            save()
-          }
-        })
-      }, '{{title}} · {{id}} · {{path}} · {{url}} · {{date}}')
-    }
+          input.inputEl.dispatchEvent(new Event('input', {bubbles:true}))
+          save()
+        }
+        input.inputEl.onblur = () => {
+          const value = input.getValue()
+          if (value === activeTemplate()) return
+          if (!value.trim()) { issue(input.inputEl, t('Enter a template.', '请填写模板。'), activeTemplate()); return }
+          s.practice = value
+          save()
+        }
+      })
+    }, '{{title}} · {{id}} · {{path}} · {{url}} · {{date}}')
     const mappings = fieldNames.map(field => define(field, setting => setting.setClass('cp-property-mapping').addText(input => {
       input.setValue(s.fields[field])
       input.inputEl.onblur = () => {

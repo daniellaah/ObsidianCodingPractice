@@ -187,23 +187,16 @@ describe('a new note', () => {
       { t: (_en: string, zh: string) => zh, opening: '请和我一起练习 15. 3Sum.' },
     ]
     for (const { t, opening } of locales) {
-      const template = promptTemplate(defaultSettings, 'practice', t)
+      const template = promptTemplate(defaultSettings, t)
       expect(template.replace(/\p{Script=Han}/gu, '')).toMatch(/^[\x20-\x7e\n]+$/)
-      const prompt = practicePrompt(sample, 'practice', '2026-11-27', template)
+      const prompt = practicePrompt(sample, '2026-11-27', template)
       for (const text of [opening, sample.path, sample.url, sample.id, '# Practice History', '## 2026-11-27', '"整理"'])
         expect(prompt).toContain(text)
       expect(prompt).not.toContain('{{')
-      expect(promptTemplate({ ...defaultSettings, practice: 'My template' }, 'practice', t)).toBe('My template')
+      expect(promptTemplate({ ...defaultSettings, practice: 'My template' }, t)).toBe('My template')
     }
   })
 
-  it('hands a chat the note and the rules without the saved solution', () => {
-    const prompt = practicePrompt(problem('leetcode:15', '', { title: '3Sum', path: 'Job-Search/Coding/Problems/LeetCode/LeetCode_0015_3Sum.md', url: 'https://leetcode.com/problems/3sum/' }), 'mock', '2026-11-27')
-    expect(prompt).toContain('mock interview on 15. 3Sum')
-    expect(prompt).toContain('Problem ID: leetcode:15\nNote: Job-Search/Coding/Problems/LeetCode/LeetCode_0015_3Sum.md')
-    expect(prompt).toContain('Leave the note properties alone')
-    expect(prompt).not.toContain('- Rating:')
-  })
 })
 
 describe('activity', () => {

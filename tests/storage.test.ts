@@ -74,7 +74,7 @@ describe('writing a practice note', () => {
   })
 
   it('keeps current settings, drops retired options and upgrades the earlier default prompts', () => {
-    const saved = { reviewLimit: 0, rotate: false, unusedOption: 4, record: '### {{time}}' }
+    const saved = { reviewLimit: 0, rotate: false, unusedOption: 4, mock: 'My interview template', record: '### {{time}}' }
     expect(loadSettings({ ...saved, newPolicy: 'difficulty', mixPolicy: 'interleave', reviewsPerNew: 4 }))
       .toMatchObject({ newPolicy: 'difficulty', mixPolicy: 'interleave', reviewsPerNew: 4 })
     expect(loadSettings({ practiceScope: 'blind75', selectionMode: 'pattern' })).toMatchObject({ practiceScope: 'blind75', selectionMode: 'pattern' })

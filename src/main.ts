@@ -3,7 +3,7 @@ import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
 import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields } from './config'
 import { RATINGS, activity, addDays, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
-import { practicePrompt, type Mode } from './notes'
+import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
 import { mirrors, ratingConflict, removeRating, splitNote, updateNote, writeProperties, type NoteChange } from './storage'
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
@@ -120,7 +120,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   refreshCommands() {
-    for (const id of ['open', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', 'copy-mock', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
+    for (const id of ['open', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
     this.commands()
   }
 
@@ -147,8 +147,7 @@ export default class CodingPlugin extends Plugin {
     for (const rating of RATINGS) current('rate-' + rating, 'Rate current problem · ' + rating, '给当前题评级 · ' + ratingLabel(rating, t), p => this.rateCurrent(p, rating))
     current('add-today', 'Add current problem to today', '把当前题加入今天', p => this.addToQueue(p.id))
     current('toggle-suspended', 'Suspend or resume current problem', '暂停或恢复当前题', p => this.suspend(p))
-    for (const mode of ['practice', 'mock'] as const)
-      current('copy-' + mode, 'Copy ' + mode + ' prompt', mode === 'mock' ? '复制模拟面试提示词' : '复制练习提示词', p => this.copy(p, mode))
+    current('copy-practice', 'Copy practice prompt', '复制练习提示词', p => this.copy(p))
   }
 
   private menu(menu: Menu, path?: string) {
@@ -651,8 +650,8 @@ export default class CodingPlugin extends Plugin {
     await this.saveQueue()
   }
 
-  async copy(p: Problem, mode: Mode) {
-    await navigator.clipboard.writeText(practicePrompt(p, mode, this.day(), promptTemplate(this.config, mode, this.t)))
+  async copy(p: Problem) {
+    await navigator.clipboard.writeText(practicePrompt(p, this.day(), promptTemplate(this.config, this.t)))
     new Notice(this.t('Prompt copied', '提示词已复制'))
   }
 

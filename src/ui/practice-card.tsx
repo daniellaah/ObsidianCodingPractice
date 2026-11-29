@@ -24,7 +24,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
         {problem.url && <a className="cp-button cp-card-primary" data-variant="default" href={problem.url} target="_blank" rel="noopener noreferrer">{action}<ArrowUpRight/></a>}
         <Button className={problem.url ? undefined : 'cp-card-primary'} variant={problem.url ? 'ghost' : 'default'}
           onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText/>{t('Open note', '打开笔记')}</Button>
-        <Button variant="ghost" aria-keyshortcuts="C" onClick={() => plugin.run(() => plugin.copy(problem, 'practice'))}>
+        <Button variant="ghost" aria-keyshortcuts="C" onClick={() => plugin.run(() => plugin.copy(problem))}>
           <Copy aria-hidden="true"/>{t('Copy practice prompt', '复制练习提示词')}
         </Button>
       </div>

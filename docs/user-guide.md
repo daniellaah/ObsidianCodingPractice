@@ -91,7 +91,7 @@ Open **Settings → Coding Practice**. Under **Daily queue rules**, edit the opt
 | Queue order | Reviews first | Put new problems first or interleave one new problem after every 1–10 reviews. |
 | Stable threshold | 30 days | A review interval at or above the threshold qualifies for stable status. |
 
-The same page contains the interface language, practice and mock-interview prompt templates, and advanced note property mappings. Use **Preview sample** to check a template with example values. Each mapped field must use a distinct property name.
+The same page contains the interface language, the practice prompt template, and advanced note property mappings. Use **Preview sample** to check a template with example values. Each mapped field must use a distinct property name.
 
 ![Full plugin settings, including daily rules, the stable threshold, templates and advanced mappings](screenshots/settings.png)
 

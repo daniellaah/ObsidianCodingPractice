@@ -7,14 +7,11 @@ export type Field = typeof fieldNames[number]
 export type Fields = Record<Field, string>
 export const yamlKey = (name: string) => /^[a-z_][a-z_0-9]*$/i.test(name) && !/^(true|false|null)$/i.test(name) ? name : JSON.stringify(name)
 export const defaultFields = Object.fromEntries(fieldNames.map(key => [key, key])) as Fields
-const promptIntros = {
-  practice: 'Practice {{title}} with me. Ask for my approach first. Give one small hint at a time when I get stuck. Review the code and explanation I actually provide.',
-  mock: 'Conduct a mock interview on {{title}}. Ask one question at a time about clarification, approach, implementation and tests. Hold feedback until the debrief.',
-}
-const contextHead = '\n\nProblem ID: {{id}}\nNote: {{path}}\nLink: {{url}}\nPractice date: {{date}}\n\nRead the Problem section. Keep the saved solution and sub-pattern hidden until I choose an approach. '
+const previousPracticeHead = 'Practice {{title}} with me. Ask for my approach first. Give one small hint at a time when I get stuck. Review the code and explanation I actually provide.'
+  + '\n\nProblem ID: {{id}}\nNote: {{path}}\nLink: {{url}}\nPractice date: {{date}}\n\nRead the Problem section. Keep the saved solution and sub-pattern hidden until I choose an approach. '
 /** Earlier versions asked the chat to write the rating into the note. Saved prompts still equal to it are upgraded. */
-const legacyContext = contextHead + 'When I say 整理, add observations and my original code under the practice date in Practice History. If I have rated this session, extend that entry. Otherwise include one `- Rating:` line.'
-const promptContext = contextHead + 'When I say 整理, write what I learned, my mistakes and my original code into this note, in any format. Leave the note properties alone: I rate the practice in the Coding Practice plugin, which keeps the practice_log and review dates.'
+const legacyPracticePrompt = previousPracticeHead + 'When I say 整理, add observations and my original code under the practice date in Practice History. If I have rated this session, extend that entry. Otherwise include one `- Rating:` line.'
+const previousPracticePrompt = previousPracticeHead + 'When I say 整理, write what I learned, my mistakes and my original code into this note, in any format. Leave the note properties alone: I rate the practice in the Coding Practice plugin, which keeps the practice_log and review dates.'
 const practiceDefaults = {
   zh: [
     '请和我一起练习 {{title}}.',
@@ -38,13 +35,11 @@ export const defaultSettings = {
   newPolicy: 'subpattern' as Limits['newPolicy'], reviewPolicy: 'overdue' as Limits['reviewPolicy'],
   mixPolicy: 'reviews-first' as Limits['mixPolicy'], reviewsPerNew: 2,
   stableDays: 30, language: 'auto' as 'auto' | 'zh' | 'en',
-  practice: practiceDefaults.en, mock: promptIntros.mock + promptContext,
+  practice: practiceDefaults.en,
 }
 export type Settings = typeof defaultSettings
-export function promptTemplate(settings: Settings, mode: 'practice' | 'mock', t: (en: string, zh: string) => string): string {
-  if (mode === 'practice' && settings.practice === defaultSettings.practice)
-    return t(practiceDefaults.en, practiceDefaults.zh)
-  return settings[mode]
+export function promptTemplate(settings: Settings, t: (en: string, zh: string) => string): string {
+  return settings.practice === defaultSettings.practice ? t(practiceDefaults.en, practiceDefaults.zh) : settings.practice
 }
 
 /** A daily-rule draft must never include unrelated plugin settings. */
@@ -68,9 +63,8 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean } = {
   if (!MIX_POLICIES.includes(config.mixPolicy)) config.mixPolicy = defaultSettings.mixPolicy
   if (!Number.isInteger(config.reviewsPerNew) || config.reviewsPerNew < 1 || config.reviewsPerNew > 10)
     config.reviewsPerNew = defaultSettings.reviewsPerNew
-  for (const mode of ['practice', 'mock'] as const)
-    if (config[mode] === promptIntros[mode] + legacyContext) config[mode] = defaultSettings[mode]
-  if (config.practice === promptIntros.practice + promptContext) config.practice = defaultSettings.practice
+  if (config.practice === legacyPracticePrompt || config.practice === previousPracticePrompt)
+    config.practice = defaultSettings.practice
   config.fields = { ...defaultFields, ...saved.fields }
   return config
 }

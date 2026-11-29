@@ -50,8 +50,6 @@ export function noteText(problem: NewProblem, today: string, fields = defaultFie
   return ['---', ...lines, '---', '', '# Problem', '', '# Code', '', '# Practice History', ''].join('\n')
 }
 
-export type Mode = 'practice' | 'mock'
-
-export function practicePrompt(problem: Problem, mode: Mode, date: string, template = defaultSettings[mode]): string {
+export function practicePrompt(problem: Problem, date: string, template = defaultSettings.practice): string {
   return fill(template, { title: displayTitle(problem), id: problem.id, path: problem.path, url: problem.url ?? '', date })
 }
