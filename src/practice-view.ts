@@ -412,6 +412,20 @@ export class PracticeView extends ItemView {
     }
   }
 
+  private queueSelection(day: string, folder: string, items: Problem[], done: Problem[]) {
+    if (this.selectionDay !== day || this.selectionFolder !== folder) {
+      this.selectionDay = day
+      this.selectionFolder = folder
+      this.selectedId = items.find(item => item.id === this.plugin.resumeId())?.id ?? ''
+    }
+    const selected = items.find(item => item.id === this.selectedId) ?? done.find(item => item.id === this.selectedId)
+    if (selected) return selected
+    const first = items[0]
+    this.selectedId = first?.id ?? ''
+    this.plugin.rememberSelection(this.selectedId)
+    return first
+  }
+
   render() {
     const { t } = this.plugin
     this.renderShell()
@@ -425,14 +439,8 @@ export class PracticeView extends ItemView {
     if (!this.plugin.ready) return
     const { day, plan, skipped, dueCount, remainingDue } = this.plugin.today()
     const items = this.plugin.pending()
-    const all = [...items, ...plan.done]
-    if (this.selectionDay !== day || this.selectionFolder !== this.plugin.folder) {
-      this.selectionDay = day
-      this.selectionFolder = this.plugin.folder
-      this.selectedId = items.find(item => item.id === this.plugin.resumeId())?.id ?? ''
-    }
-    const p = all.find(p => p.id === this.selectedId) ?? items[0]
-    this.selectedId = p?.id ?? ''
+    const folder = this.plugin.folder
+    const p = this.queueSelection(day, folder, items, plan.done)
     this.list.setAttribute('aria-label', t('Practice queue', '练习队列'))
 
     const finished = plan.done.length
@@ -455,7 +463,7 @@ export class PracticeView extends ItemView {
         row.createSpan({ cls: 'cp-line-name', text: displayTitle(problem) })
         const isSkipped = skippedIds.has(problem.id)
         this.button(row, isSkipped ? t('Restore', '恢复') : t('Add', '加入'), () =>
-          isSkipped ? this.plugin.undoSkip(problem.id, day) : this.plugin.addToQueue(problem.id))
+          isSkipped ? this.plugin.undoSkip(problem.id, day, folder) : this.plugin.addToQueue(problem.id))
       }
     }
     const queue = this.list.createDiv({ cls: 'cp-queue' })
@@ -474,7 +482,7 @@ export class PracticeView extends ItemView {
       for (const p of skipped) {
         const row = group.createDiv({ cls: 'cp-restorable' })
         row.createSpan({ cls: 'cp-line-name', text: displayTitle(p), attr: { title: displayTitle(p) } })
-        this.button(row, t('Restore', '恢复'), () => this.plugin.undoSkip(p.id, day))
+        this.button(row, t('Restore', '恢复'), () => this.plugin.undoSkip(p.id, day, folder))
       }
     }
 

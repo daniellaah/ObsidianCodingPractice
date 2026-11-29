@@ -194,6 +194,25 @@ it('undoes a rating after body and property edits, preserving independent histor
   expect(v.read(path)).toContain('My solution\nMy retrospective\n')
 })
 
+it('refuses to undo against a remapped log, even after rebuilding the note', async () => {
+  const v = fixture(), path = 'Empty/remapped.md'
+  v.put(path, note('problem_id: custom:x\nratings: ["2026-01-01 hard backfill"]\npractice_log: []\n'))
+  const plugin = await v.start()
+  plugin.config.fields.practice_log = 'practice_log'
+  await plugin.settingsChanged(true, true)
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
+  plugin.config.fields.practice_log = 'ratings'
+  await plugin.settingsChanged(true, true)
+  const remapped = v.read(path)
+  await expect(receipt.undo()).rejects.toThrow('Check the practice log')
+  expect(v.read(path)).toBe(remapped)
+  plugin.config.fields.practice_log = 'practice_log'
+  await plugin.settingsChanged(true, true)
+  await receipt.undo()
+  expect(props(v.read(path))).toMatchObject({ practice_log: [], ratings: ['2026-01-01 hard backfill'] })
+})
+
 it('keeps a changed or ambiguous rating intact, and allows retry after the conflict is resolved', async () => {
   const v = fixture(), path = 'Empty/conflict.md'
   v.put(path, note('problem_id: custom:x\nratings: []\n'))

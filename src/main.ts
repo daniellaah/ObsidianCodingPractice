@@ -18,7 +18,7 @@ export type RatingReceipt = {
 }
 type ScheduledRules = { from: string; rules: Limits }
 export type RulePreview = { day: string; added: number; removed: number; clearsOrder: boolean }
-type Saved = { selection?: { id: string; day: string; folder: string }; scheduledRules?: ScheduledRules; skips?: Skip[]; order?: { day: string; ids: string[]; manual?: boolean }; settings?: Parameters<typeof loadSettings>[0]; added?: Added[] }
+type Saved = { selection?: { id: string; day: string; folder: string }; scheduledRules?: ScheduledRules; skips?: (Skip & { folder?: string })[]; order?: { day: string; ids: string[]; manual?: boolean }; settings?: Parameters<typeof loadSettings>[0]; added?: Added[] }
 /** The sidebar view of earlier versions. Its leaves are closed on load. */
 const RETIRED_SIDEBAR = 'coding-practice'
 const pause = () => new Promise<void>(resolve => window.setTimeout(resolve, 0))
@@ -34,7 +34,7 @@ export default class CodingPlugin extends Plugin {
   config = { ...defaultSettings }
   added: Added[] = []
   private selection?: Saved['selection']
-  private skips: Skip[] = []
+  private skips: (Skip & { folder: string })[] = []
   private order?: Saved['order']
   scheduledRules?: ScheduledRules
   private opening?: Promise<void>
@@ -51,7 +51,7 @@ export default class CodingPlugin extends Plugin {
   private revisions = new WeakMap<TFile, number>()
   private persistence: Promise<void> = Promise.resolve()
   /** This session's ratings per note, newest last, so each can be taken back while its log entry is identifiable. */
-  private ratings = new Map<string, { file: TFile; before: string; after: string; id: string }[]>()
+  private ratings = new Map<string, { file: TFile; before: string; after: string; logField: string; id: string }[]>()
   private refresh = debounce(() => this.render(), 80, false)
   t = (en: string, zh: string) => (this.config.language === 'auto' ? getLanguage() : this.config.language).startsWith('zh') ? zh : en
   get folder() { return this.config.folder }
@@ -75,7 +75,7 @@ export default class CodingPlugin extends Plugin {
       const day = this.day(), ids = this.added.filter(entry => entry.on === day).map(entry => entry.id)
       if (ids.length) this.order = { day, ids }
     }
-    this.skips = saved.skips ?? []
+    this.skips = (saved.skips ?? []).map(skip => ({ ...skip, folder: skip.folder ?? this.folder }))
     this.status = this.addStatusBarItem().createEl('button', {cls:'cp-status-button', attr:{type:'button'}})
     this.status.addClass('mod-clickable')
     this.registerDomEvent(this.status, 'click', () => this.run(() => this.open()))
@@ -181,13 +181,15 @@ export default class CodingPlugin extends Plugin {
 
   private folderAdditions() { return this.added.filter(a => !a.folder || a.folder === this.folder) }
 
+  private folderSkips() { return this.skips.filter(skip => skip.folder === this.folder) }
+
   today() {
     const day = this.day()
     this.activateScheduledRules(day)
     if (this.snapshot?.day !== day) {
       const library = this.problems()
       const added = this.folderAdditions()
-      const { plan, skipped } = planQueue(library, added, day, this.config, this.skips)
+      const { plan, skipped } = planQueue(library, added, day, this.config, this.folderSkips())
       this.snapshot = { day, plan, skipped, ...queueOverview(library, plan, skipped, day, this.config), activity: activity(library, day) }
     }
     return this.snapshot
@@ -365,7 +367,7 @@ export default class CodingPlugin extends Plugin {
     if (!this.ready) return
     const day = this.day()
     const before = new Set(this.pending().map(problem => problem.id))
-    const { plan } = planQueue(this.problems(), this.folderAdditions(), day, rules, this.skips)
+    const { plan } = planQueue(this.problems(), this.folderAdditions(), day, rules, this.folderSkips())
     const after = orderedPending(plan)
     const added = after.filter(problem => !before.has(problem.id)).length
     return { day, added, removed: before.size - (after.length - added), clearsOrder: this.hasManualOrder() }
@@ -441,7 +443,7 @@ export default class CodingPlugin extends Plugin {
   private async write(p: Problem, change: NoteChange) {
     const file = this.app.vault.getFileByPath(p.path)
     if (!file || !this.inside(p.path)) throw new Error(this.t('Problem note moved', '题目笔记已移动'))
-    let before = ''
+    let before = '', logField = ''
     const generation = this.generation
     const after = await this.app.vault.process(file, input => {
       // Recheck both the live index and this revision within the atomic write.
@@ -454,11 +456,12 @@ export default class CodingPlugin extends Plugin {
         if (identity?.error || identity?.url !== problemUrl(p.url)) throw new Error('Problem identity changed')
       }
       before = input
+      logField = this.config.fields.practice_log
       return updateNote(input, file.path, p.id, this.config, change, true)
     })
     this.revisions.set(file, (this.revisions.get(file) ?? 0) + 1)
     this.ingest(file, after, false)
-    return { file, before, after }
+    return { file, before, after, logField }
   }
 
   /** The notice names the next review and can take the rating back while the entry is identifiable. */
@@ -468,11 +471,11 @@ export default class CodingPlugin extends Plugin {
 
   private async recordRating(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void) {
     const now = new Date(), day = practiceDay(now), t = this.t
-    const { file, before, after } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating })
+    const { file, before, after, logField } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating })
     const next = review(this.byPath.get(file.path)?.attempts ?? []).nextReview
     const days = next ? daysBetween(day, next) : 0
     const stack = this.ratings.get(file.path) ?? []
-    const entry = { file, before, after, id: p.id }
+    const entry = { file, before, after, logField, id: p.id }
     this.ratings.set(file.path, [...stack.slice(-9), entry])
     const undo = async () => {
       if (this.ratings.get(file.path)?.at(-1) !== entry) throw new Error(ratingConflict)
@@ -503,6 +506,7 @@ export default class CodingPlugin extends Plugin {
       const generation = this.generation
       const text = await this.app.vault.process(last.file, current => {
         if (last.file.path !== path || this.app.vault.getFileByPath(path) !== last.file) throw new Error('Problem identity changed')
+        if (this.config.fields.practice_log !== last.logField) throw new Error(ratingConflict)
         this.assertWritable({ path, id: last.id }, generation)
         const parts = splitNote(current)
         const identity = parts && identifyNote(path, canonical(parseYaml(parts.yaml) ?? {}, this.config.fields))
@@ -569,7 +573,7 @@ export default class CodingPlugin extends Plugin {
 
   extraProblems(count: number) {
     if (!this.ready || !Number.isSafeInteger(count) || count < 1 || this.pending().length) return []
-    const { plan } = planQueue(this.problems(), this.folderAdditions(), this.day(), this.config, this.skips, count)
+    const { plan } = planQueue(this.problems(), this.folderAdditions(), this.day(), this.config, this.folderSkips(), count)
     return orderedPending(plan)
   }
 
@@ -616,16 +620,16 @@ export default class CodingPlugin extends Plugin {
     if (!kind) return false
     this.order = { day, manual: this.hasManualOrder(), ids: this.queueOrder() }
     this.leaving(id)
-    this.skips.push({ id, on: day, kind })
+    this.skips.push({ id, on: day, kind, folder: this.folder })
     await this.saveQueue()
     return true
   }
 
   /** Skip for today with a notice that can bring the problem back. */
   async skipWithUndo(p: Problem) {
-    const day = this.day()
+    const day = this.day(), folder = this.folder
     if (!await this.skipToday(p.id)) return
-    this.undoNotice(this.t('Skipped', '已跳过') + ' · ' + displayTitle(p), () => this.undoSkip(p.id, day))
+    this.undoNotice(this.t('Skipped', '已跳过') + ' · ' + displayTitle(p), () => this.undoSkip(p.id, day, folder))
   }
 
   /** Put a pending problem first in today's order. */
@@ -634,9 +638,11 @@ export default class CodingPlugin extends Plugin {
     if (first && first.id !== id) await this.move(id, first.id)
   }
 
-  async undoSkip(id: string, on: string) {
-    if (!this.ready || this.day() !== on || !this.skips.some(entry => entry.id === id && entry.on === on)) return
-    this.skips = this.skips.filter(entry => entry.id !== id || entry.on !== on)
+  async undoSkip(id: string, on: string, folder: string) {
+    if (!this.ready || this.day() !== on || this.folder !== folder) return
+    const remaining = this.skips.filter(entry => entry.id !== id || entry.on !== on || entry.folder !== folder)
+    if (remaining.length === this.skips.length) return
+    this.skips = remaining
     this.snapshot = undefined
     const p = this.problems().find(item => item.id === id)
     // A changed quota or recency ranking can move the original automatic slot out of today's plan.
