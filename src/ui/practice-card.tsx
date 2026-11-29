@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { ArrowUpRight, CodeXml, FileText } from 'lucide-react'
+import { ArrowUpRight, CodeXml, Copy, FileText } from 'lucide-react'
 import { Keymap } from 'obsidian'
 import type CodingPlugin from '../main'
 import { RATINGS, reviewAfter, type Problem, type Rating } from '../model'
@@ -24,6 +24,9 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
         {problem.url && <a className="cp-button cp-card-primary" href={problem.url} target="_blank" rel="noopener noreferrer">{action}<ArrowUpRight/></a>}
         <Button className={problem.url ? undefined : 'cp-card-primary'} variant={problem.url ? 'ghost' : 'default'}
           onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText/>{t('Open note', '打开笔记')}</Button>
+        <Button variant="ghost" aria-keyshortcuts="C" onClick={() => plugin.run(() => plugin.copy(problem, 'practice'))}>
+          <Copy aria-hidden="true"/>{t('Copy practice prompt', '复制练习提示词')}
+        </Button>
       </div>
     </div>
     <div className="cp-rating-bar" aria-busy={busy}>
