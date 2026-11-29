@@ -360,7 +360,7 @@ describe('scoped daily Pattern rotation', () => {
   })
 })
 
-it('keeps the chosen workbench order across review, new and manual rows while the daily plan changes', () => {
+it('keeps the chosen queue order across review, new and manual rows while the daily plan changes', () => {
   const due = problem('custom:due'), fresh = problem('custom:new'), done = problem('custom:done'), manual = problem('custom:manual')
   const plan = { due: [due], fresh: [fresh], manual: [manual], done: [done] }
   expect(orderedPending(plan)).toEqual([due, fresh, manual])

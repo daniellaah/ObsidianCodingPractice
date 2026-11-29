@@ -19,7 +19,8 @@ export function QueueHeading({ t, pending, done, expanded, queueId, toggle }: {
 
 export function StarterLibrary({ t, folder, add, settings }: { t: Translate; folder: string; add: () => void; settings: () => void }) {
   return <>
-    <p>Blind 75 · NeetCode 150 · NeetCode 250</p>
+    <p><a href="https://www.techinterviewhandbook.org/best-practice-questions/" target="_blank" rel="noopener noreferrer">Blind 75</a> · Yangshun Tay</p>
+    <p><a href="https://neetcode.io/practice/practice/neetcode150" target="_blank" rel="noopener noreferrer">NeetCode 150</a> / <a href="https://neetcode.io/practice/practice/neetcode250" target="_blank" rel="noopener noreferrer">NeetCode 250</a> · NeetCode</p>
     <p>{t('Problem folder · ', '题库目录 · ')}<code>{folder}</code></p>
     <div><Button variant="default" onClick={add}><Plus/>{t('Import 250 problems', '导入 250 道题')}</Button>
       <Button onClick={settings}>{t('Choose problem folder', '选择题库目录')}</Button></div>

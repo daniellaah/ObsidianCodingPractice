@@ -16,11 +16,11 @@ Practice coding interview problems in Obsidian. Start with Blind 75, NeetCode 15
 ## Quick start
 
 1. Open **Settings → Community plugins → Browse** in Obsidian desktop. Search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
-2. Run **Coding Practice: Open practice workbench** from the command palette. Check the destination folder and click **Import 250 problems**. All three lists import together, offline. Overlapping problems share one note and one review history.
-3. In **Practice**, open the original problem to solve it. Use **Open note** to record your approach. Back in the workbench, choose **Again**, **Hard**, **Good** or **Easy**. The card shows the next interval before you rate. **Undo** reverses the last rating.
+2. Click the **Coding Practice** code icon in the ribbon. Check the destination folder and click **Import 250 problems**. All three lists import together, offline. Overlapping problems share one note and one review history.
+3. In **Practice**, open the original problem to solve it. Use **Open note** to record your approach. Back on the practice card, choose **Again**, **Hard**, **Good** or **Easy**. The card shows the next interval before you rate. **Undo** reverses the last rating.
 4. To grow the library, open **Library → Add problem**, paste a LeetCode or FastPrep link and click **Create note**. Leave **Add to today** checked to practice it immediately.
 
-## Explore the workbench
+## Practice, library and activity
 
 | Library | Activity |
 | --- | --- |
@@ -36,8 +36,12 @@ Screenshots show example practice history in a test vault. Select an image for t
 
 Each problem has a Markdown note. Its properties hold list memberships, ratings and review dates. Plugin settings and daily queue choices live in the vault's plugin data file. Import, rating and scheduling work offline. When adding a new LeetCode problem by URL, the plugin sends the problem slug to LeetCode to look up its number, title and difficulty. FastPrep uses the title you enter.
 
-## Contributing and license
+## Contributing
 
 Bug reports and feature requests are welcome. For development, use Node.js 24 and run `npm ci` followed by `npm run verify`. [Open an issue](https://github.com/daniellaah/ObsidianCodingPractice/issues/new/choose) · [Contributing guide](CONTRIBUTING.md)
 
-The plugin code is distributed under the MIT license. See the catalog for the study-list sources and third-party notices. [MIT license](LICENSE) · [Catalog and attribution](catalog/README.md)
+## Credits and license
+
+Yangshun Tay created **Blind 75**. The bundled list follows the NeetCode edition. **NeetCode** created NeetCode 150 and NeetCode 250. [Blind 75 by Yangshun Tay](https://www.techinterviewhandbook.org/best-practice-questions/) · [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) · [NeetCode 250](https://neetcode.io/practice/practice/neetcode250)
+
+The plugin code is distributed under the MIT license. The catalog documents the metadata sources and their notices. [MIT license](LICENSE) · [Catalog and attribution](catalog/README.md)

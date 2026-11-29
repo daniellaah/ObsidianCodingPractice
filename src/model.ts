@@ -469,7 +469,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     const parents = new Map<string, number>(), subs = new Map<string, number>()
     for (const problem of [...plan.done, ...plan.manual]) countPatterns(problem, parents, subs)
     // Reconstruct the first review from today's history so rating out of order, skipping or
-    // reopening the workbench cannot award the oldest-due slot a second time.
+    // reopening the practice view cannot award the oldest-due slot a second time.
     if (reviewSlots && due.length && (!spentDue || byDueDate(due[0], spentDue) < 0)) {
       const first = due.shift()!.problem
       plan.due.push(first)
