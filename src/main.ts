@@ -1,11 +1,11 @@
 import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml, type WorkspaceLeaf } from 'obsidian'
 import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
-import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields } from './config'
+import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields, type Fields } from './config'
 import { RATINGS, activity, addDays, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
-import { mirrors, ratingConflict, removeRating, splitNote, updateNote, writeProperties, type NoteChange } from './storage'
+import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, updateNote, writeProperties, type NoteChange } from './storage'
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
@@ -51,7 +51,7 @@ export default class CodingPlugin extends Plugin {
   private revisions = new WeakMap<TFile, number>()
   private persistence: Promise<void> = Promise.resolve()
   /** This session's ratings per note, newest last, so each can be taken back while its log entry is identifiable. */
-  private ratings = new Map<string, { file: TFile; before: string; after: string; logField: string; id: string }[]>()
+  private ratings = new Map<string, { file: TFile; before: string; after: string; fields: Fields; id: string }[]>()
   private refresh = debounce(() => this.render(), 80, false)
   t = (en: string, zh: string) => (this.config.language === 'auto' ? getLanguage() : this.config.language).startsWith('zh') ? zh : en
   get folder() { return this.config.folder }
@@ -442,7 +442,8 @@ export default class CodingPlugin extends Plugin {
   private async write(p: Problem, change: NoteChange) {
     const file = this.app.vault.getFileByPath(p.path)
     if (!file || !this.inside(p.path)) throw new Error(this.t('Problem note moved', '题目笔记已移动'))
-    let before = '', logField = ''
+    let before = ''
+    let fields!: Fields
     const generation = this.generation
     const after = await this.app.vault.process(file, input => {
       // Recheck both the live index and this revision within the atomic write.
@@ -455,12 +456,12 @@ export default class CodingPlugin extends Plugin {
         if (identity?.error || identity?.url !== problemUrl(p.url)) throw new Error('Problem identity changed')
       }
       before = input
-      logField = this.config.fields.practice_log
+      fields = { ...this.config.fields }
       return updateNote(input, file.path, p.id, this.config, change, true)
     })
     this.revisions.set(file, (this.revisions.get(file) ?? 0) + 1)
     this.ingest(file, after, false)
-    return { file, before, after, logField }
+    return { file, before, after, fields }
   }
 
   /** The notice names the next review and can take the rating back while the entry is identifiable. */
@@ -470,11 +471,11 @@ export default class CodingPlugin extends Plugin {
 
   private async recordRating(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void) {
     const now = new Date(), day = practiceDay(now), t = this.t
-    const { file, before, after, logField } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating })
+    const { file, before, after, fields } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating })
     const next = review(this.byPath.get(file.path)?.attempts ?? []).nextReview
     const days = next ? daysBetween(day, next) : 0
     const stack = this.ratings.get(file.path) ?? []
-    const entry = { file, before, after, logField, id: p.id }
+    const entry = { file, before, after, fields, id: p.id }
     this.ratings.set(file.path, [...stack.slice(-9), entry])
     const undo = async () => {
       if (this.ratings.get(file.path)?.at(-1) !== entry) throw new Error(ratingConflict)
@@ -505,7 +506,9 @@ export default class CodingPlugin extends Plugin {
       const generation = this.generation
       const text = await this.app.vault.process(last.file, current => {
         if (last.file.path !== path || this.app.vault.getFileByPath(path) !== last.file) throw new Error('Problem identity changed')
-        if (this.config.fields.practice_log !== last.logField) throw new Error(ratingConflict)
+        if (ratingFields.some(field => this.config.fields[field] !== last.fields[field]))
+          throw new Error(this.t('Rating property mappings changed. Restore the mappings used for this rating before undoing it.',
+            '评级属性映射已更改。请先恢复这次评级时使用的映射，再撤销评级。'))
         this.assertWritable({ path, id: last.id }, generation)
         const parts = splitNote(current)
         const identity = parts && identifyNote(path, canonical(parseYaml(parts.yaml) ?? {}, this.config.fields))

@@ -11,6 +11,8 @@ export function splitNote(text: string) {
 
 const reviewFields = ['last_practiced', 'next_review', 'review_interval', 'practice_count', 'practice_status'] as const
 
+export const ratingFields = ['practice_log', ...reviewFields] as const
+
 /** Unrated notes only need to refresh review fields they already have. */
 export function mirrors(problem: Problem, settings: Settings, properties: Record<string, unknown> | undefined) {
   const result = review(problem.attempts)

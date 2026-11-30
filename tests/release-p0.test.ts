@@ -230,13 +230,30 @@ it('refuses to undo against a remapped log, even after rebuilding the note', asy
   plugin.config.fields.practice_log = 'ratings'
   await plugin.settingsChanged(true, true)
   const remapped = v.read(path)
-  await expect(receipt.undo()).rejects.toThrow('Check the practice log')
+  await expect(receipt.undo()).rejects.toThrow('property mappings')
   expect(v.read(path)).toBe(remapped)
   plugin.config.fields.practice_log = 'practice_log'
   await plugin.settingsChanged(true, true)
   await receipt.undo()
   expect(props(v.read(path))).toMatchObject({ practice_log: [], ratings: ['2026-01-01 hard backfill'] })
 })
+
+it.each(['practice_count', 'last_practiced', 'next_review', 'review_interval', 'practice_status'] as const)(
+  'refuses first-rating undo after remapping %s and rebuilding', async field => {
+    const v = fixture(), path = 'Empty/remapped.md'
+    v.put(path, note('problem_id: custom:x\nratings: []\n'))
+    const plugin = await v.start()
+    let receipt!: RatingReceipt
+    await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
+    plugin.config.fields[field] = 'renamed_' + field
+    await plugin.settingsChanged(true, true)
+    const remapped = v.read(path)
+    expect(props(remapped)['renamed_' + field]).toEqual(props(remapped)[field])
+    await expect(receipt.undo()).rejects.toThrow('property mappings')
+    expect(v.read(path)).toBe(remapped)
+    expect(receipt.canUndo()).toBe(true)
+  },
+)
 
 it('keeps a changed or ambiguous rating intact, and allows retry after the conflict is resolved', async () => {
   const v = fixture(), path = 'Empty/conflict.md'
