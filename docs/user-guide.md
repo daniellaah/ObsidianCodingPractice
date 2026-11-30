@@ -22,7 +22,10 @@ Each new note starts with `problem_id`, `title`, `source`, `difficulty` and `pra
 
 ## Complete a practice session
 
-Open **Practice**. Your first pending problem appears with today's progress above the card. Click **Practice on LeetCode** or the source link, solve the problem, then use **Open note** to record your approach, code or mistakes. For a guided session, select **Copy practice prompt** on the same card. Say “summarize” or “整理” to have your assistant append this attempt under the practice date in `# History`. When you finish, compare the four review intervals and choose the rating that describes this attempt.
+Open **Practice**. Your first pending problem appears with today's progress above the card. Open the source link, solve the problem and choose the rating that describes your attempt. The queue, note and rating buttons work without an assistant or a vault rules file.
+
+- **Handwritten notes.** Use **Open note** to work through two versions of a solution. Save both. When you select **Good** once, the plugin records one attempt and sets the next review date.
+- **External assistant.** Use **Copy practice prompt** for a guided session or customize the template for a mock interview. The default asks the assistant to append a recap under `# History` when you say “summarize.” You can change the cue, language, headings and format or leave out the recap entirely. Even if you ask for several revisions, only your rating advances today’s progress.
 
 | Key | Rating | When to use it | Next review |
 | --- | --- | --- | --- |
@@ -97,7 +100,7 @@ Open **Settings → Coding Practice**. Under **Daily queue rules**, edit the opt
 | Queue order | Reviews first | Put new problems first or interleave one new problem after every 1–10 reviews. |
 | Stable threshold | 30 days | A review interval at or above the threshold qualifies for stable status. |
 
-The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. Use **Preview sample** to check the result with example values. Each mapped field must use a distinct property name.
+The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. Both **Preview sample** and the copied prompt include a reminder to leave rating controls, the practice log and review properties to you. Each mapped field must use a distinct property name.
 
 ![Full plugin settings, including daily rules, the stable threshold, the practice template and advanced mappings](screenshots/settings.png)
 
@@ -106,5 +109,6 @@ The same page contains the interface language, the practice prompt template, and
 - **Back up the vault.** Include the problem folder and `.obsidian/plugins/coding-practice/data.json`. Notes contain your solutions, ratings, list memberships and suspension state. The data file contains settings, manual additions, skips and daily order. If your vault uses a custom configuration folder, substitute its name for `.obsidian` in these paths. Restore both from the same backup when recovering the vault.
 - **Update in Obsidian.** Open **Settings → Community plugins**, check for updates and update Coding Practice. Reopen a previously rated problem to inspect its history. For manual installation, copy `main.js`, `manifest.json` and `styles.css` from the same release into `.obsidian/plugins/coding-practice/`, restart Obsidian and enable the plugin. [Release downloads](https://github.com/daniellaah/ObsidianCodingPractice/releases)
 - **Start scheduling an old problem.** Problems with only historical `backfill` entries appear under **Awaiting first schedule** in the library. The daily queue uses a new-problem slot for their first scheduled attempt.
-- **Rebuild review properties.** The plugin derives `last_practiced`, `next_review`, `review_interval`, `practice_count` and `practice_status` from `practice_log`. After correcting the history, run **Coding Practice: Rebuild properties from history** if a value needs refreshing. Legacy notes with a recognized rating under `# Practice History` migrate when the log property is absent. A present log, including an empty list, is authoritative.
+- **Rebuild review properties.** The plugin derives `last_practiced`, `next_review`, `review_interval`, `practice_count` and `practice_status` from `practice_log`. After correcting the history, run **Coding Practice: Rebuild properties from history** if a value needs refreshing.
+- **Import old ratings for one note.** Open the note and check the dates and ratings under `# Practice History`. Run **Coding Practice: Import legacy ratings from current note** to copy recognized entries if the mapped log property is missing. The command keeps the body and skips any existing log, including an empty list. You can retry after a failed write. For a mixed history, compare the body and log and add only missing entries. Earlier imports carry no reliable source marker. If you find an accidental entry, correct it in the log and rebuild the review properties.
 - **Resolve a missing or duplicate ID.** Open the affected note from the library's diagnostics section. If its source URL uniquely identifies the problem, review and confirm the suggested repair. When two notes describe the same problem, keep the working copy in the problem folder and move the archive copy outside it.

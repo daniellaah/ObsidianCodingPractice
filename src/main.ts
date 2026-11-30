@@ -120,7 +120,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   refreshCommands() {
-    for (const id of ['open', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
+    for (const id of ['open', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'import-legacy-ratings', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
     this.commands()
   }
 
@@ -144,6 +144,7 @@ export default class CodingPlugin extends Plugin {
     command('import-library', 'Import all three built-in lists', '导入全部三个内置题单', () => this.importBuiltIn(), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
     command('rebuild-properties', 'Rebuild properties from history', '由记录重算属性', () => this.rebuild(), true)
+    current('import-legacy-ratings', 'Import legacy ratings from current note', '从当前题导入旧版评级', p => this.importLegacyRatings(p))
     for (const rating of RATINGS) current('rate-' + rating, 'Rate current problem · ' + rating, '给当前题评级 · ' + ratingLabel(rating, t), p => this.rateCurrent(p, rating))
     current('add-today', 'Add current problem to today', '把当前题加入今天', p => this.addToQueue(p.id))
     current('toggle-suspended', 'Suspend or resume current problem', '暂停或恢复当前题', p => this.suspend(p))
@@ -231,7 +232,7 @@ export default class CodingPlugin extends Plugin {
     const parts = splitNote(text)
     let properties: Record<string, unknown> | undefined
     try { if (parts) properties = canonical(parseYaml(parts.yaml) ?? {}, this.config.fields) } catch { /* Invalid YAML is not indexed. */ }
-    const p = parseProblem(file.path, properties, parts?.body ?? '', true)
+    const p = parseProblem(file.path, properties)
     const identityChanged = this.identities.set(file.path, identifyNote(file.path, properties, typeof p === 'string' ? p : ''))
     if (typeof p === 'string') {
       if (this.byPath.delete(file.path) || identityChanged) this.invalidate()
@@ -240,7 +241,7 @@ export default class CodingPlugin extends Plugin {
       return
     }
     if (identityChanged || JSON.stringify(this.byPath.get(file.path)) !== JSON.stringify(p)) { this.byPath.set(file.path, p); this.invalidate() }
-    const stale = (properties?.practice_log === undefined && p.attempts.length > 0) || Object.entries(mirrors(p, this.config, properties)).some(([key, value]) => properties?.[key] !== value)
+    const stale = Object.entries(mirrors(p, this.config, properties)).some(([key, value]) => properties?.[key] !== value)
     if (stale) this.stale.add(file.path)
     else this.stale.delete(file.path)
     if (sync && this.stale.size) this.run(() => this.syncMirrors())
@@ -457,7 +458,7 @@ export default class CodingPlugin extends Plugin {
       }
       before = input
       fields = { ...this.config.fields }
-      return updateNote(input, file.path, p.id, this.config, change, true)
+      return updateNote(input, file.path, p.id, this.config, change)
     })
     const receipts = this.ratings.get(file.path)
     if (receipts) trackReviewAliases(receipts.filter(r => r.file === file && r.id === p.id), fields, before, after)
@@ -659,7 +660,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   async copy(p: Problem) {
-    await navigator.clipboard.writeText(practicePrompt(p, this.day(), promptTemplate(this.config, this.t)))
+    await navigator.clipboard.writeText(practicePrompt(p, this.day(), promptTemplate(this.config, this.t), this.t))
     new Notice(this.t('Prompt copied', '提示词已复制'))
   }
 
@@ -731,6 +732,14 @@ export default class CodingPlugin extends Plugin {
     else new Notice(this.t('All done for today', '今天的练习已完成'))
   }
 
+  async importLegacyRatings(p: Problem) {
+    const { before, after } = await this.write(p, { kind: 'migrate' })
+    new Notice(before === after
+      ? this.t('Nothing to import. Check that the log property is absent and the note contains legacy ratings.',
+        '没有可导入的评级。请核对是否已存在日志属性，以及正文是否含有旧版评级。')
+      : this.t('Imported legacy ratings from ', '已导入旧版评级：') + p.path)
+  }
+
   async rebuild() {
     await this.syncMirrors()
     let updated = 0, failed = 0, checked = 0
@@ -741,7 +750,7 @@ export default class CodingPlugin extends Plugin {
       if (!file) continue
       try {
         const before = await this.app.vault.cachedRead(file)
-        const next = updateNote(before, p.path, p.id, this.config, { kind: 'sync' }, true)
+        const next = updateNote(before, p.path, p.id, this.config, { kind: 'sync' })
         if (next !== before) { await this.write(p, { kind: 'sync' }); updated++ }
       } catch (error) { failed++; console.error('Coding Practice', p.path, error) }
       if (++checked % 20 === 0) await pause()

@@ -62,7 +62,7 @@ Early notes, no rating.
 const log = (history: string) => history.split('\n').map(line => line.trim()).filter(Boolean)
 const attemptsOf = (history: string) => parseLog(log(history))
 const problem = (id: string, history = '', extra: Partial<Problem> = {}): Problem => {
-  const parsed = parseProblem(`P/${id}.md`, { problem_id: id, title: id, practice_log: log(history) }, '')
+  const parsed = parseProblem(`P/${id}.md`, { problem_id: id, title: id, practice_log: log(history) })
   if (typeof parsed === 'string') throw new Error(parsed)
   return { ...parsed, ...extra }
 }
@@ -78,11 +78,6 @@ describe('reading a note', () => {
     expect(parseLogEntry(formatLogEntry(entry))).toEqual(entry)
     expect(parseLog(['2026-11-20 good', 'note to self', 7, '2026-11-10 again']).map(a => a.date)).toEqual(['2026-11-10', '2026-11-20'])
     expect(parseLog('2026-11-20 good')).toHaveLength(1)
-    const read = (legacy: boolean, properties: Record<string, unknown> = {}) =>
-      (parseProblem('x.md', { problem_id: 'custom:x', title: 'X', ...properties }, NOTE, legacy) as Problem).attempts
-    expect(read(false)).toEqual([])
-    expect(read(true)).toHaveLength(3)
-    expect(read(true, { practice_log: [] })).toEqual([])
   })
 
   it('reads the ratings of earlier versions only from Practice History, never from code blocks', () => {
@@ -100,13 +95,13 @@ describe('reading a note', () => {
       problem_id: 'leetcode:15', title: ' 3Sum ', source: 'https://leetcode.com/problems/3sum/', difficulty: 'Medium',
       problem_sets: ['Blind75'], companies: ['Meta', 7], subpatterns: 'none',
       patterns: ['[[Job-Search/Coding/Patterns/Two Pointers/README.md|Two Pointers]]'],
-    }, NOTE)
+    })
     expect(read).toMatchObject({ id: 'leetcode:15', number: 15, source: 'leetcode', title: '3Sum', difficulty: 'Medium',
       patterns: ['Two Pointers'], subpatterns: [], companies: ['Meta'], problemSets: ['Blind75'] })
-    expect(parseProblem('x.md', undefined, '')).toBe('no properties')
-    expect(parseProblem('x.md', { problem_id: 'two sum', title: 'T' }, '')).toBe('no valid problem_id')
-    expect(parseProblem('x.md', { problem_id: 'fastprep:a.b-c', title: '' }, '')).toBe('no title')
-    expect(parseProblem('x.md', { problem_id: 'fastprep:a.b-c', title: 'T', source: 'ftp://x', difficulty: 'Extreme' }, ''))
+    expect(parseProblem('x.md', undefined)).toBe('no properties')
+    expect(parseProblem('x.md', { problem_id: 'two sum', title: 'T' })).toBe('no valid problem_id')
+    expect(parseProblem('x.md', { problem_id: 'fastprep:a.b-c', title: '' })).toBe('no title')
+    expect(parseProblem('x.md', { problem_id: 'fastprep:a.b-c', title: 'T', source: 'ftp://x', difficulty: 'Extreme' }))
       .toMatchObject({ number: null, url: null, difficulty: 'Unknown' })
     expect(linkName('[[A/B/README.md]]')).toBe('B')
     expect(linkName('Plain')).toBe('Plain')
@@ -188,7 +183,7 @@ describe('a new note', () => {
     for (const { t, opening } of locales) {
       const template = promptTemplate(defaultSettings, t)
       expect(template.replace(/\p{Script=Han}/gu, '')).toMatch(/^[\x20-\x7e\n]+$/)
-      const prompt = practicePrompt(sample, '2026-11-27', template)
+      const prompt = practicePrompt(sample, '2026-11-27', template, t)
       for (const text of [opening, sample.path, '# History', '## 2026-11-27', '"整理"'])
         expect(prompt).toContain(text)
       expect(prompt).not.toMatch(/# Problem|problem statement|题面|题意|https?:|\{\{/i)
@@ -204,7 +199,7 @@ describe('a new note', () => {
     const settings = loadSettings({ language: 'zh' })
     expect(loadSettings({ practice: english }).practiceOverride).toBe(english)
     const sample = problem('leetcode:15', '', { title: '3Sum' })
-    const copy = () => practicePrompt(sample, '2026-11-27', promptTemplate(settings, zh))
+    const copy = () => practicePrompt(sample, '2026-11-27', promptTemplate(settings, zh), zh)
 
     expect(promptTemplate(settings, zh)).toBe(chinese)
     settings.practiceOverride = english

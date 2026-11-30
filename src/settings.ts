@@ -1,8 +1,15 @@
 import { LISTS } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
-import { defaultSettings, fill, fieldNames, promptTemplate, queueRules, sameRules, validFields, type Settings } from './config'
+import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, validFields, type Settings } from './config'
+import { practicePrompt } from './notes'
+import type { Translate } from './strings'
 import type CodingPlugin from './main'
 import { addDays, type Limits } from './model'
+
+export function previewPrompt(folder: string, date: string, template: string, t: Translate) {
+  return practicePrompt({ title: 'Two Sum', number: 1, id: 'leetcode:1', path: folder + '/Two Sum.md',
+    url: 'https://leetcode.com/problems/two-sum/' }, date, template, t)
+}
 
 class SaveRulesModal extends Modal {
   private unsubscribe?: () => void
@@ -286,8 +293,7 @@ export class PracticeSettings extends PluginSettingTab {
         const preview = setting.settingEl.createEl('pre', {cls:'cp-template-preview'})
         preview.hidden = true
         const updatePreview = () => {
-          preview.setText(fill(input.getValue(), {title:'1. Two Sum', id:'leetcode:1', path:s.folder + '/Two Sum.md',
-            url:'https://leetcode.com/problems/two-sum/', date:this.plugin.day()}))
+          preview.setText(previewPrompt(s.folder, this.plugin.day(), input.getValue(), t))
         }
         const expand = tools.createEl('button', {text:t('Expand editor','展开编辑'), attr:{'aria-expanded':'false'}})
         expand.onclick = () => {

@@ -20,6 +20,8 @@ Practice coding interview problems in Obsidian. Start with Blind 75, NeetCode 15
 3. In **Practice**, open the original problem to solve it. Use **Open note** to record your approach. Back on the practice card, choose **Again**, **Hard**, **Good** or **Easy**. The card shows the next interval before you rate. **Undo** reverses the last rating.
 4. To grow the library, open **Library → Add problem**, paste a LeetCode or FastPrep link and click **Create note**. Leave **Add to today** checked to practice it immediately.
 
+You can complete the whole session in the queue with a problem note and a rating. For example, you might revise a handwritten solution twice, or ask an external assistant to summarize a mock interview twice. In either case, choosing **Hard** once records one attempt and schedules one review. The assistant prompt and the FSRS trial are optional. You choose the recap wording, language and headings in your template or vault rules.
+
 ## Practice, library and activity
 
 | Library | Activity |
@@ -35,6 +37,8 @@ Screenshots show example practice history in a test vault. Select an image for t
 ## Data and privacy
 
 Each problem has a Markdown note. Its properties hold list memberships, ratings and review dates. Plugin settings and daily queue choices live in the vault's plugin data file. Import, rating and scheduling work offline. When adding a new LeetCode problem by URL, the plugin sends the problem slug to LeetCode to look up its number, title and difficulty. FastPrep uses the title you enter.
+
+Progress, activity and review dates come from valid entries in the mapped `practice_log` property. To recover old ratings, first check the current note’s `# Practice History`, then run **Import legacy ratings from current note**. This command imports only when the mapped log property is missing. An existing log, including an empty list, takes precedence. If an earlier version already copied a mistaken rating, compare the log with your notes, correct that entry and run **Rebuild properties from history**.
 
 ## Contributing
 

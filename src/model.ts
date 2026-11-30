@@ -154,8 +154,8 @@ export function legacyHistory(body: string): Attempt[] {
   return attempts.sort((a, b) => a.date.localeCompare(b.date))
 }
 
-/** A problem from its note, or the reason the note cannot be one. Ratings come from practice_log. Only legacy notes without that property use body ratings. */
-export function parseProblem(path: string, properties: Record<string, unknown> | undefined, body: string, legacy = false): Problem | string {
+/** Read a problem and its ratings from the mapped note properties. */
+export function parseProblem(path: string, properties: Record<string, unknown> | undefined): Problem | string {
   if (!properties) return 'no properties'
   const id = properties.problem_id
   if (typeof id !== 'string' || !ID.test(id)) return 'no valid problem_id'
@@ -171,7 +171,7 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
     problemSets: strings(properties.problem_sets), companies: strings(properties.companies),
     patterns, subpatterns: strings(properties.subpatterns).map(linkName),
     goals: strings(properties.subpatterns).map(link => linkGoal(link, patterns[0] ?? '')),
-    attempts: legacy && properties.practice_log === undefined ? legacyHistory(body) : parseLog(properties.practice_log),
+    attempts: parseLog(properties.practice_log),
     suspended: properties.suspended === true,
   }
 }

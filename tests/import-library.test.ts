@@ -36,7 +36,7 @@ function vault() {
     for (const [path, text] of files) {
       const note = splitNote(text)
       if (!note) continue
-      const problem = parseProblem(path, canonical(parse(note.yaml), fields), note.body)
+      const problem = parseProblem(path, canonical(parse(note.yaml), fields))
       if (typeof problem !== 'string') problems.push(problem)
     }
     return problems

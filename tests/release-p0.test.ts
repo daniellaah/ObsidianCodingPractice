@@ -3,6 +3,9 @@ import type { App, PluginManifest, TFile } from 'obsidian'
 import { parse } from 'yaml'
 import CodingPlugin, { type RatingReceipt } from '../src/main'
 import { addProblem } from '../src/add'
+import { addDays, practiceDay } from '../src/model'
+import { loadSettings } from '../src/config'
+import { previewPrompt } from '../src/settings'
 import { splitNote } from '../src/storage'
 
 vi.mock('obsidian', async () => ({
@@ -11,7 +14,7 @@ vi.mock('obsidian', async () => ({
     registerDomEvent() {} registerView() {} addSettingTab() {} addRibbonIcon() {} addCommand() {} registerEvent() {} registerInterval() {}
   },
   TFile: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {},
-  Notice: class { setMessage() {} hide() {} }, parseYaml: (await import('yaml')).parse,
+  Notice: class { messageEl = { createEl: () => ({}) }; setMessage() {} hide() {} }, parseYaml: (await import('yaml')).parse,
   debounce: () => Object.assign(() => {}, {cancel() {}}), getLanguage: () => 'en',
 }))
 
@@ -24,6 +27,7 @@ function fixture() {
     const file = files.get(path)?.file ?? { path } as TFile
     files.set(path, { file, text })
   }
+  let changed: (file: TFile, text: string) => void
   let failedPath = ''
   let saved = { logMigrated: true, settings: { folder: 'Empty', fields: { practice_log: 'ratings' } } }
   const app = {
@@ -46,7 +50,7 @@ function fixture() {
       },
     },
     workspace: { on() {}, onLayoutReady() {}, getLeavesOfType: () => [] },
-    metadataCache: { on() {} },
+    metadataCache: { on(event: string, listener: typeof changed) { if (event === 'changed') changed = listener } },
   } as unknown as App
   async function start() {
     vi.stubGlobal('createFragment', () => ({ createDiv: () => ({ createEl: () => ({}) }) }))
@@ -59,7 +63,11 @@ function fixture() {
     await plugin.settingsChanged(true, false)
     return plugin
   }
-  return { files, put, start, read: (path: string) => files.get(path)!.text, fail: (path: string) => { failedPath = path } }
+  function edit(path: string, text: string) {
+    put(path, text)
+    changed(files.get(path)!.file, text)
+  }
+  return { files, put, edit, start, read: (path: string) => files.get(path)!.text, fail: (path: string) => { failedPath = path } }
 }
 afterEach(() => vi.unstubAllGlobals())
 
@@ -101,27 +109,86 @@ it('appends to a mapped scalar rating, rebuilds two entries after restart and un
   expect(v.read(path)).toBe(before)
 })
 
-it('migrates individual notes after an empty start, retries failed writes, and preserves a mixed note', async () => {
-  const v = fixture()
-  const a = 'Old/a.md', b = 'Old/b.md', c = 'Old/c.md'
-  v.put(a, note('problem_id: custom:a\n', oldBody))
-  v.put(b, note('problem_id: custom:b\n', oldBody))
-  v.put(c, note('problem_id: custom:c\nratings: ["2026-04-15 easy", "keep unknown"]\n', oldBody))
+it.each(['missing', 'empty', 'rated'])('counts only the mapped %s log through edits, restart, rating and undo', async state => {
+  const v = fixture(), path = 'Empty/example.md'
+  const day = practiceDay(new Date()), yesterday = addDays(day, -1)
+  const history = '# Practice History\n## ' + day + '\n- Rating: `hard`\n'
+  const rated = state === 'rated'
+  const log = rated ? 'ratings: ["' + yesterday + ' easy"]\n' : state === 'empty' ? 'ratings: []\n' : ''
+  v.put(path, note('problem_id: custom:example\n' + log, history))
+  let plugin = await v.start()
+  const checkHistory = () => {
+    expect(plugin.problems()[0].attempts).toHaveLength(rated ? 1 : 0)
+    expect(plugin.today().plan.done).toHaveLength(0)
+    expect(plugin.today().activity.perDay).toEqual(rated ? { [yesterday]: 1 } : {})
+    expect(props(v.read(path)).next_review).toBe(rated ? addDays(yesterday, 14) : undefined)
+  }
+  checkHistory()
+  v.edit(path, v.read(path) + history)
+  checkHistory()
+  await plugin.suspend(plugin.problems()[0])
+  await plugin.suspend(plugin.problems()[0])
+  await plugin.settingsChanged(true, true)
+  plugin = await v.start()
+  await plugin.rebuild()
+  checkHistory()
+
+  const before = v.read(path)
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'hard', r => { receipt = r })
+  expect(props(v.read(path)).ratings).toHaveLength(rated ? 2 : 1)
+  expect(props(v.read(path)).next_review).toBe(addDays(day, 3))
+  expect(plugin.today().plan.done).toHaveLength(1)
+  expect(plugin.today().activity.perDay[day]).toBe(1)
+  v.edit(path, v.read(path) + history)
+  await receipt.undo()
+  expect(v.read(path)).toBe(before + history)
+  checkHistory()
+})
+
+it('imports one reviewed note on request and retries a failed write without duplicating history', async () => {
+  const v = fixture(), path = 'Empty/old.md'
+  v.put(path, note('problem_id: custom:old\n', oldBody))
+  const mixed = 'Empty/mixed.md', empty = 'Empty/empty.md'
+  v.put(mixed, note('problem_id: custom:mixed\nratings: ["2026-04-15 easy", "keep unknown"]\n', oldBody))
+  v.put(empty, note('problem_id: custom:empty\nratings: []\n', oldBody))
   const plugin = await v.start()
-  plugin.config.folder = 'Old'
-  v.fail(b)
-  await plugin.settingsChanged(true, false)
-  expect(props(v.read(a)).ratings).toEqual(['2026-01-04 good backfill'])
-  expect(v.read(a)).toContain('other: "007" # keep')
-  expect(props(v.read(b)).ratings).toBeUndefined()
-  const first = v.read(a)
+  const problem = plugin.problems().find(p => p.path === path)!
+  expect(problem.attempts).toHaveLength(0)
+  const original = v.read(path)
+  v.fail(path)
+  await expect(plugin.importLegacyRatings(problem)).rejects.toThrow('read only')
+  expect(v.read(path)).toBe(original)
   v.fail('')
-  await v.start()
-  await v.start()
-  expect(v.read(a)).toBe(first)
-  expect(props(v.read(b)).ratings).toEqual(['2026-01-04 good backfill'])
-  expect(props(v.read(c)).ratings).toEqual(['2026-04-15 easy', 'keep unknown'])
-  expect(splitNote(v.read(b))!.body).toBe(oldBody)
+  await plugin.importLegacyRatings(problem)
+  const imported = v.read(path)
+  expect(props(imported).ratings).toEqual(['2026-01-04 good backfill'])
+  expect(splitNote(imported)!.body).toBe(oldBody)
+  expect(plugin.problems().find(p => p.path === path)!.attempts).toHaveLength(1)
+  for (const p of plugin.problems()) {
+    const before = v.read(p.path)
+    await plugin.importLegacyRatings(p)
+    expect(v.read(p.path)).toBe(before)
+  }
+  expect(props(v.read(mixed)).ratings).toEqual(['2026-04-15 easy', 'keep unknown'])
+  expect(props(v.read(empty)).ratings).toEqual([])
+  expect(v.read(path)).toContain('other: "007" # keep')
+})
+
+it.each([
+  ['陪我练习 {{title}}。说「收工」时，写入 {{path}} 的「我的复盘」。', '陪我练习 1. Two Sum。说「收工」时，写入 Empty/Two Sum.md 的「我的复盘」。'],
+  ['Interview me on {{title}}. Ask one question at a time.', 'Interview me on 1. Two Sum. Ask one question at a time.'],
+])('previews and copies the saved template with only the shared rating instruction', async (template, expanded) => {
+  const v = fixture()
+  v.put('Empty/Two Sum.md', note('problem_id: leetcode:1\nsource: https://leetcode.com/problems/two-sum/\n').replace('title: Test', 'title: Two Sum'))
+  const plugin = await v.start()
+  plugin.config = loadSettings({ ...plugin.config, practiceOverride: template })
+  const preview = previewPrompt(plugin.folder, plugin.day(), template, plugin.t)
+  const writeText = vi.fn()
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  await plugin.copy(plugin.problems()[0])
+  expect(writeText).toHaveBeenCalledWith(preview)
+  expect(preview).toBe(expanded + '\n\nI choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.')
 })
 
 it('holds duplicate, missing and mismatched identities out of queues, ratings and the starter import', async () => {
