@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   activity, addDays, calendarWeeks, dailyPlan, daysBetween, linkName, nextInterval,
-  formatLogEntry, legacyHistory, orderedPending, parseLog, parseLogEntry, parseInterviewSources, parseProblem, practiceDay, remembered, review, reviewAfter, type Problem,
+  formatLogEntry, legacyHistory, orderedPending, parseLog, parseLogEntry, parseProblem, practiceDay, remembered, review, reviewAfter, type Problem,
 } from '../src/model'
 import { noteText, notePath, parseLink, practicePrompt } from '../src/notes'
-import { inList, libraryRows, noLibraryFilters, reportedAt } from '../src/library'
+import { inList, libraryRows, noLibraryFilters } from '../src/library'
 import { planQueue } from '../src/queue'
 import { defaultSettings, loadSettings, promptTemplate } from '../src/config'
 import { relativeDay } from '../src/strings'
@@ -173,10 +173,9 @@ describe('a new note', () => {
     expect(notePath('F', fresh)).toBe('F/LeetCode/LeetCode_0001_Two_Sum.md')
     expect(notePath('F', { id: 'fastprep:a-b', source: 'fastprep', number: null, title: 'Example: split & merge 二分' })).toBe('F/FastPrep/FastPrep_Example_split_merge_二分.md')
     expect(notePath('F', { id: 'fastprep:a-b', source: 'fastprep', number: null, title: '***' })).toBe('F/FastPrep/FastPrep_a-b.md')
-    const text = noteText(fresh, '2026-11-27')
+    const text = noteText(fresh)
     expect(text).toBe('---\nproblem_id: "leetcode:1"\ntitle: "Two Sum"\nsource: "https://leetcode.com/problems/two-sum/"\ndifficulty: "Easy"\n'
-      + 'problem_sets: []\npatterns: []\nsubpatterns: []\ncompanies: ["Amazon"]\ncreated_at: "2026-11-27"\nupdated_at: null\npractice_log: []\nlast_practiced: null\nnext_review: null\nreview_interval: null\npractice_count: 0\npractice_status: \"new\"\n---\n\n'
-      + '# Problem\n\n# Code\n\n# Practice History\n')
+      + 'companies: ["Amazon"]\npractice_log: []\n---\n\n# Code\n\n# History\n')
     expect(legacyHistory(text)).toEqual([])
   })
 
@@ -190,9 +189,9 @@ describe('a new note', () => {
       const template = promptTemplate(defaultSettings, t)
       expect(template.replace(/\p{Script=Han}/gu, '')).toMatch(/^[\x20-\x7e\n]+$/)
       const prompt = practicePrompt(sample, '2026-11-27', template)
-      for (const text of [opening, sample.path, sample.url, sample.id, '# Practice History', '## 2026-11-27', '"整理"'])
+      for (const text of [opening, sample.path, '# History', '## 2026-11-27', '"整理"'])
         expect(prompt).toContain(text)
-      expect(prompt).not.toContain('{{')
+      expect(prompt).not.toMatch(/# Problem|problem statement|题面|题意|https?:|\{\{/i)
       expect(promptTemplate({ ...defaultSettings, practiceOverride: 'My template' }, t)).toBe('My template')
     }
   })
@@ -202,7 +201,8 @@ describe('a new note', () => {
     const zh = (_english: string, chinese: string) => chinese
     const english = promptTemplate(defaultSettings, en)
     const chinese = promptTemplate(defaultSettings, zh)
-    const settings = loadSettings({ language: 'zh', practice: english })
+    const settings = loadSettings({ language: 'zh' })
+    expect(loadSettings({ practice: english }).practiceOverride).toBe(english)
     const sample = problem('leetcode:15', '', { title: '3Sum' })
     const copy = () => practicePrompt(sample, '2026-11-27', promptTemplate(settings, zh))
 
@@ -398,9 +398,9 @@ describe('the library', () => {
   const sets = (id: string, title: string, extra: Partial<Problem> = {}, history = '') => problem(id, history, { title, ...extra })
   const a = sets('leetcode:15', '3Sum', { number: 15, difficulty: 'Medium', patterns: ['Two Pointers'], companies: ['Meta'],
     goals: [{ pattern: 'Two Pointers', name: 'Opposing scans' }], problemSets: ['Blind75', 'NeetCode150'] }, rated('2026-11-01', 'again'))
-  const b = sets('fastprep:x', 'Alpha', { source: 'fastprep', companies: ['Meta'], interviewSources: [{ company: 'Meta', stages: ['OA'] }] })
+  const b = sets('fastprep:x', 'Alpha', { source: 'fastprep', companies: ['Meta'] })
   const c = sets('leetcode:2', 'Add Two Numbers', { number: 2, problemSets: ['NeetCode250'] }, rated('2026-10-01', 'good'))
-  const d = sets('fastprep:y', 'Beta', { source: 'fastprep', companies: ['Uber'], interviewSources: [{ company: 'Uber', stages: ['Phone Screen', 'Onsite'] }] })
+  const d = sets('fastprep:y', 'Beta', { source: 'fastprep', companies: ['Uber'] })
   const all = [a, b, c, d]
   const ids = (list: Parameters<typeof libraryRows>[1], filters: object = {}) => libraryRows(all, list, { ...noLibraryFilters(), ...filters }).map(item => item.id)
 
@@ -419,15 +419,5 @@ describe('the library', () => {
     expect(ids('all', { pattern: 'Two Pointers', subpattern: 'Opposing scans' })).toEqual(['leetcode:15'])
     expect(ids('all', { pattern: 'Two Pointers', subpattern: 'Other' })).toEqual([])
     expect(ids('all', { company: 'Meta' })).toEqual(['fastprep:x', 'leetcode:15'])
-  })
-
-  it('counts a LeetCode problem as non-OA and reads the reported stage of any other', () => {
-    expect(ids('all', { stage: 'OA' })).toEqual(['fastprep:x'])
-    expect(ids('all', { stage: 'Non-OA' })).toEqual(['fastprep:y', 'leetcode:2', 'leetcode:15'])
-    expect(ids('all', { stage: 'OA', company: 'Uber' })).toEqual([])
-    expect(reportedAt(d, 'Non-OA', 'Uber')).toBe(true)
-    expect(parseInterviewSources('# Problem\n\n## Interview sources\n\n- [A](<https://x>) · Microsoft · Onsite\n  - Stage: Phone Screen · Onsite · Last seen: 2026-09-19\n'
-      + '- [B](<https://y>) · Goldman Sachs · 2026-10-25\n  - Same task · OA.\n\n# Code\n- [C](<https://z>) · Nobody\n'))
-      .toEqual([{ company: 'Microsoft', stages: ['Phone Screen', 'Onsite'] }, { company: 'Goldman Sachs', stages: [] }])
   })
 })

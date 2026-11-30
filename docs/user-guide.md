@@ -14,9 +14,15 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 ![First import showing the three starter lists, destination folder and import button](screenshots/onboarding.png)
 
+## What a new note contains
+
+Adding a problem by link and importing a study list both create two empty sections. Use `# Code` for the reference solution and `# History` for each attempt’s code, reasoning, mistakes and review. Existing notes keep their headings and content.
+
+Each new note starts with `problem_id`, `title`, `source`, `difficulty` and `practice_log: []`. The plugin adds `problem_sets`, `patterns`, `subpatterns` and `companies` when they have values. The first rating adds the five review properties listed below. Undoing that rating restores the previous properties and keeps any review you added in the meantime.
+
 ## Complete a practice session
 
-Open **Practice**. Your first pending problem appears with today's progress above the card. Click **Practice on LeetCode** or the source link, solve the problem, then use **Open note** to record your approach, code or mistakes. For a guided session, select **Copy practice prompt** on the same card. When you finish, compare the four review intervals and choose the rating that describes this attempt.
+Open **Practice**. Your first pending problem appears with today's progress above the card. Click **Practice on LeetCode** or the source link, solve the problem, then use **Open note** to record your approach, code or mistakes. For a guided session, select **Copy practice prompt** on the same card. Say “summarize” or “整理” to have your assistant append this attempt under the practice date in `# History`. When you finish, compare the four review intervals and choose the rating that describes this attempt.
 
 | Key | Rating | When to use it | Next review |
 | --- | --- | --- | --- |
@@ -57,7 +63,7 @@ Focus the active **Practice**, **Library** or **Activity** tab and use **← / �
 
 ## Browse the library and add a problem
 
-Open **Library**. Use the selector above the coverage bar to choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, interview stage, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to practice it today.
+Open **Library**. Use the selector above the coverage bar to choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to practice it today.
 
 ![Library showing list coverage, search, filters and the queue action](screenshots/library.png)
 

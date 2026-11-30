@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml'
 import { canonical, yamlKey, type Fields, type Settings } from './config'
-import { formatLogEntry, parseProblem, practiceStatus, review, type Problem, type Rating } from './model'
+import { formatLogEntry, parseLog, parseProblem, practiceStatus, review, type Problem, type Rating } from './model'
 import { forecastBeforeRating } from './shadow'
 
 export function splitNote(text: string) {
@@ -9,12 +9,43 @@ export function splitNote(text: string) {
   return { header: match[1], yaml: match[2], closing: match[3], body: text.slice(match[0].length) }
 }
 
-export function mirrors(problem: Problem, settings: Settings) {
+const reviewFields = ['last_practiced', 'next_review', 'review_interval', 'practice_count', 'practice_status'] as const
+
+export const ratingFields = ['practice_log', ...reviewFields] as const
+
+/** A receipt owns only aliases created by plugin writes since the rating. */
+export type RatingMappings = { fields: Fields; createdAliases: Map<string, unknown> }
+
+export function trackReviewAliases(receipts: RatingMappings[], fields: Fields, before: string, after: string) {
+  if (before === after) return
+  const tracked = receipts.filter(receipt => receipt.createdAliases.size || reviewFields.some(key => fields[key] !== receipt.fields[key]))
+  if (!tracked.length) return
+  const previous = parseDocument(splitNote(before)!.yaml)
+  const written = parseDocument(splitNote(after)!.yaml)
+  for (const { fields: original, createdAliases } of tracked) {
+    // A later undo can remove an alias also tracked by an earlier rating.
+    for (const name of createdAliases.keys()) if (!written.has(name)) createdAliases.delete(name)
+    for (const key of reviewFields) {
+      const name = fields[key]
+      if (name === original[key] || !written.has(name)) continue
+      const value = written.get(name)
+      if (previous.has(name) && previous.get(name) === value) continue
+      if (!previous.has(name) || (createdAliases.has(name) && createdAliases.get(name) === previous.get(name)))
+        createdAliases.set(name, value)
+      else createdAliases.delete(name)
+    }
+  }
+}
+
+/** Unrated notes only need to refresh review fields they already have. */
+export function mirrors(problem: Problem, settings: Settings, properties: Record<string, unknown> | undefined) {
   const result = review(problem.attempts)
-  return {
+  const values = {
     last_practiced: problem.attempts.at(-1)?.date ?? null, next_review: result.nextReview,
     review_interval: result.interval, practice_count: problem.attempts.length, practice_status: practiceStatus(result, settings.stableDays),
   }
+  return Object.fromEntries(reviewFields.filter(key => problem.attempts.length || properties?.[key] !== undefined)
+    .map(key => [key, values[key]]))
 }
 
 export type NoteChange = { kind: 'rate'; day: string; time: string; rating: Rating } |
@@ -66,18 +97,20 @@ export function updateNote(text: string, path: string, expectedId: string, setti
       yaml = doc.toString({ lineWidth: 0 }).replace(/\n/g, eol)
     }
   }
-  const values = { ...mirrors(problem, settings), ...(change.kind === 'suspend' ? { suspended: change.value } : {}) }
+  const values = { ...mirrors(problem, settings, props), ...(change.kind === 'suspend' ? { suspended: change.value } : {}) }
   return writeProperties(parts, yaml, settings.fields, values, eol)
 }
 
 export const ratingConflict = 'This rating changed or cannot be identified. Check the practice log.'
 
 /** Undo the appended rating against the current file revision, keeping independent edits. */
-export function removeRating(current: string, before: string, after: string, path: string, id: string, settings: Settings) {
+export function removeRating(current: string, before: string, after: string, path: string, id: string, settings: Settings,
+  createdAliases?: ReadonlyMap<string, unknown>) {
   const live = splitNote(current), saved = splitNote(after), previous = splitNote(before)
   if (!live || !saved || !previous) throw new Error(ratingConflict)
   const field = settings.fields.practice_log
-  const recorded = parseDocument(saved.yaml).get(field, true)
+  const rated = parseDocument(saved.yaml)
+  const recorded = rated.get(field, true)
   if (!isSeq(recorded) || !recorded.items.length) throw new Error(ratingConflict)
   let yaml: string
   if (live.yaml === saved.yaml && (live.body === saved.body || parseDocument(previous.yaml).has(field))) {
@@ -96,13 +129,26 @@ export function removeRating(current: string, before: string, after: string, pat
     const index = unchanged ? values.length - 1 : values.indexOf(target)
     if (index < 0 || (!unchanged &&
       (values.lastIndexOf(target) !== index || entries.indexOf(target) !== entries.length - 1))) throw new Error(ratingConflict)
+    // If undo removes the last rating, discard only review fields introduced by the rating.
+    const prior = parseDocument(previous.yaml)
+    const remaining = values.filter((_, i) => i !== index)
+    const unrated = !parseLog(remaining).length
+    const addedFields = !unrated ? [] : reviewFields.map(key => settings.fields[key])
+      .filter(name => !prior.has(name) && rated.has(name) && doc.has(name))
+    if (createdAliases?.size) {
+      const mapped = new Set(Object.values(settings.fields))
+      for (const [name, written] of createdAliases) {
+        if (!mapped.has(name) && !prior.has(name) && doc.has(name) && doc.get(name) === written) addedFields.push(name)
+      }
+    }
     const item = isSeq(log) ? log.items[index] : log
     const line = isScalar(item) && item.range && isSeq(log) && !log.flow ? item.range : undefined
     const start = line ? live.yaml.lastIndexOf('\n', line[0] - 1) + 1 : 0
-    if (line && /^ *- +$/.test(live.yaml.slice(start, line[0]))) {
+    if (!addedFields.length && line && /^ *- +$/.test(live.yaml.slice(start, line[0]))) {
       const replacement = values.length === 1 ? '  []' + (live.header.endsWith('\r\n') ? '\r\n' : '\n') : ''
       yaml = live.yaml.slice(0, start) + replacement + live.yaml.slice(line[2])
     } else {
+      for (const name of addedFields) doc.delete(name)
       if (isSeq(log)) log.delete(index)
       else doc.set(field, doc.createNode([]))
       yaml = doc.toString({ lineWidth: 0 }).replace(/\n/g, live.header.endsWith('\r\n') ? '\r\n' : '\n')

@@ -25,7 +25,7 @@
 1. 打开练习，直接看到今天第一题。
 2. 点「在 LeetCode 练习」，或复制提示词去找 Agent 陪练。
 3. 做完回到练习卡片按 1–4 评级。插件在 `practice_log` 追加一条，算出下次复习，自动切到下一题。
-4. （可选）对 Agent 说「整理」，Agent 根据本轮思路、代码和解释，把有依据的错误或理解漏洞追加到题目笔记 `# Practice History` 的当天小节。没有发现明确问题时，只在对话中答复。整理的先后、次数都不影响排期。
+4. （可选）对 Agent 说「整理」，Agent 根据本轮思路、代码和解释，把本次尝试的思路、原始代码和有依据的错因追加到题目笔记 `# History` 的当天小节。整理的先后、次数都不影响排期。
 
 ## 数据归属
 
@@ -33,9 +33,9 @@
 | --- | --- | --- | --- |
 | 题目信息：`problem_id`、`title`、`source`、`difficulty`、`patterns`、`subpatterns`、`companies`、`problem_sets` | 属性 | 新增题目时插件创建，之后你或 Agent 维护 | 插件只读 |
 | 评级记录 `practice_log` | 属性 | 只由插件追加（按钮、快捷键、命令、右键菜单）；补录旧练习可手写 | Agent 不碰 |
-| 派生属性：`last_practiced`、`next_review`、`review_interval`、`practice_count`、`practice_status` | 属性 | 插件，随时可由 `practice_log` 重算 | 只读，不要手改 |
+| 派生属性：`last_practiced`、`next_review`、`review_interval`、`practice_count`、`practice_status` | 属性 | 插件，首次评级后写入，可由 `practice_log` 重算 | 只读，不要手改 |
 | 暂停 `suspended` | 属性 | 插件命令，也可手改 | |
-| 题面、题解、代码、练习心得 | 正文 | 你和 Agent | 插件不读不改（`## Interview sources` 只读，用于题库的面试阶段筛选） |
+| 题面、题解、代码、练习心得 | 正文 | 你和 Agent | 新笔记用 `# Code` 放标准代码，`# History` 记录每次尝试 |
 | 今日手动加题、跳过、队列顺序、设置 | `data.json` | 插件 | |
 
 ### practice_log 格式

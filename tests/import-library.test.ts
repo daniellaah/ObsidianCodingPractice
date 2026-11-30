@@ -45,7 +45,7 @@ function vault() {
     const identities = new IdentityIndex()
     const problems = index()
     for (const p of problems) identities.set(p.path, identifyNote(p.path, { problem_id: p.id, source: p.url }))
-    return importLibrary(app, 'Coding', fields, '2026-11-28', id => problems.find(p => p.id === id),
+    return importLibrary(app, 'Coding', fields, id => problems.find(p => p.id === id),
       (id, url) => identities.blockedPaths(id, url), current, () => {})
   }
   return { files, index, run, app }
@@ -60,6 +60,14 @@ describe('first library import', () => {
     expect(['Blind75', 'NeetCode150', 'NeetCode250'].map(list => problems.filter(p => p.problemSets.includes(list)).length)).toEqual([75, 150, 250])
     expect(new Set(builtInProblems.map(p => p.url)).size).toBe(250)
     expect(problems.every(p => p.url?.startsWith('https://leetcode.com/problems/') && !p.attempts.length)).toBe(true)
+    for (const text of files.values()) {
+      const note = splitNote(text)!
+      expect(note.body).toBe('\n# Code\n\n# History\n')
+      const properties = parse(note.yaml)
+      expect(properties.practice_log).toEqual([])
+      expect(properties).not.toHaveProperty('companies')
+      expect(properties).not.toHaveProperty('practice_status')
+    }
     const before = new Map(files)
     expect(await run()).toEqual({ created: 0, reused: 250, conflictCount: 0, conflicts: [] })
     expect(files).toEqual(before)

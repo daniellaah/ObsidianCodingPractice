@@ -65,7 +65,7 @@ export async function addProblem(plugin: CodingPlugin, input: { url: string; tit
     plugin.assertUnambiguous(fresh.id, link.url.replace(/\/$/, ''))
     if (plugin.app.vault.getAbstractFileByPath(path)) throw new AddProblemError('name-conflict', path.split('/').pop()!)
     plugin.assertUnambiguous(fresh.id, problemUrl(link.url))
-    await plugin.app.vault.create(path, noteText(fresh, plugin.day(), plugin.config.fields))
+    await plugin.app.vault.create(path, noteText(fresh, plugin.config.fields))
   }
   const id = fresh?.id ?? existing!.id
   const added = input.queue && await plugin.addToQueue(id)

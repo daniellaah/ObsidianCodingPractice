@@ -35,19 +35,21 @@ export function notePath(folder: string, problem: Pick<NewProblem, 'source' | 'n
   return `${folder}/${source}/${source}${number}_${name.replace(/_+$/, '')}.md`
 }
 
-/** The note a new problem starts as: its properties and the three empty sections. */
-export function noteText(problem: NewProblem, today: string, fields = defaultFields): string {
+/** New notes start with an empty practice log and two sections for the user's code and attempts. */
+export function noteText(problem: NewProblem, fields = defaultFields): string {
   const properties = {
     problem_id: problem.id, title: problem.title, source: problem.url, difficulty: problem.difficulty,
-    problem_sets: problem.problemSets ?? [], patterns: problem.patterns ?? [], subpatterns: problem.subpatterns ?? [],
-    companies: problem.companies, created_at: today, updated_at: null,
-    practice_log: [], last_practiced: null, next_review: null, review_interval: null, practice_count: 0, practice_status: 'new',
+    ...(problem.problemSets?.length && { problem_sets: problem.problemSets }),
+    ...(problem.patterns?.length && { patterns: problem.patterns }),
+    ...(problem.subpatterns?.length && { subpatterns: problem.subpatterns }),
+    ...(problem.companies.length && { companies: problem.companies }),
+    practice_log: [],
   }
   const lines = Object.entries(properties).map(([key, value]) => {
     const name = fields[key as keyof Fields]
     return `${yamlKey(name)}: ${JSON.stringify(value)}`
   })
-  return ['---', ...lines, '---', '', '# Problem', '', '# Code', '', '# Practice History', ''].join('\n')
+  return ['---', ...lines, '---', '', '# Code', '', '# History', ''].join('\n')
 }
 
 export function practicePrompt(problem: Problem, date: string, template: string): string {

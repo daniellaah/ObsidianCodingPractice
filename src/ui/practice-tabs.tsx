@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Search } from 'lucide-react'
 import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
 import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
-import { INTERVIEW_STAGES, LISTS, inList, libraryRows, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
+import { LISTS, inList, libraryRows, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
 import { unavailableProblems } from '../queue'
 import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
 import { AddProblemModal } from '../add'
@@ -99,7 +99,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
     setLimit(libraryPageSize)
   }
   const facetLabels: Record<keyof LibraryFilters,string> = {search:t('Search','搜索'),difficulty:t('Difficulty','难度'),
-    company:t('Company','公司'),stage:t('Stage','面试阶段'),pattern:'Pattern',subpattern:'Sub-pattern'}
+    company:t('Company','公司'),pattern:'Pattern',subpattern:'Sub-pattern'}
   function dropdown(key: keyof LibraryFilters, label: string, values: readonly string[], disabled = false) {
     return <select aria-label={label} disabled={disabled} value={filters[key]} onChange={e => change(key, e.target.value)}>
       <option value="">{label}</option>{values.map(value => <option key={value} value={value}>{key === 'difficulty' ? difficultyLabel(value as Problem['difficulty'],t) : value}</option>)}
@@ -188,7 +188,6 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
           {dropdown('pattern', t('All patterns','全部 Pattern'), patterns)}
           {dropdown('subpattern', t('All sub-patterns','全部 Sub-pattern'), subpatterns, !filters.pattern)}
           {dropdown('company', t('All companies','全部公司'), companies)}
-          {dropdown('stage', t('All interview stages','全部面试阶段'), INTERVIEW_STAGES)}
           {dropdown('difficulty', t('All difficulties','全部难度'), DIFFICULTIES)}
           <select aria-label={t('Review status', '复习状态')} value={scope} onChange={e => { chooseScope(e.target.value); setLimit(libraryPageSize) }}>
             <option value="">{t('All review statuses', '全部复习状态')}</option><option value="unscheduled">{t('Awaiting first schedule','待首次排期')}</option><option value="due">{t('Due', '到期')}</option><option value="new">{t('Unpracticed', '未练过')}</option><option value="suspended">{t('Suspended', '已暂停')}</option></select>
