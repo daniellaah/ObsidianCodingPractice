@@ -17,11 +17,14 @@ export const ratingFields = ['practice_log', ...reviewFields] as const
 export type RatingMappings = { fields: Fields; createdAliases: Map<string, unknown> }
 
 export function trackReviewAliases(receipts: RatingMappings[], fields: Fields, before: string, after: string) {
-  const remapped = receipts.filter(receipt => reviewFields.some(key => fields[key] !== receipt.fields[key]))
-  if (!remapped.length || before === after) return
+  if (before === after) return
+  const tracked = receipts.filter(receipt => receipt.createdAliases.size || reviewFields.some(key => fields[key] !== receipt.fields[key]))
+  if (!tracked.length) return
   const previous = parseDocument(splitNote(before)!.yaml)
   const written = parseDocument(splitNote(after)!.yaml)
-  for (const { fields: original, createdAliases } of remapped) {
+  for (const { fields: original, createdAliases } of tracked) {
+    // A later undo can remove an alias also tracked by an earlier rating.
+    for (const name of createdAliases.keys()) if (!written.has(name)) createdAliases.delete(name)
     for (const key of reviewFields) {
       const name = fields[key]
       if (name === original[key] || !written.has(name)) continue
@@ -132,7 +135,7 @@ export function removeRating(current: string, before: string, after: string, pat
     const unrated = !parseLog(remaining).length
     const addedFields = !unrated ? [] : reviewFields.map(key => settings.fields[key])
       .filter(name => !prior.has(name) && rated.has(name) && doc.has(name))
-    if (unrated && createdAliases?.size) {
+    if (createdAliases?.size) {
       const mapped = new Set(Object.values(settings.fields))
       for (const [name, written] of createdAliases) {
         if (!mapped.has(name) && !prior.has(name) && doc.has(name) && doc.get(name) === written) addedFields.push(name)

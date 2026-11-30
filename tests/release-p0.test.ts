@@ -282,6 +282,32 @@ it('cleans up successive aliases while keeping existing properties and independe
   expect(props(v.read(path))).toEqual({ ...initial, manual_count: 1, edited_count: 17 })
 })
 
+it('removes a temporary count created after two ratings when undo leaves one rating', async () => {
+  const v = fixture(), path = 'Empty/later-alias.md'
+  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  const plugin = await v.start(), initial = props(v.read(path))
+  let first!: RatingReceipt, second!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'good', r => { first = r })
+  const afterFirst = props(v.read(path))
+  await plugin.rate(plugin.problems()[0], 'easy', r => { second = r })
+
+  plugin.config.fields.practice_count = 'times_practiced'
+  await plugin.settingsChanged(true, true)
+  expect(props(v.read(path)).times_practiced).toBe(2)
+  await expect(second.undo()).rejects.toThrow('property mappings')
+  plugin.config.fields.practice_count = 'practice_count'
+  await plugin.settingsChanged(true, true)
+  await second.undo()
+  expect(props(v.read(path))).toEqual(afterFirst)
+  await plugin.rebuild()
+  expect(props(v.read(path))).toEqual(afterFirst)
+
+  // Reusing the former name for a personal property must survive the earlier undo.
+  v.put(path, v.read(path).replace('title: Test', 'title: Test\ntimes_practiced: 2'))
+  await first.undo()
+  expect(props(v.read(path))).toEqual({ ...initial, times_practiced: 2 })
+})
+
 it('tracks writes to the temporary count mapping across a second rating and its undo', async () => {
   const v = fixture(), path = 'Empty/stacked.md'
   v.put(path, note('problem_id: custom:x\nratings: []\n'))
