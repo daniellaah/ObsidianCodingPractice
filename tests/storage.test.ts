@@ -52,6 +52,15 @@ describe('writing a practice note', () => {
     expect(apply(legacy, { kind: 'sync' })).toBe(legacy)
   })
 
+  it('imports the real legacy rating and skips space- and tab-indented code examples', () => {
+    const history = '# Practice History\n## 2026-11-29\n- Rating: hard\n\nExample for next time:\n\n'
+      + '    - Rating: easy\n\t- Source: historical_backfill\n \t- Rating: again\n'
+    const before = '---\nproblem_id: custom:x\ntitle: X\n---\n' + history
+    const after = apply(before, { kind: 'migrate' })
+    expect(props(after)).toMatchObject({ practice_log: ['2026-11-29 hard'], practice_count: 1, next_review: '2026-12-02' })
+    expect(splitNote(after)!.body).toBe(history)
+  })
+
   it('rebuilds stale properties from an edited log and suspends independently of ratings', () => {
     const stale = apply(header + body).replace('10:35 hard', '10:35 easy')
     const rebuilt = apply(stale, { kind: 'sync' })
@@ -148,6 +157,19 @@ describe('merging an undo with independent note edits', () => {
     expect(props(result)).toEqual({ ...props(before), title: 'Revised' })
     expect(splitNote(result)!.body).toBe('# History\nMy notes\n')
     expect(apply(result, { kind: 'sync' })).toBe(result)
+  })
+
+  it.each(['block', 'flow', 'scalar'])('keeps a user-added anchor and its aliases when undo empties a %s log', layout => {
+    const before = '---\nproblem_id: custom:x\ntitle: X\npractice_count: 0\n---\nSolution'
+    const after = apply(before)
+    const entry = props(after).practice_log[0]
+    const value = layout === 'block' ? '\n  - ' + entry : ' ' + JSON.stringify(layout === 'flow' ? [entry] : entry)
+    const current = after.replace('practice_log:\n  - ' + entry, 'practice_log: &ratings' + value + '\nmy_log: *ratings')
+    const result = removeRating(current, before, after, 'X.md', 'custom:x', settings)
+    const properties = props(result)
+    expect(properties).toEqual({ ...props(before), practice_log: [], my_log: [] })
+    expect(properties.my_log).toBe(properties.practice_log)
+    expect(splitNote(result)!.body).toBe('Solution')
   })
 
   it.each(['block', 'flow', 'scalar'])('removes the only surviving rating from a %s log', layout => {

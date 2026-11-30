@@ -64,6 +64,8 @@ function* markdownLines(body: string) {
       if (line.includes('%%')) comment = false
       continue
     }
+    // Legacy records are top-level Markdown. Four columns of indentation introduce code examples.
+    if (/^(?: {4}| {0,3}\t)/.test(line)) continue
     const marker = FENCE.exec(line)
     if (marker) {
       if (!fence) fence = marker[1]

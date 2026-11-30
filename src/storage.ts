@@ -150,7 +150,9 @@ export function removeRating(current: string, before: string, after: string, pat
     const item = isSeq(log) ? log.items[index] : log
     const line = isScalar(item) && item.range && isSeq(log) && !log.flow ? item.range : undefined
     const start = line ? live.yaml.lastIndexOf('\n', line[0] - 1) + 1 : 0
-    const removeLog = !remaining.length && !prior.has(field)
+    // An anchor added since the rating belongs to the note and may have aliases elsewhere.
+    const anchor = isSeq(log) || isScalar(log) ? log.anchor : undefined
+    const removeLog = !remaining.length && !prior.has(field) && !anchor
     if (!removeLog && !addedFields.length && line && /^ *- +$/.test(live.yaml.slice(start, line[0]))) {
       const replacement = values.length === 1 ? '  []' + (live.header.endsWith('\r\n') ? '\r\n' : '\n') : ''
       yaml = live.yaml.slice(0, start) + replacement + live.yaml.slice(line[2])
@@ -158,7 +160,11 @@ export function removeRating(current: string, before: string, after: string, pat
       for (const name of addedFields) doc.delete(name)
       if (removeLog) doc.delete(field)
       else if (isSeq(log)) log.delete(index)
-      else doc.set(field, doc.createNode([]))
+      else {
+        const emptyLog = doc.createNode([])
+        emptyLog.anchor = anchor
+        doc.set(field, emptyLog)
+      }
       yaml = doc.toString({ lineWidth: 0 }).replace(/\n/g, live.header.endsWith('\r\n') ? '\r\n' : '\n')
     }
   }
