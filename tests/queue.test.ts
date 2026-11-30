@@ -5,7 +5,7 @@ import { planQueue, queueOverview, unavailableProblems, type Skip } from '../src
 
 function note(n: number, parent: string, names: string[], date = '', suspended = false) {
   const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: 'Problem ' + n,
-    patterns: [parent], subpatterns: names, suspended, practice_log: date ? [date + ' good'] : [] }, '')
+    patterns: [parent], subpatterns: names, suspended, practice_log: date ? [date + ' good'] : [] })
   if (typeof p === 'string') throw new Error(p)
   return p
 }

@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml'
 import { canonical, yamlKey, type Fields, type Settings } from './config'
-import { formatLogEntry, parseLog, parseProblem, practiceStatus, review, type Problem, type Rating } from './model'
+import { formatLogEntry, legacyHistory, parseLog, parseProblem, practiceStatus, review, type Problem, type Rating } from './model'
 import { forecastBeforeRating } from './shadow'
 
 export function splitNote(text: string) {
@@ -54,21 +54,27 @@ export type NoteChange = { kind: 'rate'; day: string; time: string; rating: Rati
 /** Called inside Vault.process. Identity, history and derived fields come from the same current revision. The plugin
  *  writes only properties: a rating appends one practice_log entry, and the body is never changed. `migrate` copies the
  *  ratings an earlier version wrote under Practice History into practice_log, once, for a note without one. */
-export function updateNote(text: string, path: string, expectedId: string, settings: Settings, change: NoteChange, migrateLegacy = change.kind === 'migrate'): string {
+export function updateNote(text: string, path: string, expectedId: string, settings: Settings, change: NoteChange): string {
   const parts = splitNote(text)
   if (!parts) throw new Error('Invalid problem properties')
   const doc = parseDocument(parts.yaml)
   if (doc.errors.length || !isMap(doc.contents)) throw new Error('Invalid problem properties')
   const props = canonical(doc.toJS(), settings.fields)
-  const problem = parseProblem(path, props, parts.body, migrateLegacy)
+  const problem = parseProblem(path, props)
   if (typeof problem === 'string' || problem.id !== expectedId) throw new Error('Problem identity changed')
   const eol = parts.header.endsWith('\r\n') ? '\r\n' : '\n'
   const logName = settings.fields.practice_log
+  if (change.kind === 'migrate' && doc.has(logName)) return text
   let yaml = parts.yaml
   const logNode = doc.get(logName, true)
   if (doc.has(logName) && !isSeq(logNode) && !(isScalar(logNode) && !logNode.tag && (logNode.value === null || typeof logNode.value === 'string')))
     throw new Error('Unsupported practice log format')
-  const logged = migrateLegacy && props.practice_log === undefined ? problem.attempts.map(formatLogEntry) : []
+  const logged: string[] = []
+  if (change.kind === 'migrate') {
+    problem.attempts = legacyHistory(parts.body)
+    if (!problem.attempts.length) return text
+    logged.push(...problem.attempts.map(formatLogEntry))
+  }
   if (change.kind === 'rate') {
     const { day, time, rating } = change
     const fsrsRecall = forecastBeforeRating(problem.attempts, day)
@@ -113,7 +119,7 @@ export function removeRating(current: string, before: string, after: string, pat
   const recorded = rated.get(field, true)
   if (!isSeq(recorded) || !recorded.items.length) throw new Error(ratingConflict)
   let yaml: string
-  if (live.yaml === saved.yaml && (live.body === saved.body || parseDocument(previous.yaml).has(field))) {
+  if (live.yaml === saved.yaml) {
     yaml = previous.yaml
   } else {
     const doc = parseDocument(live.yaml)
@@ -144,17 +150,25 @@ export function removeRating(current: string, before: string, after: string, pat
     const item = isSeq(log) ? log.items[index] : log
     const line = isScalar(item) && item.range && isSeq(log) && !log.flow ? item.range : undefined
     const start = line ? live.yaml.lastIndexOf('\n', line[0] - 1) + 1 : 0
-    if (!addedFields.length && line && /^ *- +$/.test(live.yaml.slice(start, line[0]))) {
+    // An anchor added since the rating belongs to the note and may have aliases elsewhere.
+    const anchor = isSeq(log) || isScalar(log) ? log.anchor : undefined
+    const removeLog = !remaining.length && !prior.has(field) && !anchor
+    if (!removeLog && !addedFields.length && line && /^ *- +$/.test(live.yaml.slice(start, line[0]))) {
       const replacement = values.length === 1 ? '  []' + (live.header.endsWith('\r\n') ? '\r\n' : '\n') : ''
       yaml = live.yaml.slice(0, start) + replacement + live.yaml.slice(line[2])
     } else {
       for (const name of addedFields) doc.delete(name)
-      if (isSeq(log)) log.delete(index)
-      else doc.set(field, doc.createNode([]))
+      if (removeLog) doc.delete(field)
+      else if (isSeq(log)) log.delete(index)
+      else {
+        const emptyLog = doc.createNode([])
+        emptyLog.anchor = anchor
+        doc.set(field, emptyLog)
+      }
       yaml = doc.toString({ lineWidth: 0 }).replace(/\n/g, live.header.endsWith('\r\n') ? '\r\n' : '\n')
     }
   }
-  return updateNote(live.header + yaml + live.closing + live.body, path, id, settings, { kind: 'sync' }, true)
+  return updateNote(live.header + yaml + live.closing + live.body, path, id, settings, { kind: 'sync' })
 }
 
 export function writeProperties(parts: NonNullable<ReturnType<typeof splitNote>>, source: string, fields: Fields,

@@ -15,7 +15,7 @@ vi.mock('obsidian', () => ({
 
 const day = '2026-11-28', tomorrow = '2026-11-29'
 const problems = [1, 2, 3, 4].map(n => {
-  const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: String(n), problem_sets: n > 2 ? ['Blind75'] : [] }, '')
+  const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: String(n), problem_sets: n > 2 ? ['Blind75'] : [] })
   if (typeof p === 'string') throw new Error(p)
   return p
 })
