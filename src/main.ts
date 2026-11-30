@@ -5,7 +5,7 @@ import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate,
 import { RATINGS, activity, addDays, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
-import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, updateNote, writeProperties, type NoteChange } from './storage'
+import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, trackReviewAliases, updateNote, writeProperties, type NoteChange, type RatingMappings } from './storage'
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
@@ -51,7 +51,7 @@ export default class CodingPlugin extends Plugin {
   private revisions = new WeakMap<TFile, number>()
   private persistence: Promise<void> = Promise.resolve()
   /** This session's ratings per note, newest last, so each can be taken back while its log entry is identifiable. */
-  private ratings = new Map<string, { file: TFile; before: string; after: string; fields: Fields; id: string }[]>()
+  private ratings = new Map<string, (RatingMappings & { file: TFile; before: string; after: string; id: string })[]>()
   private refresh = debounce(() => this.render(), 80, false)
   t = (en: string, zh: string) => (this.config.language === 'auto' ? getLanguage() : this.config.language).startsWith('zh') ? zh : en
   get folder() { return this.config.folder }
@@ -459,6 +459,8 @@ export default class CodingPlugin extends Plugin {
       fields = { ...this.config.fields }
       return updateNote(input, file.path, p.id, this.config, change, true)
     })
+    const receipts = this.ratings.get(file.path)
+    if (receipts) trackReviewAliases(receipts.filter(r => r.file === file && r.id === p.id), fields, before, after)
     this.revisions.set(file, (this.revisions.get(file) ?? 0) + 1)
     this.ingest(file, after, false)
     return { file, before, after, fields }
@@ -475,7 +477,7 @@ export default class CodingPlugin extends Plugin {
     const next = review(this.byPath.get(file.path)?.attempts ?? []).nextReview
     const days = next ? daysBetween(day, next) : 0
     const stack = this.ratings.get(file.path) ?? []
-    const entry = { file, before, after, fields, id: p.id }
+    const entry = { file, before, after, fields, id: p.id, createdAliases: new Map<string, unknown>() }
     this.ratings.set(file.path, [...stack.slice(-9), entry])
     const undo = async () => {
       if (this.ratings.get(file.path)?.at(-1) !== entry) throw new Error(ratingConflict)
@@ -504,6 +506,7 @@ export default class CodingPlugin extends Plugin {
     if (!last || !stack || (after !== undefined && last.after !== after)) throw new Error(ratingConflict)
     const ran = await this.locks.run(last.id, async () => {
       const generation = this.generation
+      let before = ''
       const text = await this.app.vault.process(last.file, current => {
         if (last.file.path !== path || this.app.vault.getFileByPath(path) !== last.file) throw new Error('Problem identity changed')
         if (ratingFields.some(field => this.config.fields[field] !== last.fields[field]))
@@ -514,9 +517,11 @@ export default class CodingPlugin extends Plugin {
         const identity = parts && identifyNote(path, canonical(parseYaml(parts.yaml) ?? {}, this.config.fields))
         if (!identity || identity.error || identity.id !== last.id) throw new Error('Problem identity changed')
         this.assertUnambiguous(last.id, identity.url)
-        return removeRating(current, last.before, last.after, path, last.id, this.config)
+        before = current
+        return removeRating(current, last.before, last.after, path, last.id, this.config, last.createdAliases)
       })
       stack.pop()
+      trackReviewAliases(stack.filter(r => r.file === last.file && r.id === last.id), last.fields, before, text)
       this.revisions.set(last.file, (this.revisions.get(last.file) ?? 0) + 1)
       this.ingest(last.file, text, false)
       this.renderCurrent()

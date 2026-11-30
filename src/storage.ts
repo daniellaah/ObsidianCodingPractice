@@ -13,6 +13,27 @@ const reviewFields = ['last_practiced', 'next_review', 'review_interval', 'pract
 
 export const ratingFields = ['practice_log', ...reviewFields] as const
 
+/** A receipt owns only aliases created by plugin writes since the rating. */
+export type RatingMappings = { fields: Fields; createdAliases: Map<string, unknown> }
+
+export function trackReviewAliases(receipts: RatingMappings[], fields: Fields, before: string, after: string) {
+  const remapped = receipts.filter(receipt => reviewFields.some(key => fields[key] !== receipt.fields[key]))
+  if (!remapped.length || before === after) return
+  const previous = parseDocument(splitNote(before)!.yaml)
+  const written = parseDocument(splitNote(after)!.yaml)
+  for (const { fields: original, createdAliases } of remapped) {
+    for (const key of reviewFields) {
+      const name = fields[key]
+      if (name === original[key] || !written.has(name)) continue
+      const value = written.get(name)
+      if (previous.has(name) && previous.get(name) === value) continue
+      if (!previous.has(name) || (createdAliases.has(name) && createdAliases.get(name) === previous.get(name)))
+        createdAliases.set(name, value)
+      else createdAliases.delete(name)
+    }
+  }
+}
+
 /** Unrated notes only need to refresh review fields they already have. */
 export function mirrors(problem: Problem, settings: Settings, properties: Record<string, unknown> | undefined) {
   const result = review(problem.attempts)
@@ -80,7 +101,8 @@ export function updateNote(text: string, path: string, expectedId: string, setti
 export const ratingConflict = 'This rating changed or cannot be identified. Check the practice log.'
 
 /** Undo the appended rating against the current file revision, keeping independent edits. */
-export function removeRating(current: string, before: string, after: string, path: string, id: string, settings: Settings) {
+export function removeRating(current: string, before: string, after: string, path: string, id: string, settings: Settings,
+  createdAliases?: ReadonlyMap<string, unknown>) {
   const live = splitNote(current), saved = splitNote(after), previous = splitNote(before)
   if (!live || !saved || !previous) throw new Error(ratingConflict)
   const field = settings.fields.practice_log
@@ -107,8 +129,15 @@ export function removeRating(current: string, before: string, after: string, pat
     // If undo removes the last rating, discard only review fields introduced by the rating.
     const prior = parseDocument(previous.yaml)
     const remaining = values.filter((_, i) => i !== index)
-    const addedFields = parseLog(remaining).length ? [] : reviewFields.map(key => settings.fields[key])
+    const unrated = !parseLog(remaining).length
+    const addedFields = !unrated ? [] : reviewFields.map(key => settings.fields[key])
       .filter(name => !prior.has(name) && rated.has(name) && doc.has(name))
+    if (unrated && createdAliases?.size) {
+      const mapped = new Set(Object.values(settings.fields))
+      for (const [name, written] of createdAliases) {
+        if (!mapped.has(name) && !prior.has(name) && doc.has(name) && doc.get(name) === written) addedFields.push(name)
+      }
+    }
     const item = isSeq(log) ? log.items[index] : log
     const line = isScalar(item) && item.range && isSeq(log) && !log.flow ? item.range : undefined
     const start = line ? live.yaml.lastIndexOf('\n', line[0] - 1) + 1 : 0
