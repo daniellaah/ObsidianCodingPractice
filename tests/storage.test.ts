@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { canonical, defaultSettings, loadSettings, validFields } from '../src/config'
+import { canonical, defaultSettings, loadSettings, promptTemplate, validFields } from '../src/config'
 import { removeRating, splitNote, updateNote } from '../src/storage'
 
 const settings = defaultSettings
@@ -49,7 +49,7 @@ describe('writing a practice note', () => {
     // A note that already has practice_log keeps it as it is.
     expect(props(apply(header + legacyBody, { kind: 'migrate' })).practice_log).toEqual(['2026-11-20 again', '2026-11-27 09:00 good'])
     // Without a migration, ratings in the body are not counted.
-    expect(props(apply(legacy, { kind: 'sync' })).practice_count).toBe(0)
+    expect(apply(legacy, { kind: 'sync' })).toBe(legacy)
   })
 
   it('rebuilds stale properties from an edited log and suspends independently of ratings', () => {
@@ -89,6 +89,11 @@ describe('writing a practice note', () => {
     expect(loadSettings({ practice: earlier }).practiceOverride).toBe(defaultSettings.practiceOverride)
     const previous = oldHead + 'When I say 整理, write what I learned, my mistakes and my original code into this note, in any format. Leave the note properties alone: I rate the practice in the Coding Practice plugin, which keeps the practice_log and review dates.'
     expect(loadSettings({ practice: previous }).practiceOverride).toBe(defaultSettings.practiceOverride)
+    const en = (english: string) => english
+    expect(loadSettings({ practiceOverride: previous }).practiceOverride).toBe(promptTemplate(defaultSettings, en))
+    expect(loadSettings({ practiceOverride: previous + ' ' }).practiceOverride).toBe(previous + ' ')
+    const fields = { ...defaultSettings.fields, title: 'Name', created_at: 'Created', updated_at: 'Updated' }
+    expect(loadSettings({ fields }).fields).toEqual({ ...defaultSettings.fields, title: 'Name' })
     const edited = previous + '\nMy own instructions.'
     expect(loadSettings({ practice: edited }).practiceOverride).toBe(edited)
   })
@@ -135,6 +140,16 @@ describe('nonstandard practice logs', () => {
 })
 
 describe('merging an undo with independent note edits', () => {
+  it('restores the existing subset of review fields after independent property and history edits', () => {
+    const before = '---\nproblem_id: custom:x\ntitle: X\npractice_count: 0\npractice_log: []\n---\n# History\n'
+    const after = apply(before)
+    const current = after.replace('title: X', 'title: Revised') + 'My notes\n'
+    const result = removeRating(current, before, after, 'X.md', 'custom:x', settings)
+    expect(props(result)).toEqual({ ...props(before), title: 'Revised' })
+    expect(splitNote(result)!.body).toBe('# History\nMy notes\n')
+    expect(apply(result, { kind: 'sync' })).toBe(result)
+  })
+
   it.each(['block', 'flow', 'scalar'])('removes the only surviving rating from a %s log', layout => {
     const before = '---\r\nproblem_id: custom:x\r\ntitle: X\r\npractice_log: []\r\n---\r\nSolution'
     const after = apply(before)
@@ -142,7 +157,7 @@ describe('merging an undo with independent note edits', () => {
     const encoded = layout === 'scalar' ? JSON.stringify(entry) : layout === 'flow' ? JSON.stringify([entry]) : '\r\n- ' + entry
     const current = before.replace('practice_log: []', 'practice_log: ' + encoded).replace('title: X', 'title: Revised') + '\r\nNew paragraph'
     const result = removeRating(current, before, after, 'X.md', 'custom:x', settings)
-    expect(props(result)).toMatchObject({ practice_log: [], practice_count: 0, title: 'Revised', next_review: null })
+    expect(props(result)).toEqual({ problem_id: 'custom:x', practice_log: [], title: 'Revised' })
     expect(result).not.toMatch(/(?<!\r)\n/)
     expect(splitNote(result)!.body).toBe('Solution\r\nNew paragraph')
   })

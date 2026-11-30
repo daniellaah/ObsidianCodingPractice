@@ -9,10 +9,8 @@ export type Difficulty = (typeof DIFFICULTIES)[number]
 export type Source = 'leetcode' | 'fastprep' | 'custom'
 
 export type Attempt = { date: string; time?: string; rating: Rating; scheduled: boolean; fsrsRecall?: number }
-export type InterviewSource = { company: string; stages: string[] }
 
 export type Problem = {
-  interviewSources: InterviewSource[]
   id: string; path: string; title: string; number: number | null; source: Source; url: string | null
   difficulty: Difficulty; problemSets: string[]; patterns: string[]; subpatterns: string[]; companies: string[]
   /** Each sub-pattern with the pattern it belongs to: two patterns can each have a sub-pattern of one name. */
@@ -156,8 +154,7 @@ export function legacyHistory(body: string): Attempt[] {
   return attempts.sort((a, b) => a.date.localeCompare(b.date))
 }
 
-/** A problem from its note, or the reason the note cannot be one. Ratings come from practice_log; the body is the
- *  user's own writing and only supplies interview sources. `legacy` reads body ratings for a note without practice_log. */
+/** A problem from its note, or the reason the note cannot be one. Ratings come from practice_log. Only legacy notes without that property use body ratings. */
 export function parseProblem(path: string, properties: Record<string, unknown> | undefined, body: string, legacy = false): Problem | string {
   if (!properties) return 'no properties'
   const id = properties.problem_id
@@ -175,7 +172,7 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
     patterns, subpatterns: strings(properties.subpatterns).map(linkName),
     goals: strings(properties.subpatterns).map(link => linkGoal(link, patterns[0] ?? '')),
     attempts: legacy && properties.practice_log === undefined ? legacyHistory(body) : parseLog(properties.practice_log),
-    interviewSources: parseInterviewSources(body), suspended: properties.suspended === true,
+    suspended: properties.suspended === true,
   }
 }
 
@@ -510,25 +507,4 @@ export function orderedPending(plan: Today, ids: readonly string[] = []): Proble
     if (p) { ordered.push(p); available.delete(id) }
   }
   return [...ordered, ...available.values()]
-}
-
-/** The entries under `## Interview sources`: `- [title](<url>) · Company · …`, each with an optional
- *  `  - Stage: Phone Screen · Onsite · …` line. */
-export function parseInterviewSources(body: string): InterviewSource[] {
-  const sources: InterviewSource[] = []
-  let inside = false, fence = ''
-  for (const line of body.split(/\r?\n/)) {
-    const marker = FENCE.exec(line)
-    if (marker) { if (!fence) fence = marker[1]; else if (marker[1].startsWith(fence) && !marker[2].trim()) fence = ''; continue }
-    if (fence) continue
-    if (/^#{1,2} /.test(line)) { inside = /^## Interview sources\s*$/.test(line); continue }
-    if (!inside) continue
-    const entry = /^- \[[^\]]*\]\([^)]*\)\s*·\s*([^·]+)/.exec(line)
-    if (entry) { sources.push({ company: entry[1].trim(), stages: [] }); continue }
-    const stage = /^\s+- Stage:\s*(.+)$/.exec(line)
-    if (stage && sources.length) {
-      sources[sources.length - 1].stages = stage[1].split('·').map(part => part.trim()).filter(part => ['OA', 'Non-OA', 'Phone Screen', 'Onsite'].includes(part))
-    }
-  }
-  return sources
 }

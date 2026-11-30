@@ -240,7 +240,7 @@ export default class CodingPlugin extends Plugin {
       return
     }
     if (identityChanged || JSON.stringify(this.byPath.get(file.path)) !== JSON.stringify(p)) { this.byPath.set(file.path, p); this.invalidate() }
-    const stale = (properties?.practice_log === undefined && p.attempts.length > 0) || Object.entries(mirrors(p, this.config)).some(([key, value]) => properties?.[key] !== value)
+    const stale = (properties?.practice_log === undefined && p.attempts.length > 0) || Object.entries(mirrors(p, this.config, properties)).some(([key, value]) => properties?.[key] !== value)
     if (stale) this.stale.add(file.path)
     else this.stale.delete(file.path)
     if (sync && this.stale.size) this.run(() => this.syncMirrors())
@@ -255,7 +255,7 @@ export default class CodingPlugin extends Plugin {
     const t = this.t
     const progress = new Notice(t('Importing problem library…', '正在导入题库…'), 0)
     try {
-      const result = await importLibrary(this.app, this.folder, this.config.fields, this.day(),
+      const result = await importLibrary(this.app, this.folder, this.config.fields,
         id => this.problems().find(note => note.id === id), (id, url) => this.identities.blockedPaths(id, url), current,
         count => progress.setMessage(t('Importing problems · ', '正在导入题目 · ') + count + '/' + builtInProblems.length))
       if (!result || !current()) return

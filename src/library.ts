@@ -3,19 +3,8 @@ import { DIFFICULTIES, displayTitle, lastPracticed, libraryOrder, type Problem }
 import { inList, type List } from './problem-lists'
 export { inList, LISTS, type List } from './problem-lists'
 
-export const INTERVIEW_STAGES = ['OA', 'Non-OA'] as const
-/** Whether a problem was reported at an interview stage, for one company when one is chosen. A LeetCode problem counts
- *  as a non-OA question; any other needs a reported source: OA, or a phone screen or onsite for Non-OA. */
-export function reportedAt(problem: Problem, stageName: string, company = ''): boolean {
-  if (company && !problem.companies.includes(company)) return false
-  if (!stageName) return true
-  if (problem.source === 'leetcode') return stageName === 'Non-OA'
-  return problem.interviewSources.some(source => (!company || source.company === company)
-    && (stageName === 'OA' ? source.stages.includes('OA') : source.stages.some(value => ['Non-OA', 'Phone Screen', 'Onsite'].includes(value))))
-}
-
-export type LibraryFilters = { search: string; difficulty: string; pattern: string; subpattern: string; company: string; stage: string }
-export const noLibraryFilters = (): LibraryFilters => ({ search: '', difficulty: '', pattern: '', subpattern: '', company: '', stage: '' })
+export type LibraryFilters = { search: string; difficulty: string; pattern: string; subpattern: string; company: string }
+export const noLibraryFilters = (): LibraryFilters => ({ search: '', difficulty: '', pattern: '', subpattern: '', company: '' })
 
 export type LibrarySort = {
   column: 'problem' | 'pattern' | 'subpattern' | 'difficulty' | 'lastPracticed'
@@ -41,7 +30,6 @@ export function libraryRows(problems: Problem[], list: List, filters: LibraryFil
     && (!words || `${displayTitle(problem)} ${source[problem.source]} ${problem.companies.join(' ')} ${problem.patterns.join(' ')} ${problem.subpatterns.join(' ')}`.toLowerCase().includes(words))
     && (!filters.difficulty || problem.difficulty === filters.difficulty)
     && (!filters.company || problem.companies.includes(filters.company))
-    && reportedAt(problem, filters.stage, filters.company)
     && (!filters.pattern || problem.patterns.includes(filters.pattern))
     && (!filters.subpattern || problem.goals.some(goal => goal.name === filters.subpattern && (!filters.pattern || goal.pattern === filters.pattern))))
     .sort((a, b) => {

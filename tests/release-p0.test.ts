@@ -63,6 +63,31 @@ function fixture() {
 }
 afterEach(() => vi.unstubAllGlobals())
 
+it('keeps a new linked note sparse through restart, rebuild, first rating and undo', async () => {
+  const v = fixture(), plugin = await v.start()
+  const url = 'https://www.fastprep.io/problems/example'
+  await addProblem(plugin, { url, title: 'Example', difficulty: 'Easy', companies: [], queue: false })
+  const [path] = v.files.keys()
+  const fresh = v.read(path)
+  expect(props(fresh)).toEqual({ problem_id: 'fastprep:example', title: 'Example', difficulty: 'Easy', source: url, ratings: [] })
+  expect(splitNote(fresh)!.body).toBe('\n# Code\n\n# History\n')
+
+  const restarted = await v.start()
+  await restarted.rebuild()
+  expect(restarted.today().plan.fresh.map(p => p.path)).toContain(path)
+  expect(v.read(path)).toBe(fresh)
+
+  let receipt!: RatingReceipt
+  await restarted.rate(restarted.problems()[0], 'hard', r => { receipt = r })
+  expect(props(v.read(path))).toMatchObject({ practice_count: 1, practice_status: 'learning',
+    last_practiced: receipt.day, review_interval: 3, next_review: expect.any(String) })
+  const recap = '\nI missed the empty input.\n'
+  v.put(path, v.read(path) + recap)
+  await receipt.undo()
+  await restarted.settingsChanged(true, true)
+  expect(v.read(path)).toBe(fresh + recap)
+})
+
 it('appends to a mapped scalar rating, rebuilds two entries after restart and undoes to the exact previous note', async () => {
   const v = fixture(), path = 'Empty/scalar.md'
   v.put(path, note('problem_id: custom:x\nratings: "2026-11-20 10:00 good"\n'))
@@ -229,6 +254,6 @@ it('keeps a changed or ambiguous rating intact, and allows retry after the confl
   }
   v.put(path, after + 'Keep this edit.\n')
   await receipt.undo()
-  expect(props(v.read(path))).toMatchObject({ ratings: [], practice_count: 0, next_review: null })
+  expect(props(v.read(path))).toEqual({ problem_id: 'custom:x', title: 'Test', other: '007', ratings: [] })
   expect(v.read(path)).toContain('Keep this edit.')
 })

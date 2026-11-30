@@ -2,7 +2,7 @@ import { PRACTICE_SCOPES } from './problem-lists'
 import { MIX_POLICIES, NEW_POLICIES, REVIEW_POLICIES, type Limits } from './model'
 
 export const fieldNames = ['problem_id', 'title', 'source', 'difficulty', 'patterns', 'subpatterns', 'companies', 'problem_sets',
-  'created_at', 'updated_at', 'practice_log', 'last_practiced', 'next_review', 'review_interval', 'practice_count', 'practice_status', 'suspended'] as const
+  'practice_log', 'last_practiced', 'next_review', 'review_interval', 'practice_count', 'practice_status', 'suspended'] as const
 export type Field = typeof fieldNames[number]
 export type Fields = Record<Field, string>
 export const yamlKey = (name: string) => /^[a-z_][a-z_0-9]*$/i.test(name) && !/^(true|false|null)$/i.test(name) ? name : JSON.stringify(name)
@@ -12,7 +12,7 @@ const previousPracticeHead = 'Practice {{title}} with me. Ask for my approach fi
 /** Earlier versions asked the chat to write the rating into the note. Saved prompts still equal to it are upgraded. */
 const legacyPracticePrompt = previousPracticeHead + 'When I say 整理, add observations and my original code under the practice date in Practice History. If I have rated this session, extend that entry. Otherwise include one `- Rating:` line.'
 const previousPracticePrompt = previousPracticeHead + 'When I say 整理, write what I learned, my mistakes and my original code into this note, in any format. Leave the note properties alone: I rate the practice in the Coding Practice plugin, which keeps the practice_log and review dates.'
-const practiceDefaults = {
+const previousDefaults = {
   zh: [
     '请和我一起练习 {{title}}.',
     '题目链接: {{url}}\n题目 ID: {{id}}\n笔记文件: {{path}}',
@@ -26,6 +26,16 @@ const practiceDefaults = {
     'Give me time to think independently. If you need to check the problem statement, read only the `# Problem` section of the note. Unless I explicitly ask, hold back hints, leading questions, corrections, and reminders about missed edge cases. When I ask a question, answer only that question. If I ask for a hint, give me one small hint and wait.',
     'When I explicitly say "summarize" or "整理", review the reasoning, code, and explanations I shared in this conversation. For each mistake or gap you can point to, write one short bullet in the first person. Say where I went wrong and what I can check next time. Combine observations that share a cause. If you find no clear issue, just tell me.',
     'Append the review bullets to {{path}} under `# Practice History` in the `## {{date}}` subsection. Create any missing headings at those levels. If the date already has entries, append only new observations. Preserve all existing content and note properties unless I ask you to change them.',
+  ].join('\n\n'),
+}
+const practiceDefaults = {
+  zh: [
+    '请和我一起练习 {{title}}. 让我先独立思考. 只回答我问的内容, 不主动指出错误或遗漏. 我要求提示时, 一次只给一个小提示.',
+    '当我说 "整理" 时, 把我本次尝试的思路和原始代码追加到 {{path}} 的 `# History` 下, 放在 `## {{date}}` 小节中. 用第一人称简记实际犯的错误和下次的检查方法. 缺少标题时创建, 保留已有内容和笔记属性.',
+  ].join('\n\n'),
+  en: [
+    'Practice {{title}} with me. Let me think independently. Answer only what I ask. Hold back corrections and reminders unless requested. When I ask for a hint, give one small hint at a time.',
+    'When I say "summarize" or "整理", append my approach and original code for this attempt to {{path}} under `# History` in `## {{date}}`. Briefly record any observed mistakes and what I can check next time in the first person. Create missing headings and preserve existing content and note properties.',
   ].join('\n\n'),
 }
 export const legacyFolder = 'Job-Search/Coding/Problems'
@@ -63,11 +73,13 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; prac
   if (!MIX_POLICIES.includes(config.mixPolicy)) config.mixPolicy = defaultSettings.mixPolicy
   if (!Number.isInteger(config.reviewsPerNew) || config.reviewsPerNew < 1 || config.reviewsPerNew > 10)
     config.reviewsPerNew = defaultSettings.reviewsPerNew
-  // Only older settings used the prompt text itself to identify a built-in default.
-  if (saved.practiceOverride === undefined && typeof saved.practice === 'string'
-    && ![legacyPracticePrompt, previousPracticePrompt, practiceDefaults.en].includes(saved.practice))
+  // Explicitly saved templates keep their language, including when an old default is upgraded.
+  if ([legacyPracticePrompt, previousPracticePrompt, previousDefaults.en].includes(saved.practiceOverride ?? '')) config.practiceOverride = practiceDefaults.en
+  else if (saved.practiceOverride === previousDefaults.zh) config.practiceOverride = practiceDefaults.zh
+  else if (saved.practiceOverride === undefined && typeof saved.practice === 'string'
+    && ![legacyPracticePrompt, previousPracticePrompt, ...Object.values(previousDefaults)].includes(saved.practice))
     config.practiceOverride = saved.practice
-  config.fields = { ...defaultFields, ...saved.fields }
+  config.fields = Object.fromEntries(fieldNames.map(key => [key, saved.fields?.[key] ?? defaultFields[key]])) as Fields
   return config
 }
 

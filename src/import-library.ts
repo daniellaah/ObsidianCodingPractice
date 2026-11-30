@@ -14,7 +14,7 @@ export const builtInProblems = entries.map(entry => {
 })
 
 /** Import the three overlapping lists together. Existing notes only receive missing list memberships. */
-export async function importLibrary(app: App, folder: string, fields: Fields, day: string,
+export async function importLibrary(app: App, folder: string, fields: Fields,
   findNote: (id: string) => Problem | undefined, blockedPaths: (id: string, url: string) => string[],
   current: () => boolean, progress: (processed: number) => void) {
   let created = 0, reused = 0, conflictCount = 0
@@ -53,7 +53,7 @@ export async function importLibrary(app: App, folder: string, fields: Fields, da
       } else {
         const path = activePath
         if (app.vault.getAbstractFileByPath(path)) { conflictCount++; conflicts.push(path); continue }
-        await app.vault.create(path, noteText(problem, day, fields))
+        await app.vault.create(path, noteText(problem, fields))
         created++
       }
     }
