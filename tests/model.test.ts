@@ -229,46 +229,55 @@ describe('activity', () => {
 describe('daily practice', () => {
   const day = '2026-11-27', options = { ...defaultSettings, reviewLimit: 1, newLimit: 2 }
   const make = (id: string, group: string[], history = '', suspended = false) => problem('custom:' + id, history, {
-    goals: group.map(name => ({ name, pattern: 'P' })), suspended,
+    patterns: group, suspended,
   })
   const due = make('due', ['A'], rated('2026-11-01', 'again'))
   const old = make('old', ['B'], rated('2026-10-01', 'good'))
   const a = make('a', ['A']), b = make('b', ['B']), c = make('c', ['C', 'B']), d = make('d', [])
   const all = [due, old, a, b, c, d, make('paused', ['C'], '', true)]
   it('rotates through the least recently practiced groups, deduplicates and fills from ungrouped notes', () => {
-    expect(dailyPlan(all, [], day, options)).toMatchObject({ due: [old], fresh: [c, b], manual: [], done: [] })
-    expect(dailyPlan(all, [], day, { ...options, newLimit: 5 }).fresh).toEqual([c, b, a, d])
-    expect(dailyPlan(all, [], day, { ...options, newPolicy: 'library' }).fresh).toEqual([a, b])
+    expect(dailyPlan(all, [], day, options)).toMatchObject({ due: [old], fresh: [c, a], manual: [], done: [] })
+    expect(dailyPlan(all, [], day, { ...options, newLimit: 5 }).fresh).toEqual([c, a, b, d])
   })
-  it('rotates parent patterns independently of sub-patterns and ranks new problems by difficulty', () => {
-    const first = { ...a, difficulty: 'Hard' as const }, other = { ...d, patterns: ['Q'], difficulty: 'Easy' as const }
-    const pool = [due, first, b, other]
-    expect(dailyPlan(pool, [], day, { ...options, newPolicy: 'pattern' }).fresh).toEqual([other, first])
-    expect(dailyPlan(pool, [], day, { ...options, newPolicy: 'subpattern' }).fresh).toEqual([b, first])
-    expect(dailyPlan(pool, [], day, { ...options, newPolicy: 'difficulty' }).fresh).toEqual([other, first])
-  })
-  it('uses the configured review priority before applying the limit, among due problems only', () => {
+  it('selects by due date before applying the limit, regardless of pattern or rating', () => {
     const oldest = make('first', [], rated('2026-11-01', 'easy'))
     const overdue = make('second', [], rated('2026-11-03', 'hard'))
     const weakest = make('third', [], rated('2026-11-19', 'again'))
     const tomorrow = make('later', [], rated('2026-11-26', 'hard'))
     const pool = [tomorrow, weakest, overdue, oldest]
     expect(dailyPlan(pool, [], day, options).due).toEqual([overdue])
-    expect(dailyPlan(pool, [], day, { ...options, reviewPolicy: 'oldest' }).due).toEqual([oldest])
-    expect(dailyPlan(pool, [], day, { ...options, reviewPolicy: 'weakest' }).due).toEqual([weakest])
+    expect(dailyPlan(pool, [], day, { ...options, reviewLimit: 5 }).due).toEqual([overdue, oldest, weakest])
   })
-  it('mixes within independent budgets and resumes the ratio after ratings and reload', () => {
-    const x = make('x', [], rated('2026-09-01', 'good')), rules = { ...options, reviewLimit: 3, newPolicy: 'library' as const }
+  it('alternates within independent budgets and resumes from completed ratings on reload', () => {
+    const x = make('x', [], rated('2026-09-01', 'good')), rules = { ...options, reviewLimit: 3 }
     const pool = [x, old, due, a, b]
-    expect(orderedPending(dailyPlan(pool, [], day, rules))).toEqual([x, old, due, a, b])
-    expect(orderedPending(dailyPlan(pool, [], day, { ...rules, mixPolicy: 'new-first' }))).toEqual([a, b, x, old, due])
-    const mixed = { ...rules, mixPolicy: 'interleave' as const, reviewsPerNew: 2 }
-    expect(orderedPending(dailyPlan(pool, [], day, mixed))).toEqual([x, old, a, due, b])
+    expect(orderedPending(dailyPlan(pool, [], day, rules))).toEqual([x, old, due, b, a])
+    expect(orderedPending(dailyPlan(pool, [], day, { ...rules, mixPolicy: 'new-first' }))).toEqual([b, a, x, old, due])
+    const mixed = { ...rules, mixPolicy: 'interleave' as const }
+    expect(orderedPending(dailyPlan(pool, [], day, mixed))).toEqual([x, b, old, a, due])
     const finish = (p: Problem) => ({ ...p, attempts: [...p.attempts, { date: day, scheduled: true, rating: 'hard' as const }] })
     const graded = [finish(x), finish(old), due, a, b, finish(c)]
-    expect(orderedPending(dailyPlan(graded, [{ id: c.id, on: day }], day, mixed))).toEqual([a, due, b])
+    expect(orderedPending(dailyPlan(graded, [{ id: c.id, on: day }], day, mixed))).toEqual([a, b, due])
     expect(orderedPending(dailyPlan(pool, [], day, { ...mixed, newLimit: 0 }))).toEqual([x, old, due])
-    expect(orderedPending(dailyPlan(pool, [], day, { ...mixed, reviewLimit: 0 }))).toEqual([a, b])
+    expect(orderedPending(dailyPlan(pool, [], day, { ...mixed, reviewLimit: 0 }))).toEqual([b, a])
+  })
+  it('changes only presentation across all four orders and keeps random ranks stable on reload', () => {
+    const pool = [...all, make('third', ['A'], rated('2026-10-08', 'good'))]
+    const rules = { ...options, reviewLimit: 3, newLimit: 4 }
+    const base = dailyPlan(pool, [], day, rules)
+    for (const mixPolicy of ['reviews-first', 'new-first', 'interleave', 'random'] as const) {
+      const plan = dailyPlan(pool, [], day, { ...rules, mixPolicy })
+      expect(plan.due).toEqual(base.due)
+      expect(plan.fresh).toEqual(base.fresh)
+      expect(new Set(orderedPending(plan))).toEqual(new Set(orderedPending(base)))
+    }
+    const random = { ...rules, mixPolicy: 'random' as const }
+    const shuffled = orderedPending(dailyPlan(pool, [], day, random))
+    expect(shuffled).not.toEqual(orderedPending(base))
+    expect(orderedPending(dailyPlan(structuredClone(pool), [], day, random))).toEqual(shuffled)
+    expect(orderedPending(dailyPlan(pool, [], addDays(day, 1), random))).not.toEqual(shuffled)
+    expect(orderedPending(dailyPlan(pool, [], day, random, new Map([[old.id, 'due']]))))
+      .toEqual(shuffled.filter(p => p !== old))
   })
   it('keeps extra reviews out of the queue once the daily review budget is used', () => {
     const late = make('late', [], rated('2026-11-20', 'again'))
@@ -295,9 +304,9 @@ describe('daily practice', () => {
   })
 })
 
-describe('scoped daily Pattern rotation', () => {
+describe('scoped daily practice', () => {
   const day = '2026-11-27'
-  const rules = { ...defaultSettings, practiceScope: 'blind75' as const, selectionMode: 'pattern' as const, reviewLimit: 3, newLimit: 1 }
+  const rules = { ...defaultSettings, practiceScope: 'blind75' as const, reviewLimit: 3, newLimit: 1 }
   const note = (id: string, pattern: string, date = '', sets = ['Blind75'], sub = '') =>
     problem('custom:' + id, date && rated(date, 'again'), { patterns: pattern ? [pattern] : [], problemSets: sets,
       goals: sub ? [{ pattern, name: sub }] : [] })
@@ -311,22 +320,20 @@ describe('scoped daily Pattern rotation', () => {
   const pool = [outside, oldest, repeat, binary, tree, newTree, graph]
   const finish = (p: Problem) => ({ ...p, attempts: [...p.attempts, ...attemptsOf(rated(day, 'good'))] })
 
-  it('applies the chosen list to both automatic modes', () => {
-    for (const selectionMode of ['separate', 'pattern'] as const) {
-      const library = [...pool, shared]
-      const plan = (practiceScope: typeof defaultSettings.practiceScope) =>
-        dailyPlan(library, [], day, { ...rules, selectionMode, practiceScope })
-      expect(plan('blind75').due).not.toContain(outside)
-      expect(plan('all').due[0]).toBe(outside)
-      expect(plan('neetcode150')).toMatchObject({ due: [], fresh: [shared] })
-      expect(plan('neetcode250')).toMatchObject({ due: [outside], fresh: [] })
-      expect(dailyPlan(pool, [], day, { ...rules, selectionMode, practiceScope: 'neetcode150' })).toMatchObject({ due: [], fresh: [] })
-    }
+  it('applies the chosen list to both automatic pools', () => {
+    const library = [...pool, shared]
+    const plan = (practiceScope: typeof defaultSettings.practiceScope) =>
+      dailyPlan(library, [], day, { ...rules, practiceScope })
+    expect(plan('blind75').due).not.toContain(outside)
+    expect(plan('all').due[0]).toBe(outside)
+    expect(plan('neetcode150')).toMatchObject({ due: [], fresh: [shared] })
+    expect(plan('neetcode250')).toMatchObject({ due: [outside], fresh: [] })
+    expect(dailyPlan(pool, [], day, { ...rules, practiceScope: 'neetcode150' })).toMatchObject({ due: [], fresh: [] })
   })
 
-  it('reserves one oldest slot, balances reviews and new together and honors presentation order', () => {
+  it('allows consecutive reviews of one pattern and applies new-first after selection', () => {
     const plan = dailyPlan(pool, [], day, { ...rules, mixPolicy: 'new-first' })
-    expect(orderedPending(plan)).toEqual([graph, oldest, binary, tree])
+    expect(orderedPending(plan)).toEqual([graph, oldest, repeat, binary])
     for (const completed of [oldest, binary, graph]) {
       const graded = pool.map(p => p === completed ? finish(p) : p)
       expect(orderedPending(dailyPlan(graded, [], day, { ...rules, mixPolicy: 'new-first' })))
@@ -335,16 +342,24 @@ describe('scoped daily Pattern rotation', () => {
     expect(dailyPlan(pool, [], day, { ...rules, reviewLimit: 0, newLimit: 0 })).toMatchObject({ due: [], fresh: [] })
   })
 
-  it('counts manual and completed patterns, keeps daily limits across scopes and expires the manual queue', () => {
+  it('keeps daily limits across scopes and expires the manual queue', () => {
     const added = [{ id: outside.id, on: day }]
     const result = dailyPlan([...pool, shared], added, day, rules)
     expect(result).toMatchObject({ manual: [outside], fresh: [shared] })
     expect(dailyPlan([...pool.map(p => p === outside ? finish(p) : p), shared], added, day, rules))
-      .toMatchObject({ done: [finish(outside)], manual: [], due: [oldest, binary, tree], fresh: [shared] })
+      .toMatchObject({ done: [finish(outside)], manual: [], due: [oldest, repeat, binary], fresh: [shared] })
     const across = dailyPlan([...pool, finish(shared)], [], day, { ...rules, practiceScope: 'neetcode250' })
     expect(across.done).toEqual([finish(shared)])
     expect(dailyPlan([...pool, finish(note('outside-new', 'Lists', '', []))], [], day, rules).fresh).toEqual([])
     expect(dailyPlan(pool, added, '2026-11-28', rules).manual).toEqual([])
+  })
+
+  it('counts a review towards pattern recency only after it is rated', () => {
+    const freshPointer = note('new-pointer', 'Pointers')
+    const library = [oldest, tree, freshPointer, newTree]
+    expect(dailyPlan(library, [], day, rules)).toMatchObject({ due: [oldest, tree], fresh: [freshPointer] })
+    expect(dailyPlan(library, [{ id: oldest.id, on: day }], day, rules).fresh).toEqual([freshPointer])
+    expect(dailyPlan([finish(oldest), tree, freshPointer, newTree], [], day, rules).fresh).toEqual([newTree])
   })
 
   it('excludes a skipped pattern from coverage, keeps its slot empty and restores it on undo', () => {
@@ -352,32 +367,32 @@ describe('scoped daily Pattern rotation', () => {
     const plan = planQueue([...pool, shared], added, day, rules, [
       { id: graph.id, on: day, kind: 'manual' }, { id: tree.id, on: day, kind: 'due' },
     ])
-    expect(plan.plan).toMatchObject({ due: [oldest, binary], fresh: [shared], manual: [] })
+    expect(plan.plan).toMatchObject({ due: [oldest, repeat], fresh: [shared], manual: [] })
     expect(planQueue([...pool, shared], added, day, rules, []).plan)
-      .toMatchObject({ due: [oldest, binary, tree], fresh: [shared], manual: [graph] })
+      .toMatchObject({ due: [oldest, repeat, binary], fresh: [shared], manual: [graph] })
     const skippedOldest = planQueue(pool, [], day, rules, [{ id: oldest.id, on: day, kind: 'due' }])
     expect(skippedOldest.plan.due).toHaveLength(2)
     expect(skippedOldest.plan.due).not.toContain(oldest)
   })
 
-  it('prefers a different sub-pattern on repeats, deduplicates shared tags and fills from ungrouped notes', () => {
+  it('ignores sub-patterns for reviews, deduplicates new problems and fills from ungrouped notes', () => {
     const first = note('first', 'A', '2026-09-01', ['Blind75'], 'one')
     const same = note('same', 'A', '2026-09-02', ['Blind75'], 'one')
     const other = note('other', 'A', '2026-10-01', ['Blind75'], 'two')
     const multi = { ...graph, patterns: ['G', 'H'] }
     const plain = note('plain', '')
     const plan = dailyPlan([same, other, first, plain, multi], [], day, { ...rules, newLimit: 4 })
-    expect(plan).toMatchObject({ due: [first, other, same], fresh: [multi, plain] })
+    expect(plan).toMatchObject({ due: [first, same, other], fresh: [multi, plain] })
   })
 
-  it('starts a new day with actual practice dates in the chosen list', () => {
+  it('uses the latest rated practice across the library, including outside the selected list', () => {
     const next = '2026-11-28'
-    const recent = { ...finish(graph), suspended: true }
+    const recent = { ...note('recent-graph', 'Graphs', '2026-11-26'), suspended: true }
     const oldHistory = note('old-tree', 'Trees', '2026-07-01')
-    const outsideTree = finish(note('outside-tree', 'Trees', '', ['NeetCode250']))
+    const outsideTree = note('outside-tree', 'Trees', day, ['NeetCode250'])
     const never = note('never', 'Stacks'), nextGraph = note('next-graph', 'Graphs')
     const result = dailyPlan([nextGraph, newTree, never, oldHistory, recent, outsideTree], [], next, { ...rules, reviewLimit: 0, newLimit: 3 })
-    expect(result.fresh).toEqual([never, newTree, nextGraph])
+    expect(result.fresh).toEqual([never, nextGraph, newTree])
   })
 })
 

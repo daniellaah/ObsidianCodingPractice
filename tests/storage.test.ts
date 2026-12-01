@@ -84,13 +84,11 @@ describe('writing a practice note', () => {
 
   it('keeps current settings, drops retired options and upgrades the earlier default prompts', () => {
     const saved = { reviewLimit: 0, rotate: false, unusedOption: 4, mock: 'My interview template', record: '### {{time}}' }
-    expect(loadSettings({ ...saved, newPolicy: 'difficulty', mixPolicy: 'interleave', reviewsPerNew: 4 }))
-      .toMatchObject({ newPolicy: 'difficulty', mixPolicy: 'interleave', reviewsPerNew: 4 })
-    expect(loadSettings({ practiceScope: 'blind75', selectionMode: 'pattern' })).toMatchObject({ practiceScope: 'blind75', selectionMode: 'pattern' })
-    expect(loadSettings(JSON.parse('{"practiceScope":"leetcode","selectionMode":"invalid"}')))
-      .toMatchObject({ practiceScope: 'all', selectionMode: 'separate' })
-    expect(loadSettings({ reviewsPerNew: 0 }).reviewsPerNew).toBe(defaultSettings.reviewsPerNew)
-    expect(loadSettings(saved)).toEqual({ ...defaultSettings, reviewLimit: 0, newPolicy: 'library' })
+    const legacy = { ...saved, practiceScope: 'blind75' as const, selectionMode: 'pattern', reviewPolicy: 'weakest',
+      newPolicy: 'difficulty', mixPolicy: 'interleave' as const, reviewsPerNew: 4 }
+    expect(loadSettings(legacy)).toEqual({ ...defaultSettings, reviewLimit: 0, practiceScope: 'blind75', mixPolicy: 'interleave' })
+    expect(loadSettings(JSON.parse('{"practiceScope":"leetcode","mixPolicy":"invalid"}'))).toEqual(defaultSettings)
+    expect(loadSettings(saved)).toEqual({ ...defaultSettings, reviewLimit: 0 })
     const oldHead = 'Practice {{title}} with me. Ask for my approach first. Give one small hint at a time when I get stuck. Review the code and explanation I actually provide.'
       + '\n\nProblem ID: {{id}}\nNote: {{path}}\nLink: {{url}}\nPractice date: {{date}}\n\nRead the Problem section. Keep the saved solution and sub-pattern hidden until I choose an approach. '
     const earlier = oldHead

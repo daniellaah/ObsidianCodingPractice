@@ -94,11 +94,12 @@ Open **Settings → Coding Practice**. Under **Daily queue rules**, edit the opt
 | --- | --- | --- |
 | Daily practice scope | All | Limit automatic picks and extra-practice suggestions to one of the three study lists. |
 | Daily limits | 10 reviews and 2 new problems | Set either limit to zero to disable automatic picks in that category. Changing scope during the day preserves used slots. |
-| Choose new problems | Rotate sub-patterns | Rotate patterns, follow library order or start with the easiest eligible problem. |
-| Choose review problems | Longest overdue first | Select from due and overdue problems. You can also prioritize the lowest last rating or the least recently practiced. |
-| Selection mode | Separate review and new policies | Daily Pattern rotation reserves the oldest due review first, then spreads other picks across patterns. |
-| Queue order | Reviews first | Put new problems first or interleave one new problem after every 1–10 reviews. |
+| Queue order | Reviews first | Start with reviews, start with new problems, alternate one of each starting with a review, or shuffle for the day. Each order presents the same picks. |
 | Stable threshold | 30 days | A review interval at or above the threshold qualifies for stable status. |
+
+Reviews are picked in order of due date, earliest first. New problems rotate one per pattern each round, starting with patterns never practiced, then those practiced least recently. The latest rated practice anywhere in the problem library counts. Adding a problem to the queue does not count as practice. New problems without a pattern fill any remaining slots.
+
+On upgrade, existing study lists, limits and queue order carry over. Interleaving now alternates one review and one new problem. The same rules apply to settings scheduled for tomorrow.
 
 The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. Both **Preview sample** and the copied prompt include a reminder to leave rating controls, the practice log and review properties to you. Each mapped field must use a distinct property name.
 

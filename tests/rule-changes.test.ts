@@ -63,6 +63,24 @@ describe('requesting extra practice', () => {
 })
 
 describe('saving daily rules', () => {
+  it('upgrades active and pending legacy rules and preserves a saved random order across restart', async () => {
+    const legacy = { selectionMode: 'pattern', newPolicy: 'difficulty', reviewPolicy: 'weakest', reviewsPerNew: 4 }
+    const { plugin, data } = await load(day, {
+      settings: { ...legacy, newLimit: 3, mixPolicy: 'interleave' },
+      scheduledRules: { from: tomorrow, rules: { ...legacy, ...rules } },
+    })
+    expect(queueRules(plugin.config)).toEqual({ ...queueRules(defaultSettings), newLimit: 3, mixPolicy: 'interleave' })
+    expect(plugin.scheduledRules).toEqual({ from: tomorrow, rules })
+    const random = { ...queueRules(plugin.config), mixPolicy: 'random' as const }
+    const initial = plugin.pending()
+    const preview = plugin.previewRules(random)
+    expect(preview).toMatchObject({ added: 0, removed: 0 })
+    expect(await plugin.saveRules(random, 'now', day, preview)).toBe(true)
+    const ordered = plugin.pending()
+    expect(new Set(ordered)).toEqual(new Set(initial))
+    expect((await load(day, data())).plugin.pending()).toEqual(ordered)
+  })
+
   it('previews only pending changes, preserves manual additions and clears an explicit move on apply', async () => {
     const { plugin, data } = await load()
     await plugin.addToQueue(problems[3].id)

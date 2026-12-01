@@ -79,7 +79,6 @@ class SaveRulesModal extends Modal {
 
 type SettingRow = Omit<SettingDefinitionRender, 'render' | 'visible' | 'desc'> & {
   render: (setting: Setting) => void
-  visible?: () => boolean
   desc?: string
 }
 type SettingsPage = { type: 'page'; name: string; items: SettingRow[] }
@@ -88,7 +87,7 @@ export class PracticeSettings extends PluginSettingTab {
   constructor(private plugin: CodingPlugin) { super(plugin.app, plugin) }
 
   private draft?: Limits
-  override hide() { this.draft = undefined; this.legacyVisibility.clear() }
+  override hide() { this.draft = undefined }
 
   private refreshSettings() {
     if (typeof this.update === 'function') this.update()
@@ -99,15 +98,10 @@ export class PracticeSettings extends PluginSettingTab {
   override display() {
     const root = this.containerEl
     root.empty()
-    this.legacyVisibility.clear()
     const draw = (parent: HTMLElement, def: SettingRow) => {
       const setting = new Setting(parent).setName(def.name)
       if (def.desc) setting.setDesc(def.desc)
       def.render(setting)
-      if (def.visible) {
-        this.legacyVisibility.set(setting, def.visible)
-        setting.settingEl.toggle(def.visible())
-      }
     }
     for (const def of this.getSettingDefinitions()) {
       if ('items' in def) {
@@ -118,18 +112,12 @@ export class PracticeSettings extends PluginSettingTab {
     }
   }
 
-  private legacyVisibility = new Map<Setting, () => boolean>()
-  private refreshVisibility() {
-    if (typeof this.refreshDomState === 'function') this.refreshDomState()
-    else for (const [setting, visible] of this.legacyVisibility) setting.settingEl.toggle(visible())
-  }
-
   override getSettingDefinitions(): (SettingRow | SettingsPage)[] {
     const { config: s, t } = this.plugin
     const save = (index = false, rebuild = false) => this.plugin.run(() => this.plugin.settingsChanged(index, rebuild))
     const definitions: (SettingRow | SettingsPage)[] = []
-    const define = (name: string, draw: (setting: Setting) => void, desc?: string, visible?: () => boolean): SettingRow => ({
-      name, desc, visible, render: setting => {
+    const define = (name: string, draw: (setting: Setting) => void, desc?: string): SettingRow => ({
+      name, desc, render: setting => {
         this.containerEl.addClass('cp-settings')
         setting.settingEl.addClass('cp-setting-row')
         // update() can reuse a row. Its custom children belong to the previous render.
@@ -145,8 +133,8 @@ export class PracticeSettings extends PluginSettingTab {
         }
       },
     })
-    const row = (en: string, zh: string, draw: (setting: Setting) => void, desc?: string, visible?: () => boolean) =>
-      definitions.push(define(t(en, zh), draw, desc, visible))
+    const row = (en: string, zh: string, draw: (setting: Setting) => void, desc?: string) =>
+      definitions.push(define(t(en, zh), draw, desc))
     const heading = (en: string, zh: string, desc?: string) => row(en, zh, setting => setting.setHeading(), desc)
     const issue = (input: HTMLInputElement | HTMLTextAreaElement, message: string, saved: string) => {
       const setting = input.closest('.setting-item')!
@@ -205,7 +193,7 @@ export class PracticeSettings extends PluginSettingTab {
       this.draft = draft
       saveButton?.setDisabled(invalid.size > 0 || (!scheduled && sameRules(draft, baseline)))
     }
-    const numeric = (key: 'reviewLimit' | 'newLimit' | 'stableDays', en: string, zh: string, min: number, max: number) =>
+    const numeric = (key: 'reviewLimit' | 'newLimit' | 'stableDays', en: string, zh: string, min: number, max: number, desc?: string) =>
       row(en, zh, setting => setting.addText(input => {
         input.inputEl.type = 'number'
         input.inputEl.min = String(min)
@@ -228,46 +216,27 @@ export class PracticeSettings extends PluginSettingTab {
         }
         if (key === 'stableDays') input.inputEl.onblur = edit
         else input.inputEl.oninput = edit
-      }))
-    const policy = <K extends 'practiceScope' | 'selectionMode' | 'newPolicy' | 'reviewPolicy' | 'mixPolicy'>(key: K, en: string, zh: string,
-      desc: string, options: Record<Limits[K], string>, visible?: () => boolean) =>
+      }), desc)
+    const policy = <K extends 'practiceScope' | 'mixPolicy'>(key: K, en: string, zh: string,
+      desc: string, options: Record<Limits[K], string>) =>
       row(en, zh, setting => setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
         draft[key] = value as Limits[K]
         updateSave()
-        this.refreshVisibility()
-      })), desc, visible)
+      })), desc)
     policy('practiceScope', 'Daily practice scope', '每日练习范围',
       t('Choose the list for automatic picks and queue suggestions.', '自动出题和队列中的选题建议都使用此题库。'), {
         all: t('All', '全部'), blind75: LISTS.blind75, neetcode150: LISTS.neetcode150, neetcode250: LISTS.neetcode250,
       })
-    const separatePolicies = () => draft.selectionMode === 'separate'
-    policy('selectionMode', 'Selection mode', '选题模式',
-      t('Daily Pattern rotation reserves the oldest due review, then spreads reviews and new problems across patterns.',
-        '每日 Pattern 轮换先预留到期最久的复习题，再让其余复习和新题尽量覆盖不同 Pattern。'), {
-        separate: t('Separate review and new policies', '分别设置复习和新题'), pattern: t('Daily Pattern rotation', '每日 Pattern 轮换'),
-      })
-    numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000)
-    policy('newPolicy', 'Choose new problems', '新题选取方式',
-      t('Among unrated problems. Rotation starts with the least recently practiced groups.',
-        '从未评级的题目中选取。轮换时，优先选从未练过或最久未练的分组。'), {
-        subpattern: t('Rotate sub-patterns', '按 Sub-pattern 轮换'), pattern: t('Rotate patterns', '按 Pattern 轮换'),
-        library: t('Library order', '按题库顺序'), difficulty: t('Easiest first', '按难度从易到难'),
-      }, separatePolicies)
-    numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000)
-    policy('reviewPolicy', 'Choose review problems', '复习题选取方式',
-      t('Only problems due today or overdue are eligible.', '从今天到期和已逾期的题目中选取。'), {
-        overdue: t('Longest overdue first', '逾期最久优先'), weakest: t('Lowest last rating first', '上次评级最低优先'),
-        oldest: t('Least recently practiced first', '最久未练优先'),
-      }, separatePolicies)
+    numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
+      t('Reviews start with the earliest due date.', '先选到期日最早的复习题.'))
+    numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000,
+      t('Pick one per pattern each round, starting with never-practiced patterns, then the least recently practiced.',
+        '每轮从每个 Pattern 选一道题, 从未练过的优先, 其次是最久未练的.'))
     policy('mixPolicy', 'Queue order', '新旧题排列方式',
-      t('When one group runs out, continue with the other.', '一类题用完后，继续练另一类的剩余题目。'), {
+      t('Order the selected problems. Random order is stable for the day.', '排列已选中的题目. 随机顺序在当天固定.'), {
         'reviews-first': t('Reviews first', '先复习后新题'), 'new-first': t('New problems first', '先新题后复习'),
-        interleave: t('Interleave', '按比例穿插'),
+        interleave: t('Alternate review and new', '复习和新题交替'), random: t('Random', '随机'),
       })
-    row('Reviews before each new problem', '每道新题前的复习题数', setting => setting.addDropdown(d => {
-      for (let n = 1; n <= 10; n++) d.addOption(String(n), String(n))
-      d.setValue(String(draft.reviewsPerNew)).onChange(value => { draft.reviewsPerNew = Number(value); updateSave() })
-    }), undefined, () => draft.mixPolicy === 'interleave')
     row('Save daily rules', '保存每日规则', setting => setting.addButton(button => {
       saveButton = button.setButtonText(t('Save rules', '保存规则')).setCta().onClick(() => {
         if (invalid.size) return

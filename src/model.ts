@@ -21,7 +21,6 @@ export type Problem = {
 }
 
 export type Goal = { pattern: string; name: string }
-export const goalKey = (goal: Goal) => `${goal.pattern} › ${goal.name}`
 
 export const parentPatterns = (p: Problem) => [...new Set([...p.patterns, ...p.goals.map(g => g.pattern)].filter(Boolean))]
 
@@ -278,93 +277,27 @@ export type Added = { id: string; on: string; folder?: string }
 export function awaitsFirstSchedule(problem: Problem) {
   return problem.attempts.length > 0 && !problem.attempts.some(a => a.scheduled)
 }
-export const NEW_POLICIES = ['subpattern', 'pattern', 'library', 'difficulty'] as const
-export const REVIEW_POLICIES = ['overdue', 'weakest', 'oldest'] as const
-export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave'] as const
+export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave', 'random'] as const
 export type Limits = {
-  practiceScope: PracticeScope; selectionMode: 'separate' | 'pattern'
+  practiceScope: PracticeScope
   reviewLimit: number; newLimit: number
-  newPolicy: typeof NEW_POLICIES[number]; reviewPolicy: typeof REVIEW_POLICIES[number]
-  mixPolicy: typeof MIX_POLICIES[number]; reviewsPerNew: number
+  mixPolicy: typeof MIX_POLICIES[number]
 }
 export type Today = { due: Problem[]; fresh: Problem[]; manual: Problem[]; done: Problem[]; automaticOrder?: string[] }
 
 export type SkipKind = 'manual' | 'due' | 'fresh'
 
-type DueCandidate = { problem: Problem; date: string; rank: number }
+type DueCandidate = { problem: Problem; date: string }
 const byDueDate = (a: DueCandidate, b: DueCandidate) =>
   a.date.localeCompare(b.date) || libraryOrder(a.problem, b.problem) || a.problem.id.localeCompare(b.problem.id)
 
-function countPatterns(problem: Problem, parents: Map<string, number>, subs: Map<string, number>) {
-  for (const key of parentPatterns(problem)) parents.set(key, (parents.get(key) ?? 0) + 1)
-  for (const key of new Set(problem.goals.map(goalKey))) subs.set(key, (subs.get(key) ?? 0) + 1)
-}
-
-/** Candidates arrive in due-date or library order. Each bucket keeps that order and advances past
- * multi-tagged questions already chosen through another bucket. Both passes share today's coverage. */
-function pickByPattern(candidates: Problem[], limit: number, recency: Map<string, string>,
-  parents: Map<string, number>, subs: Map<string, number>): Problem[] {
-  if (limit <= 0) return []
-  type Bucket = { parent: string; sub: string; indices: number[]; next: number }
-  const groups = new Map<string, Map<string, Bucket>>()
-  for (const [index, problem] of candidates.entries()) {
-    const patterns = parentPatterns(problem)
-    for (const parent of patterns.length ? patterns : ['']) {
-      const grouped = groups.get(parent) ?? new Map<string, Bucket>()
-      groups.set(parent, grouped)
-      const keys = problem.goals.filter(goal => goal.pattern === parent).map(goalKey)
-      for (const sub of new Set(keys.length ? keys : [''])) {
-        const bucket = grouped.get(sub) ?? { parent, sub, indices: [], next: 0 }
-        bucket.indices.push(index)
-        grouped.set(sub, bucket)
-      }
-    }
-  }
-  const picked = new Set<Problem>()
-  const remaining = [...groups.values()].map(group => [...group.values()])
-  while (picked.size < limit) {
-    let best: Bucket | undefined
-    for (const group of remaining) {
-      let within: Bucket | undefined
-      let fewestSub = Infinity
-      for (const bucket of group) {
-        while (bucket.next < bucket.indices.length && picked.has(candidates[bucket.indices[bucket.next]])) bucket.next++
-        if (bucket.next === bucket.indices.length) continue
-        const subCount = parents.has(bucket.parent) && bucket.sub ? subs.get(bucket.sub) ?? 0 : 0
-        if (!within || subCount < fewestSub ||
-          (subCount === fewestSub && bucket.indices[bucket.next] < within.indices[within.next])) {
-          within = bucket
-          fewestSub = subCount
-        }
-      }
-      if (!within) continue
-      if (!best) { best = within; continue }
-      const order = Number(!within.parent) - Number(!best.parent)
-        || (parents.get(within.parent) ?? 0) - (parents.get(best.parent) ?? 0)
-        || (recency.get(within.parent) ?? '').localeCompare(recency.get(best.parent) ?? '')
-        || within.indices[within.next] - best.indices[best.next]
-      if (order < 0) best = within
-    }
-    if (!best) break
-    const problem = candidates[best.indices[best.next++]]
-    picked.add(problem)
-    countPatterns(problem, parents, subs)
-  }
-  return [...picked]
-}
-
-function selectNewProblems(fresh: Problem[], count: number, policy: Limits['newPolicy'],
-  groupKeys: (problem: Problem) => string[], recency: Map<string, string>) {
-  if (policy === 'library') return fresh.slice(0, count)
-  if (policy === 'difficulty') {
-    fresh.sort((a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty))
-    return fresh.slice(0, count)
-  }
+function selectNewProblems(fresh: Problem[], count: number, recency: Map<string, string>) {
+  if (count <= 0) return []
   const pools = new Map<string, Problem[]>()
   const ungrouped: Problem[] = []
   for (const problem of fresh) {
-    const keys = new Set(groupKeys(problem))
-    if (!keys.size) ungrouped.push(problem)
+    const keys = parentPatterns(problem)
+    if (!keys.length) ungrouped.push(problem)
     for (const key of keys) {
       if (!pools.has(key)) pools.set(key, [])
       pools.get(key)!.push(problem)
@@ -372,14 +305,22 @@ function selectNewProblems(fresh: Problem[], count: number, policy: Limits['newP
   }
   const ordered = [...pools.keys()].sort((a, b) => (recency.get(a) ?? '').localeCompare(recency.get(b) ?? ''))
   const picked = new Set<Problem>()
-  const iterators = ordered.map(key => pools.get(key)!.values())
-  while (iterators.length && picked.size < count) {
-    for (let i = 0; i < iterators.length && picked.size < count;) {
-      let candidate = iterators[i].next()
-      while (!candidate.done && picked.has(candidate.value)) candidate = iterators[i].next()
-      if (candidate.done) iterators.splice(i, 1)
-      else { picked.add(candidate.value); i++ }
+  let groups = ordered.map(pattern => ({ pattern, candidates: pools.get(pattern)!.values() }))
+  while (groups.length && picked.size < count) {
+    const covered = new Set<string>()
+    const remaining = []
+    for (const group of groups) {
+      if (picked.size === count) break
+      if (!covered.has(group.pattern)) {
+        let candidate = group.candidates.next()
+        while (!candidate.done && picked.has(candidate.value)) candidate = group.candidates.next()
+        if (candidate.done) continue
+        picked.add(candidate.value)
+        for (const key of parentPatterns(candidate.value)) covered.add(key)
+      }
+      remaining.push(group)
     }
+    groups = remaining
   }
   return [...picked, ...ungrouped.slice(0, count - picked.size)]
 }
@@ -391,10 +332,19 @@ function extraSlots(count: number, rules: Limits, due: number, fresh: number) {
   const total = Math.min(count, availableDue + availableNew)
   if (!total) return { reviewSlots: 0, newSlots: 0 }
   const share = total * rules.newLimit / (rules.newLimit + rules.reviewLimit)
-  // Break a half-slot tie in favor of the first type in the selected presentation order.
-  const targetNew = rules.mixPolicy === 'new-first' ? Math.floor(share + 0.5) : Math.ceil(share - 0.5)
+  // Give a tied extra slot to reviews, consistently across presentation orders.
+  const targetNew = Math.ceil(share - 0.5)
   const newSlots = Math.max(total - availableDue, Math.min(availableNew, targetNew))
   return { reviewSlots: total - newSlots, newSlots }
+}
+
+// A day and problem ID determine a stable shuffle key, even when another row is removed.
+// FNV-1a followed by a final mix disperses neighboring numeric problem IDs.
+function shuffleKey(day: string, id: string) {
+  let hash = 2166136261
+  for (const char of day + '/' + id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b)
+  return (hash ^ (hash >>> 13)) >>> 0
 }
 
 /** The daily budgets count distinct completed questions, including after reload.
@@ -405,18 +355,13 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
   const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
   const manualById = new Map<string, Problem>()
   const recency = new Map<string, string>()
-  const groupKeys = (p: Problem) => options.selectionMode === 'pattern' || options.newPolicy === 'pattern' ? parentPatterns(p) : p.goals.map(goalKey)
-  let spentDue: DueCandidate | undefined
-  const rememberDue = (candidate: DueCandidate) => {
-    if (!spentDue || byDueDate(candidate, spentDue) < 0) spentDue = candidate
-  }
   const due: DueCandidate[] = [], fresh: Problem[] = []
   let doneNew = 0, doneDue = 0
   for (const problem of problems) {
     const attempts = problem.attempts
-    const last = attempts.at(-1), lastDay = last?.date ?? ''
+    const lastDay = lastPracticed(problem)
     const inScope = inList(problem, options.practiceScope)
-    for (const key of inScope ? groupKeys(problem) : []) {
+    for (const key of parentPatterns(problem)) {
       if (lastDay > (recency.get(key) ?? '')) recency.set(key, lastDay)
     }
     const firstToday = attempts.findIndex(attempt => attempt.scheduled && attempt.date === today)
@@ -426,34 +371,19 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       if (!attempts.slice(0, firstToday).some(a => a.scheduled)) doneNew++
       else {
         const prior = review(attempts.slice(0, firstToday)).nextReview
-        if (prior && prior <= today) {
-          doneDue++
-          if (inScope) rememberDue({ problem, date: prior, rank: 0 })
-        }
+        if (prior && prior <= today) doneDue++
       }
       continue
     }
     if (problem.suspended) continue
-    const skipped = skips.get(problem.id)
-    if (skipped) {
-      if (skipped === 'due' && inScope) {
-        const next = review(attempts).nextReview
-        if (next && next <= today) rememberDue({ problem, date: next, rank: 0 })
-      }
-      continue
-    }
+    if (skips.has(problem.id)) continue
     if (manual.has(problem.id)) {
       manualById.set(problem.id, problem)
       continue
     }
     if (!inScope) continue
     const next = review(attempts).nextReview
-    if (next && next <= today) {
-      let rank = 0
-      if (options.selectionMode === 'separate' && options.reviewPolicy === 'weakest' && last) rank = RATINGS.indexOf(last.rating)
-      if (options.selectionMode === 'separate' && options.reviewPolicy === 'oldest') rank = daysBetween(today, lastDay)
-      due.push({ problem, date: next, rank })
-    }
+    if (next && next <= today) due.push({ problem, date: next })
     else if (!next) fresh.push(problem)
   }
   for (const id of manual) {
@@ -468,31 +398,23 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
   const { reviewSlots, newSlots } = extraCount === undefined
     ? { reviewSlots: Math.max(0, options.reviewLimit - doneDue - skippedDue), newSlots: Math.max(0, options.newLimit - doneNew - skippedNew) }
     : extraSlots(extraCount, options, due.length, fresh.length)
-  due.sort((a, b) => a.rank - b.rank || byDueDate(a, b))
-  if (options.selectionMode === 'pattern') {
-    const parents = new Map<string, number>(), subs = new Map<string, number>()
-    for (const problem of [...plan.done, ...plan.manual]) countPatterns(problem, parents, subs)
-    // Reconstruct the first review from today's history so rating out of order, skipping or
-    // reopening the practice view cannot award the oldest-due slot a second time.
-    if (reviewSlots && due.length && (!spentDue || byDueDate(due[0], spentDue) < 0)) {
-      const first = due.shift()!.problem
-      plan.due.push(first)
-      countPatterns(first, parents, subs)
-    }
-    plan.due.push(...pickByPattern(due.map(entry => entry.problem), reviewSlots - plan.due.length, recency, parents, subs))
-    plan.fresh = pickByPattern(fresh, newSlots, recency, parents, subs)
-  } else {
-    plan.due = due.slice(0, reviewSlots).map(entry => entry.problem)
-    plan.fresh = selectNewProblems(fresh, newSlots, options.newPolicy, groupKeys, recency)
+  plan.due = due.sort(byDueDate).slice(0, reviewSlots).map(entry => entry.problem)
+  plan.fresh = selectNewProblems(fresh, newSlots, recency)
+  if (options.mixPolicy === 'random') {
+    plan.automaticOrder = [...plan.due, ...plan.fresh]
+      .map(({ id }) => ({ id, key: shuffleKey(today, id) }))
+      .sort((a, b) => a.key - b.key || a.id.localeCompare(b.id))
+      .map(entry => entry.id)
   }
   if (options.mixPolicy === 'new-first') plan.automaticOrder = [...plan.fresh, ...plan.due].map(p => p.id)
   if (options.mixPolicy === 'interleave') {
     // An extra batch starts its own interleave cycle. Today's automatic queue resumes its cycle.
-    const priorDue = extraCount === undefined ? doneDue : 0, priorNew = extraCount === undefined ? doneNew : 0
+    const priorDue = extraCount === undefined ? doneDue + skippedDue : 0
+    const priorNew = extraCount === undefined ? doneNew + skippedNew : 0
     const ids: string[] = []
     let d = 0, n = 0
     while (d < plan.due.length && n < plan.fresh.length) {
-      if (priorDue + d < (priorNew + n + 1) * options.reviewsPerNew) ids.push(plan.due[d++].id)
+      if (priorDue + d <= priorNew + n) ids.push(plan.due[d++].id)
       else ids.push(plan.fresh[n++].id)
     }
     plan.automaticOrder = ids.concat(plan.due.slice(d).map(p => p.id), plan.fresh.slice(n).map(p => p.id))
