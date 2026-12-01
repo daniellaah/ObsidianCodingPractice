@@ -2,14 +2,14 @@ import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml
 import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
 import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields, type Fields } from './config'
-import { RATINGS, activity, addDays, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
+import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
 import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, trackReviewAliases, updateNote, writeProperties, type NoteChange, type RatingMappings } from './storage'
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
-import { readQueue, startQueue, queueOverview, unavailableProblems, type DayQueue, type QueueRow, type Skip } from './queue'
+import { readQueue, replanQueue, startQueue, queueOverview, unavailableProblems, type DayQueue, type QueueRow, type Skip } from './queue'
 
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
@@ -368,27 +368,27 @@ export default class CodingPlugin extends Plugin {
     await this.persist()
   }
 
-  async saveRules(rules: Limits, when: 'now' | 'tomorrow', displayedDay: string) {
+  async saveRules(rules: Limits, displayedDay: string) {
     let saved = false
     await this.serializeSave(async () => {
-      const day = this.day()
-      if (day !== displayedDay) return
-      this.activateScheduledRules(day)
-      const state = this.savedState()
-      if (when === 'tomorrow') {
-        const schedule = sameRules(this.config, rules) ? undefined : { from: addDays(day, 1), rules: queueRules(rules) }
-        await this.saveData({ ...state, scheduledRules: schedule })
-        this.scheduledRules = schedule
-      } else {
-        await this.saveData({ ...state, settings: { ...this.config, ...rules }, scheduledRules: undefined })
-        this.scheduledRules = undefined
-        Object.assign(this.config, rules)
-        this.snapshot = undefined
-        this.render()
-      }
+      if (this.day() !== displayedDay) return
+      this.activateScheduledRules(displayedDay)
+      await this.saveData({ ...this.savedState(), settings: { ...this.config, ...rules }, scheduledRules: undefined })
+      Object.assign(this.config, rules)
+      this.scheduledRules = undefined
+      this.snapshot = undefined
+      this.render()
       saved = true
     })
     return saved
+  }
+
+  async replanToday(day: string, folder: string, rules: Limits) {
+    if (day !== this.day() || folder !== this.folder) return false
+    return this.editQueue(queue => {
+      if (!sameRules(this.config, rules)) return
+      return replanQueue(this.problems(), queue, rules)
+    })
   }
 
   async settingsChanged(index: boolean, rebuild: boolean) {

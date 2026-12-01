@@ -21,14 +21,29 @@ export function planQueue(library: Problem[], added: Added[], day: string, optio
 export type QueueRow = { id: string; kind: SkipKind; skipped?: boolean }
 export type DayQueue = { day: string; folder: string; rows: QueueRow[] }
 
-/** Seed once, including any manual order, additions and restorable skips from an older install. */
-export function startQueue(library: Problem[], added: Added[], day: string, folder: string, rules: Limits,
-  skips: Skip[], order: string[]): DayQueue {
-  const { plan } = planQueue(library, added, day, rules, skips)
+function pendingRowsById(plan: Today) {
   const rows = new Map<string, QueueRow>()
   for (const kind of ['due', 'fresh', 'manual'] as const) {
     for (const { id } of plan[kind]) rows.set(id, { id, kind })
   }
+  return rows
+}
+
+/** Replace pending rows only. Keep completed rows for rating undo and skipped rows for restoration. */
+export function replanQueue(library: Problem[], queue: DayQueue, rules: Limits): QueueRow[] {
+  const skips = new Map(queue.rows.filter(row => row.skipped).map(row => [row.id, row.kind]))
+  const plan = dailyPlan(library, [], queue.day, rules, skips, 'replan')
+  const done = new Set(plan.done.map(p => p.id))
+  const retained = queue.rows.filter(row => row.skipped || done.has(row.id))
+  const rows = pendingRowsById(plan)
+  return [...retained, ...orderedPending(plan).map(p => rows.get(p.id)!)]
+}
+
+/** Seed once, including any manual order, additions and restorable skips from an older install. */
+export function startQueue(library: Problem[], added: Added[], day: string, folder: string, rules: Limits,
+  skips: Skip[], order: string[]): DayQueue {
+  const { plan } = planQueue(library, added, day, rules, skips)
+  const rows = pendingRowsById(plan)
   for (const entry of added) if (entry.on === day) rows.set(entry.id, { id: entry.id, kind: 'manual' })
   for (const skip of skips) if (skip.on === day) rows.set(skip.id, { id: skip.id, kind: skip.kind, skipped: true })
   const ids = new Set([...order, ...orderedPending(plan).map(p => p.id), ...rows.keys()])

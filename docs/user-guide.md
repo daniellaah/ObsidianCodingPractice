@@ -88,7 +88,7 @@ Expand **FSRS trial** to compare upcoming review counts and cross-day prediction
 
 ## Configure daily practice
 
-Open **Settings → Coding Practice**. Under **Daily queue rules**, edit the options together, then select **Save rules**. **Apply tomorrow** starts the new rules on the next local calendar day. **Apply now** uses the new rules for extra practice requested today and for future daily queues. The current queue retains its saved membership and order.
+Open **Settings → Coding Practice** and select **Save rules**. The new rules take effect immediately. When asked whether to replan today’s remaining queue, choose **Yes** to replace pending problems, manual additions and their ordering. Completed problems count toward the new limits and skipped problems stay skipped. For example, after three completed reviews, a new limit of 20 reviews and zero new problems allows up to 17 more reviews. Choose **No** or dismiss the prompt to keep the current queue. Extra practice and future daily queues use the saved rules either way.
 
 | Setting | Default | Options and effect |
 | --- | --- | --- |

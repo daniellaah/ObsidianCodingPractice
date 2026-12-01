@@ -4,58 +4,45 @@ import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, val
 import { practicePrompt } from './notes'
 import type { Translate } from './strings'
 import type CodingPlugin from './main'
-import { addDays, type Limits } from './model'
+import type { Limits } from './model'
 
 export function previewPrompt(folder: string, date: string, template: string, t: Translate) {
   return practicePrompt({ title: 'Two Sum', number: 1, id: 'leetcode:1', path: folder + '/Two Sum.md',
     url: 'https://leetcode.com/problems/two-sum/' }, date, template, t)
 }
 
-class SaveRulesModal extends Modal {
-  constructor(private plugin: CodingPlugin, private rules: Limits, private saved: () => void) {
+class ReplanQueueModal extends Modal {
+  constructor(private plugin: CodingPlugin, private rules: Limits, private day: string, private folder: string) {
     super(plugin.app)
   }
 
   override onOpen() {
     const { t } = this.plugin
     this.modalEl.addClass('cp-ui', 'cp-rules-modal')
-    this.setTitle(t('Save daily queue rules', '保存每日出题规则'))
-    const hint = this.contentEl.createEl('p')
-    this.contentEl.createEl('p', { text: t('Apply now to use these rules for the next extra practice batch. Today’s saved queue keeps its order.',
-      '立即生效会将新规则用于下一批追加练习. 今天已生成的队列保留原有顺序.') })
+    this.setTitle(t('Replan today’s remaining practice queue?', '是否重新规划今天的待练队列?'))
+    this.contentEl.createEl('p', { text: t('Rules saved. Yes replaces pending problems, including manual additions and ordering. Completed practice counts toward the new limits. No keeps today’s queue and uses the new rules for extra batches and future days.',
+      '新规则已保存. 选"是"会重新选取待练题, 清除手动加题和排序, 已完成的练习计入新配额. 选"否"会保留当前队列, 下次追加练习或生成每日队列时使用新规则.') })
     const actions = this.contentEl.createDiv({ cls: 'modal-button-container' })
-    const tomorrow = actions.createEl('button', { cls: 'mod-cta', text: t('Apply tomorrow', '明天生效') })
-    const now = actions.createEl('button', { text: t('Apply now', '立即生效') })
-    const cancel = actions.createEl('button', { text: t('Cancel', '取消') })
-    let displayedDay = this.plugin.day(), saving = false
-    const refresh = () => {
-      displayedDay = this.plugin.day()
-      const from = addDays(displayedDay, 1)
-      hint.setText(t('Apply tomorrow to start on ' + from + '.', '选择明天生效将从 ' + from + ' 开始.'))
-      now.disabled = saving
-    }
-    refresh()
-    const submit = async (when: 'now' | 'tomorrow') => {
-      if (saving) return
-      saving = true
-      tomorrow.disabled = now.disabled = cancel.disabled = true
+    const yes = actions.createEl('button', { text: t('Yes', '是') })
+    const no = actions.createEl('button', { cls: 'mod-cta', text: t('No', '否') })
+    no.onclick = () => this.close()
+    yes.onclick = () => this.plugin.run(async () => {
+      if (yes.disabled) return
+      yes.disabled = no.disabled = true
       try {
-        if (!await this.plugin.saveRules(this.rules, when, displayedDay)) {
-          new Notice(t('The practice day changed. Check the effective date.', '练习日期已变化, 请确认生效日期.'))
+        if (!this.plugin.ready) {
+          new Notice(t('Wait for the problem library to finish indexing, then try again.', '请等待题库索引完成后重试.'))
           return
         }
+        if (!await this.plugin.replanToday(this.day, this.folder, this.rules)) {
+          new Notice(t('Could not replan. Check the current day, problem folder and rules.', '无法重排, 请检查当前日期, 题库目录和规则.'))
+        }
         this.close()
-        this.saved()
       } finally {
-        saving = false
-        tomorrow.disabled = cancel.disabled = false
-        if (this.contentEl.isConnected) refresh()
+        yes.disabled = no.disabled = false
       }
-    }
-    tomorrow.onclick = () => this.plugin.run(() => submit('tomorrow'))
-    now.onclick = () => this.plugin.run(() => submit('now'))
-    cancel.onclick = () => this.close()
-    tomorrow.focus()
+    })
+    no.focus()
   }
 
   override onClose() {
@@ -172,7 +159,7 @@ export class PracticeSettings extends PluginSettingTab {
     const draft = this.draft ?? { ...baseline }
     heading('Daily queue rules', '每日出题规则', scheduled
       ? t('Editing the rules scheduled for ' + scheduled.from + '.', '正在编辑将于 ' + scheduled.from + ' 生效的规则。')
-      : t('Edit the rules together, then save. Changes apply tomorrow by default.', '改完后统一保存，默认明天生效。'))
+      : t('Save changes, then choose whether to replan today’s queue.', '保存规则后可选择是否重排今天的队列.'))
     let saveButton: ButtonComponent | undefined
     const invalid = new Set<string>()
     const updateSave = () => {
@@ -224,16 +211,24 @@ export class PracticeSettings extends PluginSettingTab {
         interleave: t('Alternate review and new', '复习和新题交替'), random: t('Random', '随机'),
       })
     row('Save daily rules', '保存每日规则', setting => setting.addButton(button => {
-      saveButton = button.setButtonText(t('Save rules', '保存规则')).setCta().onClick(() => {
-        if (invalid.size) return
-        new SaveRulesModal(this.plugin, { ...draft }, () => {
+      saveButton = button.setButtonText(t('Save rules', '保存规则')).setCta().onClick(() => this.plugin.run(async () => {
+        if (invalid.size || button.buttonEl.disabled) return
+        const rules = { ...draft }, day = this.plugin.day(), folder = this.plugin.folder
+        button.setDisabled(true)
+        let saved = false
+        try {
+          saved = await this.plugin.saveRules(rules, day)
+          if (!saved) {
+            new Notice(t('The practice day changed. Save the rules again.', '练习日期已变化, 请重新保存规则.'))
+            return
+          }
           this.draft = undefined
           this.refreshSettings()
-          const next = this.plugin.scheduledRules
-          new Notice(next ? t('Rules saved for ' + next.from, '规则已保存，将于 ' + next.from + ' 生效')
-            : t('Daily rules saved', '每日规则已保存'))
-        }).open()
-      })
+          new ReplanQueueModal(this.plugin, rules, day, folder).open()
+        } finally {
+          if (!saved && button.buttonEl.isConnected) updateSave()
+        }
+      }))
       updateSave()
     }))
     heading('Review status', '复习状态')

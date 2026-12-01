@@ -116,7 +116,7 @@ it('keeps the remaining 19 IDs through rating, library edits, rules, restart and
   const newPath = 'Empty/late.md'
   v.edit(newPath, note('problem_id: custom:late\nratings: ["2025-12-01 again"]\n'))
   v.edit('Empty/unseen.md', note('problem_id: custom:unseen\npatterns: [Never]\n'))
-  await plugin.saveRules({ ...queueRules(plugin.config), newLimit: 0, reviewLimit: 0 }, 'now', plugin.day())
+  await plugin.saveRules({ ...queueRules(plugin.config), newLimit: 0, reviewLimit: 0 }, plugin.day())
   expect(ids()).toEqual(original.slice(1))
   plugin = await v.start()
   expect(ids()).toEqual(original.slice(1))
@@ -127,6 +127,30 @@ it('keeps the remaining 19 IDs through rating, library edits, rules, restart and
   expect(ids()).toEqual(['custom:unseen', ...original.slice(1).filter(id => id !== removed)])
   await plugin.undoSkip(removed, plugin.day(), plugin.folder)
   expect(ids()).toEqual(['custom:unseen', ...original.slice(1)])
+})
+
+it('replans to 17 remaining reviews after three ratings and drops pending manual additions and ordering', async () => {
+  const v = fixture({ reviewLimit: 10, newLimit: 10 })
+  for (let n = 1; n <= 35; n++) {
+    const history = n <= 24 ? '2026-01-01 again' : ''
+    v.put('Empty/' + n + '.md', note('problem_id: leetcode:' + n + '\nratings: ' + JSON.stringify(history ? [history] : []) + '\n'))
+  }
+  const plugin = await v.start()
+  const initial = plugin.pending()
+  for (const p of initial.slice(0, 3)) await plugin.rate(p, 'good', () => {})
+  await plugin.addToQueue('leetcode:35')
+  await plugin.moveToTop('leetcode:9')
+  const ids = () => plugin.pending().map(p => p.id)
+  const before = ids()
+  const rules = { ...queueRules(plugin.config), reviewLimit: 20, newLimit: 0 }
+  expect(await plugin.saveRules(rules, plugin.day())).toBe(true)
+  expect(ids()).toEqual(before)
+  const expected = Array.from({ length: 17 }, (_, i) => 'leetcode:' + (i + 4))
+  expect(await plugin.replanToday(plugin.day(), plugin.folder, rules)).toBe(true)
+  expect(ids()).toEqual(expected)
+  const reopened = await v.start()
+  expect(reopened.pending().map(p => p.id)).toEqual(expected)
+  expect(reopened.today().plan.done.map(p => p.id)).toEqual(initial.slice(0, 3).map(p => p.id))
 })
 
 it('generates a fixed extra batch with current rules only when the saved queue is empty', async () => {
@@ -141,7 +165,7 @@ it('generates a fixed extra batch with current rules only when the saved queue i
   expect(plugin.extraProblems(10)).toEqual([])
   for (const p of initial) await plugin.rate(p, 'good', () => {})
   expect(plugin.pending()).toEqual([])
-  await plugin.saveRules({ ...queueRules(plugin.config), mixPolicy: 'interleave' }, 'now', plugin.day())
+  await plugin.saveRules({ ...queueRules(plugin.config), mixPolicy: 'interleave' }, plugin.day())
   v.edit('Empty/earliest.md', note('problem_id: custom:earliest\nratings: ["2025-12-01 again"]\n'))
   const batch = plugin.extraProblems(10)
   expect(batch[0].id).toBe('custom:earliest')
