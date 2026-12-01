@@ -40,9 +40,11 @@ def affects_plugin(path):
     return not ("/" not in path and (path.endswith(".md") or path in {"LICENSE", ".gitignore"}))
 
 
-def merged_pr(root, repo, base, number):
+def merged_pr(root, repo, base, number, maintainer):
     api = f"repos/{repo}/pulls/{number}"
     pr = json.loads(output(root, "gh", "api", api))
+    if ((pr.get("user") or {}).get("login") or "").casefold() != maintainer.casefold():
+        raise ValueError("Expected a PR opened by the project maintainer")
     sha = pr["merge_commit_sha"] or ""
     if not (pr["merged"] and pr["base"]["ref"] == base and
             pr["base"]["repo"]["full_name"] == repo and re.fullmatch("[0-9a-f]{40}", sha)):
@@ -193,7 +195,7 @@ def deliver(store, root, number, authorization):
         raise ValueError("原始 checkout 与配置不一致")
     if str(root) != output(root, "git", "rev-parse", "--show-toplevel") or root != Path(cfg["checkout"]):
         raise ValueError("请使用已登记的主工作区")
-    sha, impact = merged_pr(root, repo, base, number)
+    sha, impact = merged_pr(root, repo, base, number, cfg.get("maintainer", repo.split("/")[0]))
     receipt = store/f"delivery-{number}-{sha}.json"
     with (store/"delivery.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

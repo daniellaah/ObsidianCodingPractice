@@ -14,6 +14,14 @@ import delivery as d
 from delivery import permitted
 
 
+class MergedPullAuthorTests(unittest.TestCase):
+    def test_foreign_pr_is_rejected_before_files_or_sync(self):
+        with patch.object(d, "output", return_value='{"user":{"login":"other"}}') as api:
+            with self.assertRaisesRegex(ValueError, "maintainer"):
+                d.merged_pr(Path("."), "fixture/test", "main", 1, "fixture")
+        self.assertEqual(api.call_count, 1)
+
+
 class DeliveryTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
