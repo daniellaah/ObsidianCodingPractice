@@ -4,7 +4,7 @@ import { parse } from 'yaml'
 import CodingPlugin, { type RatingReceipt } from '../src/main'
 import { addProblem } from '../src/add'
 import { addDays, practiceDay } from '../src/model'
-import { loadSettings } from '../src/config'
+import { defaultSettings, loadSettings, queueRules } from '../src/config'
 import { previewPrompt } from '../src/settings'
 import { splitNote } from '../src/storage'
 
@@ -21,7 +21,7 @@ vi.mock('obsidian', async () => ({
 const oldBody = '# Practice History\n## 2026-01-04\n- Source: `historical_backfill`\n- Coding rating: `good`\n'
 const note = (props: string, body = 'My solution\n') => '---\ntitle: Test\nother: "007" # keep\n' + props + '---\n' + body
 const props = (text: string) => parse(splitNote(text)!.yaml)
-function fixture() {
+function fixture(settings: Partial<typeof defaultSettings> = {}) {
   const files = new Map<string, { file: TFile; text: string }>()
   function put(path: string, text: string) {
     const file = files.get(path)?.file ?? { path } as TFile
@@ -29,7 +29,7 @@ function fixture() {
   }
   let changed: (file: TFile, text: string) => void
   let failedPath = ''
-  let saved = { logMigrated: true, settings: { folder: 'Empty', fields: { practice_log: 'ratings' } } }
+  let saved = { logMigrated: true, settings: { folder: 'Empty', fields: { practice_log: 'ratings' }, ...settings } }
   const app = {
     vault: {
       on() {},
@@ -82,7 +82,8 @@ it('keeps a new linked note sparse through restart, rebuild, first rating and un
 
   const restarted = await v.start()
   await restarted.rebuild()
-  expect(restarted.today().plan.fresh.map(p => p.path)).toContain(path)
+  expect(restarted.pending()).toEqual([])
+  expect(restarted.extraProblems(1).map(p => p.path)).toEqual([path])
   expect(v.read(path)).toBe(fresh)
 
   let receipt!: RatingReceipt
@@ -94,6 +95,64 @@ it('keeps a new linked note sparse through restart, rebuild, first rating and un
   await receipt.undo()
   await restarted.settingsChanged(true, true)
   expect(v.read(path)).toBe(fresh + recap)
+})
+
+it('keeps the remaining 19 IDs through rating, library edits, rules, restart and skip/undo', async () => {
+  const v = fixture({ reviewLimit: 10, newLimit: 10, mixPolicy: 'interleave' })
+  for (let i = 0; i < 30; i++) {
+    const history = i < 15 ? 'ratings: ["2026-01-01 again"]' : 'ratings: []'
+    v.put('Empty/' + i + '.md', note('problem_id: custom:q' + i + '\npatterns: [P' + (i % 12) + ']\n' + history + '\n'))
+  }
+  let plugin = await v.start()
+  const ids = () => plugin.pending().map(p => p.id)
+  const original = ids()
+  expect(original).toHaveLength(20)
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.pending()[0], 'good', r => { receipt = r })
+  expect(ids()).toEqual(original.slice(1))
+  await receipt.undo()
+  expect(ids()).toEqual(original)
+  await plugin.rate(plugin.pending()[0], 'good', () => {})
+  const newPath = 'Empty/late.md'
+  v.edit(newPath, note('problem_id: custom:late\nratings: ["2025-12-01 again"]\n'))
+  v.edit('Empty/unseen.md', note('problem_id: custom:unseen\npatterns: [Never]\n'))
+  await plugin.saveRules({ ...queueRules(plugin.config), newLimit: 0, reviewLimit: 0 }, 'now', plugin.day())
+  expect(ids()).toEqual(original.slice(1))
+  plugin = await v.start()
+  expect(ids()).toEqual(original.slice(1))
+  const removed = original[8]
+  await plugin.skipToday(removed)
+  expect(ids()).toEqual(original.slice(1).filter(id => id !== removed))
+  await plugin.addToQueue('custom:unseen')
+  expect(ids()).toEqual(['custom:unseen', ...original.slice(1).filter(id => id !== removed)])
+  await plugin.undoSkip(removed, plugin.day(), plugin.folder)
+  expect(ids()).toEqual(['custom:unseen', ...original.slice(1)])
+})
+
+it('generates a fixed extra batch with current rules only when the saved queue is empty', async () => {
+  const v = fixture({ reviewLimit: 10, newLimit: 10, mixPolicy: 'reviews-first' })
+  for (let i = 0; i < 40; i++) {
+    const history = i < 20 ? 'ratings: ["2026-01-01 again"]' : 'ratings: []'
+    v.put('Empty/' + i + '.md', note('problem_id: custom:q' + i + '\n' + history + '\n'))
+  }
+  let plugin = await v.start()
+  const initial = plugin.pending()
+  expect(initial).toHaveLength(20)
+  expect(plugin.extraProblems(10)).toEqual([])
+  for (const p of initial) await plugin.rate(p, 'good', () => {})
+  expect(plugin.pending()).toEqual([])
+  await plugin.saveRules({ ...queueRules(plugin.config), mixPolicy: 'interleave' }, 'now', plugin.day())
+  v.edit('Empty/earliest.md', note('problem_id: custom:earliest\nratings: ["2025-12-01 again"]\n'))
+  const batch = plugin.extraProblems(10)
+  expect(batch[0].id).toBe('custom:earliest')
+  expect(batch.map(p => p.attempts.length)).toEqual([1, 0, 1, 0, 1, 0, 1, 0, 1, 0])
+  const ids = batch.map(p => p.id)
+  expect(await plugin.addExtraProblems(10, plugin.day(), ids)).toBe(10)
+  await plugin.rate(plugin.pending()[0], 'good', () => {})
+  v.edit('Empty/later.md', note('problem_id: custom:later\nratings: ["2025-09-01 again"]\n'))
+  plugin = await v.start()
+  expect(plugin.pending().map(p => p.id)).toEqual(ids.slice(1))
+  expect(plugin.extraProblems(10)).toEqual([])
 })
 
 it('appends to a mapped scalar rating, rebuilds two entries after restart and undoes to the exact previous note', async () => {

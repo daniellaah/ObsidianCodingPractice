@@ -12,8 +12,6 @@ export function previewPrompt(folder: string, date: string, template: string, t:
 }
 
 class SaveRulesModal extends Modal {
-  private unsubscribe?: () => void
-
   constructor(private plugin: CodingPlugin, private rules: Limits, private saved: () => void) {
     super(plugin.app)
   }
@@ -23,38 +21,27 @@ class SaveRulesModal extends Modal {
     this.modalEl.addClass('cp-ui', 'cp-rules-modal')
     this.setTitle(t('Save daily queue rules', '保存每日出题规则'))
     const hint = this.contentEl.createEl('p')
-    const impact = this.contentEl.createEl('p', { attr: { 'aria-live': 'polite' } })
+    this.contentEl.createEl('p', { text: t('Apply now to use these rules for the next extra practice batch. Today’s saved queue keeps its order.',
+      '立即生效会将新规则用于下一批追加练习. 今天已生成的队列保留原有顺序.') })
     const actions = this.contentEl.createDiv({ cls: 'modal-button-container' })
     const tomorrow = actions.createEl('button', { cls: 'mod-cta', text: t('Apply tomorrow', '明天生效') })
     const now = actions.createEl('button', { text: t('Apply now', '立即生效') })
     const cancel = actions.createEl('button', { text: t('Cancel', '取消') })
-    let preview: ReturnType<CodingPlugin['previewRules']>, previewDay: string, saving = false
+    let displayedDay = this.plugin.day(), saving = false
     const refresh = () => {
-      preview = this.plugin.previewRules(this.rules)
-      previewDay = this.plugin.day()
-      const from = addDays(previewDay, 1)
-      hint.setText(t('Apply on ' + from + ' to keep today’s plan.', '选择明天生效，将从 ' + from + ' 开始使用新规则。'))
-      now.disabled = saving || !preview
-      if (!preview) {
-        impact.setText(t('Loading the queue preview…', '正在读取待练队列…'))
-        return
-      }
-      const { removed, added, clearsOrder } = preview
-      impact.setText(t('Applying now would remove ' + removed + ' and add ' + added + ' to the remaining queue. ',
-        '立即生效将从当前待练队列移出 ' + removed + ' 道，加入 ' + added + ' 道。')
-        + (clearsOrder ? t('Your manual order will be cleared.', '今天的手动排序会被清除。')
-          : t('There is no manual order to clear.', '当前没有要清除的手动排序。')))
+      displayedDay = this.plugin.day()
+      const from = addDays(displayedDay, 1)
+      hint.setText(t('Apply tomorrow to start on ' + from + '.', '选择明天生效将从 ' + from + ' 开始.'))
+      now.disabled = saving
     }
     refresh()
-    // Keep a displayed preview until confirmed. If it expires, the user sees the new impact before retrying.
-    this.unsubscribe = this.plugin.subscribeQueue(() => { if (!preview && !saving) refresh() })
     const submit = async (when: 'now' | 'tomorrow') => {
       if (saving) return
       saving = true
       tomorrow.disabled = now.disabled = cancel.disabled = true
       try {
-        if (!await this.plugin.saveRules(this.rules, when, previewDay, preview)) {
-          new Notice(t('The queue changed. Review the updated preview.', '队列已变化，请查看更新后的预览。'))
+        if (!await this.plugin.saveRules(this.rules, when, displayedDay)) {
+          new Notice(t('The practice day changed. Check the effective date.', '练习日期已变化, 请确认生效日期.'))
           return
         }
         this.close()
@@ -72,7 +59,6 @@ class SaveRulesModal extends Modal {
   }
 
   override onClose() {
-    this.unsubscribe?.()
     this.contentEl.empty()
   }
 }

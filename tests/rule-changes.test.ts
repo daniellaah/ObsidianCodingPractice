@@ -73,25 +73,24 @@ describe('saving daily rules', () => {
     expect(plugin.scheduledRules).toEqual({ from: tomorrow, rules })
     const random = { ...queueRules(plugin.config), mixPolicy: 'random' as const }
     const initial = plugin.pending()
-    const preview = plugin.previewRules(random)
-    expect(preview).toMatchObject({ added: 0, removed: 0 })
-    expect(await plugin.saveRules(random, 'now', day, preview)).toBe(true)
+    expect(await plugin.saveRules(random, 'now', day)).toBe(true)
     const ordered = plugin.pending()
-    expect(new Set(ordered)).toEqual(new Set(initial))
+    expect(ordered).toEqual(initial)
     expect((await load(day, data())).plugin.pending()).toEqual(ordered)
   })
 
-  it('previews only pending changes, preserves manual additions and clears an explicit move on apply', async () => {
+  it('puts specified problems first and preserves manual edits when new rules take effect', async () => {
     const { plugin, data } = await load()
-    await plugin.addToQueue(problems[3].id)
-    expect(plugin.previewRules(rules)).toEqual({ day, removed: 2, added: 1, clearsOrder: false })
+    const initial = plugin.pending()
+    expect(await plugin.addToQueue(problems[3].id)).toBe(1)
+    expect(plugin.pending()).toEqual([problems[3], ...initial])
+    expect(await plugin.addToQueue(problems[3].id)).toBe(0)
     await plugin.moveToTop(problems[1].id)
-    const preview = plugin.previewRules(rules)
-    expect(preview).toEqual({ day, removed: 2, added: 1, clearsOrder: true })
-    expect(plugin.pending()).toEqual([problems[1], problems[0], problems[3]])
-    expect(await plugin.saveRules(rules, 'now', day, preview)).toBe(true)
-    expect(plugin.pending()).toEqual([problems[2], problems[3]])
-    expect(data()).not.toHaveProperty('order')
+    const expected = [problems[1], problems[3], problems[0]]
+    expect(plugin.pending()).toEqual(expected)
+    expect(await plugin.saveRules(rules, 'now', day)).toBe(true)
+    expect(plugin.pending()).toEqual(expected)
+    expect((await load(day, data())).plugin.pending()).toEqual(expected)
   })
 
   it('keeps the current queue and order through a same-day restart and activates after midnight or a later cold start', async () => {
@@ -116,21 +115,16 @@ describe('saving daily rules', () => {
     await plugin.saveRules(changed, 'tomorrow', day)
     expect(data().scheduledRules).toEqual({ from: tomorrow, rules: changed })
     expect(plugin.pending()).toEqual(problems.slice(0, 2))
-    await plugin.saveRules(changed, 'now', day, plugin.previewRules(changed))
+    await plugin.saveRules(changed, 'now', day)
     expect(data()).not.toHaveProperty('scheduledRules')
-    expect(plugin.pending()).toEqual(problems.slice(2))
+    expect(plugin.config.practiceScope).toBe('blind75')
+    expect(plugin.pending()).toEqual(problems.slice(0, 2))
   })
 
-  it('requires a new preview after a manual reorder and never applies unconfirmed counts or a stale date', async () => {
+  it('rejects a rule confirmation from a previous day', async () => {
     const { plugin, advance } = await load()
-    const preview = plugin.previewRules(rules)
-    await plugin.moveToTop(problems[1].id)
-    expect(await plugin.saveRules(rules, 'now', day, preview)).toBe(false)
-    const next = plugin.previewRules(rules)
-    await plugin.skipToday(problems[0].id)
-    expect(await plugin.saveRules(rules, 'now', day, next)).toBe(false)
     advance()
-    expect(await plugin.saveRules(rules, 'tomorrow', day)).toBe(false)
+    expect(await plugin.saveRules(rules, 'now', day)).toBe(false)
     expect(plugin.config.practiceScope).toBe('all')
   })
 
@@ -138,14 +132,37 @@ describe('saving daily rules', () => {
     const { plugin } = await load()
     await plugin.moveToTop(problems[1].id)
     await plugin.saveRules(rules, 'tomorrow', day)
-    const before = plugin.pending(), preview = plugin.previewRules(rules)
+    const before = plugin.pending()
     vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
-    await expect(plugin.saveRules(rules, 'now', day, preview)).rejects.toThrow('disk full')
+    await expect(plugin.saveRules(rules, 'now', day)).rejects.toThrow('disk full')
     expect(plugin.pending()).toEqual(before)
     expect(plugin.config.practiceScope).toBe('all')
     expect(plugin.scheduledRules?.from).toBe(tomorrow)
-    expect(await plugin.saveRules(rules, 'now', day, preview)).toBe(true)
+    expect(await plugin.saveRules(rules, 'now', day)).toBe(true)
   })
+})
+
+it('recovers legacy manual order, skips and additions into a saved queue', async () => {
+  const first = problems[0], skipped = problems[1], added = problems[3]
+  const { plugin, data } = await load(day, {
+    order: { day, ids: [added.id, skipped.id, first.id] },
+    skips: [{ id: skipped.id, kind: 'fresh', on: day }],
+    added: [{ id: added.id, on: day }],
+  })
+  expect(plugin.pending()).toEqual([added, first])
+  await plugin.undoSkip(skipped.id, day, plugin.folder)
+  expect((await load(day, data())).plugin.pending()).toEqual([added, skipped, first])
+})
+
+it('retries an unsuccessful queue edit without losing positions or adding duplicates', async () => {
+  const { plugin, data } = await load()
+  const original = plugin.pending()
+  await plugin.persist()
+  vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
+  await expect(plugin.addToQueue(problems[3].id)).rejects.toThrow('disk full')
+  expect(plugin.pending()).toEqual(original)
+  expect(await Promise.all([plugin.addToQueue(problems[3].id), plugin.addToQueue(problems[3].id)])).toEqual([1, 0])
+  expect((await load(day, data())).plugin.pending()).toEqual([problems[3], ...original])
 })
 
 describe('resuming practice', () => {
@@ -218,7 +235,7 @@ describe('resuming practice', () => {
       expect(session.pending()).toEqual([problems[2]])
       expect(session.problems()).toEqual(libraryBefore)
     }
-    expect(data().added).toEqual([])
+    expect(data().queues).toEqual([expect.objectContaining({ day: tomorrow, folder: plugin.folder })])
     expect(data()).not.toHaveProperty('order')
   })
 
@@ -229,7 +246,7 @@ describe('resuming practice', () => {
     expect(await plugin.addExtraProblems(2, day, picks.map(p => p.id))).toBe(2)
     advance()
     await plugin.settingsChanged(false, false)
-    expect(data().added).toEqual([])
+    expect(data().queues).toEqual([expect.objectContaining({ day: tomorrow, folder: plugin.folder })])
     expect(plugin.pending()).toEqual(problems.slice(0, 2))
   })
 })
