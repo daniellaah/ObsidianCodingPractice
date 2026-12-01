@@ -348,9 +348,9 @@ function shuffleKey(day: string, id: string) {
 }
 
 /** The daily budgets count distinct completed questions, including after reload.
- * An early or explicitly added extra review never consumes an automatic due slot. */
+ * Explicit replanning counts all completed reviews, including early reviews. */
 export function dailyPlan(problems: Problem[], added: Added[], today: string, options: Limits,
-  skips: ReadonlyMap<string, SkipKind> = new Map(), extraCount?: number): Today {
+  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan'): Today {
   const plan: Today = { due: [], fresh: [], manual: [], done: [] }
   const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
   const manualById = new Map<string, Problem>()
@@ -369,6 +369,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       plan.done.push(problem)
       if (manual.has(problem.id)) continue
       if (!attempts.slice(0, firstToday).some(a => a.scheduled)) doneNew++
+      else if (batch === 'replan') doneDue++
       else {
         const prior = review(attempts.slice(0, firstToday)).nextReview
         if (prior && prior <= today) doneDue++
@@ -391,13 +392,14 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     if (p) plan.manual.push(p)
   }
   let skippedDue = 0, skippedNew = 0
-  for (const kind of skips.values()) {
+  // Replanning keeps skips hidden, but only completed problems spend its budget.
+  if (batch !== 'replan') for (const kind of skips.values()) {
     if (kind === 'due') skippedDue++
     if (kind === 'fresh') skippedNew++
   }
-  const { reviewSlots, newSlots } = extraCount === undefined
+  const { reviewSlots, newSlots } = typeof batch !== 'number'
     ? { reviewSlots: Math.max(0, options.reviewLimit - doneDue - skippedDue), newSlots: Math.max(0, options.newLimit - doneNew - skippedNew) }
-    : extraSlots(extraCount, options, due.length, fresh.length)
+    : extraSlots(batch, options, due.length, fresh.length)
   plan.due = due.sort(byDueDate).slice(0, reviewSlots).map(entry => entry.problem)
   plan.fresh = selectNewProblems(fresh, newSlots, recency)
   if (options.mixPolicy === 'random') {
@@ -408,9 +410,9 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
   }
   if (options.mixPolicy === 'new-first') plan.automaticOrder = [...plan.fresh, ...plan.due].map(p => p.id)
   if (options.mixPolicy === 'interleave') {
-    // An extra batch starts its own interleave cycle. Today's automatic queue resumes its cycle.
-    const priorDue = extraCount === undefined ? doneDue + skippedDue : 0
-    const priorNew = extraCount === undefined ? doneNew + skippedNew : 0
+    // A new batch or an explicit replan starts its own alternating order.
+    const priorDue = batch === undefined ? doneDue + skippedDue : 0
+    const priorNew = batch === undefined ? doneNew + skippedNew : 0
     const ids: string[] = []
     let d = 0, n = 0
     while (d < plan.due.length && n < plan.fresh.length) {
