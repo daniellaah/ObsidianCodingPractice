@@ -9,7 +9,7 @@ After every merge, the project manager hands the PR to development in the origin
 <!-- obsidian-plugin-workflow -->
 Read and follow [the project group's workflow](docs/agent-workflow.md) before acting on assigned issues.
 Repository: `daniellaah/ObsidianCodingPractice`. Plugin: `coding-practice`. Use Node 24.
-Local verification: `npm run verify` and `git diff --exit-code -- styles.css`.
+Full local verification (scoped checks follow the project workflow): `npm run verify` and `git diff --exit-code -- styles.css`.
 Required PR checks: verify (ubuntu-latest), verify (macos-latest), verify (windows-latest).
 Upgrade acceptance: Exercise import, mapped practice_log, scheduling and settings in an empty vault and one with practice history.
 Dispatch and recovery: [.orca/README.md](.orca/README.md).

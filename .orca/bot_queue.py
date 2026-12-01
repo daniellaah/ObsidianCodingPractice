@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from project import CONFIG, REPO
+from verification import receipt_matches_scope, verify_changes
 from selection import select
 from start_window import STORE, allowed_issues
 
@@ -70,6 +71,9 @@ def verify(role, number, token):
     item = current(role, number, token)
     if select(role, {number}) != item:
         raise ValueError("The authorized scope, label, PR or head changed")
+    if role == "review" and item.get("scoped"):
+        receipt = STORE / f"verified-{item['sha']}.txt"
+        return dict(item, verification="verified" if receipt_matches_scope(receipt, item) else "missing")
     return item
 
 
@@ -88,12 +92,11 @@ def tested(number, token, cwd):
     node = subprocess.check_output(["node", "-p", "process.versions.node.split('.')[0]"], cwd=cwd, text=True)
     if node.strip() != str(CONFIG["node"]):
         raise ValueError(f"Select Node {CONFIG['node']} before running verification")
-    for command in CONFIG["verify"]:
-        subprocess.run(command, cwd=cwd, check=True, timeout=1800)
+    evidence = verify_changes(cwd, STORE, item, sha, CONFIG)
     verify("build", number, token)
     if git("rev-parse", "HEAD") != sha or git("status", "--porcelain"):
         raise ValueError("The tested tree changed")
-    atomic_write(STORE / f"verified-{sha}.txt", f"开发 bot 在独立工作区对提交 {sha} 运行 {CONFIG['verify']}，全部通过。\n")
+    atomic_write(STORE / f"verified-{sha}.txt", evidence)
 
 
 def main():
