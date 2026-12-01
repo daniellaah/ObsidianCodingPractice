@@ -12,8 +12,6 @@ export function previewPrompt(folder: string, date: string, template: string, t:
 }
 
 class SaveRulesModal extends Modal {
-  private unsubscribe?: () => void
-
   constructor(private plugin: CodingPlugin, private rules: Limits, private saved: () => void) {
     super(plugin.app)
   }
@@ -23,38 +21,27 @@ class SaveRulesModal extends Modal {
     this.modalEl.addClass('cp-ui', 'cp-rules-modal')
     this.setTitle(t('Save daily queue rules', '保存每日出题规则'))
     const hint = this.contentEl.createEl('p')
-    const impact = this.contentEl.createEl('p', { attr: { 'aria-live': 'polite' } })
+    this.contentEl.createEl('p', { text: t('Apply now to use these rules for the next extra practice batch. Today’s saved queue keeps its order.',
+      '立即生效会将新规则用于下一批追加练习. 今天已生成的队列保留原有顺序.') })
     const actions = this.contentEl.createDiv({ cls: 'modal-button-container' })
     const tomorrow = actions.createEl('button', { cls: 'mod-cta', text: t('Apply tomorrow', '明天生效') })
     const now = actions.createEl('button', { text: t('Apply now', '立即生效') })
     const cancel = actions.createEl('button', { text: t('Cancel', '取消') })
-    let preview: ReturnType<CodingPlugin['previewRules']>, previewDay: string, saving = false
+    let displayedDay = this.plugin.day(), saving = false
     const refresh = () => {
-      preview = this.plugin.previewRules(this.rules)
-      previewDay = this.plugin.day()
-      const from = addDays(previewDay, 1)
-      hint.setText(t('Apply on ' + from + ' to keep today’s plan.', '选择明天生效，将从 ' + from + ' 开始使用新规则。'))
-      now.disabled = saving || !preview
-      if (!preview) {
-        impact.setText(t('Loading the queue preview…', '正在读取待练队列…'))
-        return
-      }
-      const { removed, added, clearsOrder } = preview
-      impact.setText(t('Applying now would remove ' + removed + ' and add ' + added + ' to the remaining queue. ',
-        '立即生效将从当前待练队列移出 ' + removed + ' 道，加入 ' + added + ' 道。')
-        + (clearsOrder ? t('Your manual order will be cleared.', '今天的手动排序会被清除。')
-          : t('There is no manual order to clear.', '当前没有要清除的手动排序。')))
+      displayedDay = this.plugin.day()
+      const from = addDays(displayedDay, 1)
+      hint.setText(t('Apply tomorrow to start on ' + from + '.', '选择明天生效将从 ' + from + ' 开始.'))
+      now.disabled = saving
     }
     refresh()
-    // Keep a displayed preview until confirmed. If it expires, the user sees the new impact before retrying.
-    this.unsubscribe = this.plugin.subscribeQueue(() => { if (!preview && !saving) refresh() })
     const submit = async (when: 'now' | 'tomorrow') => {
       if (saving) return
       saving = true
       tomorrow.disabled = now.disabled = cancel.disabled = true
       try {
-        if (!await this.plugin.saveRules(this.rules, when, previewDay, preview)) {
-          new Notice(t('The queue changed. Review the updated preview.', '队列已变化，请查看更新后的预览。'))
+        if (!await this.plugin.saveRules(this.rules, when, displayedDay)) {
+          new Notice(t('The practice day changed. Check the effective date.', '练习日期已变化, 请确认生效日期.'))
           return
         }
         this.close()
@@ -72,14 +59,12 @@ class SaveRulesModal extends Modal {
   }
 
   override onClose() {
-    this.unsubscribe?.()
     this.contentEl.empty()
   }
 }
 
 type SettingRow = Omit<SettingDefinitionRender, 'render' | 'visible' | 'desc'> & {
   render: (setting: Setting) => void
-  visible?: () => boolean
   desc?: string
 }
 type SettingsPage = { type: 'page'; name: string; items: SettingRow[] }
@@ -88,7 +73,7 @@ export class PracticeSettings extends PluginSettingTab {
   constructor(private plugin: CodingPlugin) { super(plugin.app, plugin) }
 
   private draft?: Limits
-  override hide() { this.draft = undefined; this.legacyVisibility.clear() }
+  override hide() { this.draft = undefined }
 
   private refreshSettings() {
     if (typeof this.update === 'function') this.update()
@@ -99,15 +84,10 @@ export class PracticeSettings extends PluginSettingTab {
   override display() {
     const root = this.containerEl
     root.empty()
-    this.legacyVisibility.clear()
     const draw = (parent: HTMLElement, def: SettingRow) => {
       const setting = new Setting(parent).setName(def.name)
       if (def.desc) setting.setDesc(def.desc)
       def.render(setting)
-      if (def.visible) {
-        this.legacyVisibility.set(setting, def.visible)
-        setting.settingEl.toggle(def.visible())
-      }
     }
     for (const def of this.getSettingDefinitions()) {
       if ('items' in def) {
@@ -118,18 +98,12 @@ export class PracticeSettings extends PluginSettingTab {
     }
   }
 
-  private legacyVisibility = new Map<Setting, () => boolean>()
-  private refreshVisibility() {
-    if (typeof this.refreshDomState === 'function') this.refreshDomState()
-    else for (const [setting, visible] of this.legacyVisibility) setting.settingEl.toggle(visible())
-  }
-
   override getSettingDefinitions(): (SettingRow | SettingsPage)[] {
     const { config: s, t } = this.plugin
     const save = (index = false, rebuild = false) => this.plugin.run(() => this.plugin.settingsChanged(index, rebuild))
     const definitions: (SettingRow | SettingsPage)[] = []
-    const define = (name: string, draw: (setting: Setting) => void, desc?: string, visible?: () => boolean): SettingRow => ({
-      name, desc, visible, render: setting => {
+    const define = (name: string, draw: (setting: Setting) => void, desc?: string): SettingRow => ({
+      name, desc, render: setting => {
         this.containerEl.addClass('cp-settings')
         setting.settingEl.addClass('cp-setting-row')
         // update() can reuse a row. Its custom children belong to the previous render.
@@ -145,8 +119,8 @@ export class PracticeSettings extends PluginSettingTab {
         }
       },
     })
-    const row = (en: string, zh: string, draw: (setting: Setting) => void, desc?: string, visible?: () => boolean) =>
-      definitions.push(define(t(en, zh), draw, desc, visible))
+    const row = (en: string, zh: string, draw: (setting: Setting) => void, desc?: string) =>
+      definitions.push(define(t(en, zh), draw, desc))
     const heading = (en: string, zh: string, desc?: string) => row(en, zh, setting => setting.setHeading(), desc)
     const issue = (input: HTMLInputElement | HTMLTextAreaElement, message: string, saved: string) => {
       const setting = input.closest('.setting-item')!
@@ -205,7 +179,7 @@ export class PracticeSettings extends PluginSettingTab {
       this.draft = draft
       saveButton?.setDisabled(invalid.size > 0 || (!scheduled && sameRules(draft, baseline)))
     }
-    const numeric = (key: 'reviewLimit' | 'newLimit' | 'stableDays', en: string, zh: string, min: number, max: number) =>
+    const numeric = (key: 'reviewLimit' | 'newLimit' | 'stableDays', en: string, zh: string, min: number, max: number, desc?: string) =>
       row(en, zh, setting => setting.addText(input => {
         input.inputEl.type = 'number'
         input.inputEl.min = String(min)
@@ -228,46 +202,27 @@ export class PracticeSettings extends PluginSettingTab {
         }
         if (key === 'stableDays') input.inputEl.onblur = edit
         else input.inputEl.oninput = edit
-      }))
-    const policy = <K extends 'practiceScope' | 'selectionMode' | 'newPolicy' | 'reviewPolicy' | 'mixPolicy'>(key: K, en: string, zh: string,
-      desc: string, options: Record<Limits[K], string>, visible?: () => boolean) =>
+      }), desc)
+    const policy = <K extends 'practiceScope' | 'mixPolicy'>(key: K, en: string, zh: string,
+      desc: string, options: Record<Limits[K], string>) =>
       row(en, zh, setting => setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
         draft[key] = value as Limits[K]
         updateSave()
-        this.refreshVisibility()
-      })), desc, visible)
+      })), desc)
     policy('practiceScope', 'Daily practice scope', '每日练习范围',
       t('Choose the list for automatic picks and queue suggestions.', '自动出题和队列中的选题建议都使用此题库。'), {
         all: t('All', '全部'), blind75: LISTS.blind75, neetcode150: LISTS.neetcode150, neetcode250: LISTS.neetcode250,
       })
-    const separatePolicies = () => draft.selectionMode === 'separate'
-    policy('selectionMode', 'Selection mode', '选题模式',
-      t('Daily Pattern rotation reserves the oldest due review, then spreads reviews and new problems across patterns.',
-        '每日 Pattern 轮换先预留到期最久的复习题，再让其余复习和新题尽量覆盖不同 Pattern。'), {
-        separate: t('Separate review and new policies', '分别设置复习和新题'), pattern: t('Daily Pattern rotation', '每日 Pattern 轮换'),
-      })
-    numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000)
-    policy('newPolicy', 'Choose new problems', '新题选取方式',
-      t('Among unrated problems. Rotation starts with the least recently practiced groups.',
-        '从未评级的题目中选取。轮换时，优先选从未练过或最久未练的分组。'), {
-        subpattern: t('Rotate sub-patterns', '按 Sub-pattern 轮换'), pattern: t('Rotate patterns', '按 Pattern 轮换'),
-        library: t('Library order', '按题库顺序'), difficulty: t('Easiest first', '按难度从易到难'),
-      }, separatePolicies)
-    numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000)
-    policy('reviewPolicy', 'Choose review problems', '复习题选取方式',
-      t('Only problems due today or overdue are eligible.', '从今天到期和已逾期的题目中选取。'), {
-        overdue: t('Longest overdue first', '逾期最久优先'), weakest: t('Lowest last rating first', '上次评级最低优先'),
-        oldest: t('Least recently practiced first', '最久未练优先'),
-      }, separatePolicies)
+    numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
+      t('Reviews start with the earliest due date.', '先选到期日最早的复习题.'))
+    numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000,
+      t('Pick one per pattern each round, starting with never-practiced patterns, then the least recently practiced.',
+        '每轮从每个 Pattern 选一道题, 从未练过的优先, 其次是最久未练的.'))
     policy('mixPolicy', 'Queue order', '新旧题排列方式',
-      t('When one group runs out, continue with the other.', '一类题用完后，继续练另一类的剩余题目。'), {
+      t('Order the selected problems. Random order is stable for the day.', '排列已选中的题目. 随机顺序在当天固定.'), {
         'reviews-first': t('Reviews first', '先复习后新题'), 'new-first': t('New problems first', '先新题后复习'),
-        interleave: t('Interleave', '按比例穿插'),
+        interleave: t('Alternate review and new', '复习和新题交替'), random: t('Random', '随机'),
       })
-    row('Reviews before each new problem', '每道新题前的复习题数', setting => setting.addDropdown(d => {
-      for (let n = 1; n <= 10; n++) d.addOption(String(n), String(n))
-      d.setValue(String(draft.reviewsPerNew)).onChange(value => { draft.reviewsPerNew = Number(value); updateSave() })
-    }), undefined, () => draft.mixPolicy === 'interleave')
     row('Save daily rules', '保存每日规则', setting => setting.addButton(button => {
       saveButton = button.setButtonText(t('Save rules', '保存规则')).setCta().onClick(() => {
         if (invalid.size) return

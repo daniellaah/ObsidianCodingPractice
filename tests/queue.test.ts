@@ -22,7 +22,15 @@ describe('extra practice batches', () => {
     expect(plan.fresh).toHaveLength(2)
     expect(orderedPending(plan)).toEqual([...plan.fresh, ...plan.due])
     const mixed = planQueue(library, [], day, { ...rules, mixPolicy: 'interleave' }, [], 6).plan
-    expect(orderedPending(mixed)).toEqual([mixed.due[0], mixed.due[1], mixed.fresh[0], mixed.due[2], mixed.due[3], mixed.fresh[1]])
+    expect(orderedPending(mixed)).toEqual([mixed.due[0], mixed.fresh[0], mixed.due[1], mixed.fresh[1], mixed.due[2], mixed.due[3]])
+  })
+  it('selects the same odd-sized batch for every queue order', () => {
+    for (const mixPolicy of ['reviews-first', 'new-first', 'interleave', 'random'] as const) {
+      const balanced = { ...rules, reviewLimit: 1, mixPolicy }
+      const plan = planQueue(library, [], day, balanced, [], 1).plan
+      expect(plan.due).toEqual([library[0]])
+      expect(plan.fresh).toEqual([])
+    }
   })
   it('respects zero limits, scope, skips, completions, future reviews and suspended notes', () => {
     const special = [note(30, 'P', []), { ...library[6], suspended: true }, note(31, 'P', [], day), note(32, 'P', [], '2026-11-27')]
@@ -36,9 +44,9 @@ describe('extra practice batches', () => {
   it('fills from the other enabled category and uses the actual daily Pattern strategy', () => {
     const done = { ...note(100, 'Tree', [], day), problemSets: ['Blind75'] }
     const pool = [done, ...library.slice(5)]
-    const result = planQueue(pool, [], day, { ...rules, selectionMode: 'pattern' }, [], 2).plan
+    const result = planQueue(pool, [], day, rules, [], 2).plan
     expect(result.fresh).toHaveLength(2)
-    expect(result.fresh.map(p => p.patterns[0])).toEqual(['Graph', 'Graph'])
+    expect(result.fresh.map(p => p.patterns[0])).toEqual(['Graph', 'Tree'])
   })
 })
 
@@ -75,7 +83,8 @@ it('gives backfill-only problems their first new slot and spends it on their fir
   p.attempts[0].scheduled = false
   const pool = [p, note(2, 'Tree', [])], rules = { ...defaultSettings, newLimit: 1 }
   expect(practiceStatus(review(p.attempts), 30)).toBe('unscheduled')
-  expect(planQueue(pool, [], day, rules, []).plan.fresh).toEqual([p])
+  expect(planQueue([p], [], day, rules, []).plan.fresh).toEqual([p])
+  expect(planQueue(pool, [], day, rules, []).plan.fresh).toEqual([pool[1]])
   p.attempts.push({ date: day, scheduled: true, rating: 'good' })
   const plan = planQueue(pool, [], day, rules, []).plan
   expect(plan.done).toEqual([p])

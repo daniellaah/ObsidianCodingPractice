@@ -9,7 +9,7 @@ import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, trackRe
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
-import { planQueue, queueOverview, unavailableProblems, type Skip } from './queue'
+import { readQueue, startQueue, queueOverview, unavailableProblems, type DayQueue, type QueueRow, type Skip } from './queue'
 
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
@@ -17,8 +17,7 @@ export type RatingReceipt = {
   day: string; days: number; problem: Problem; rating: Rating; canUndo: () => boolean; undo: () => Promise<void>
 }
 type ScheduledRules = { from: string; rules: Limits }
-export type RulePreview = { day: string; added: number; removed: number; clearsOrder: boolean }
-type Saved = { selection?: { id: string; day: string; folder: string }; scheduledRules?: ScheduledRules; skips?: (Skip & { folder?: string })[]; order?: { day: string; ids: string[]; manual?: boolean }; settings?: Parameters<typeof loadSettings>[0]; added?: Added[] }
+type Saved = { queues?: DayQueue[]; selection?: { id: string; day: string; folder: string }; scheduledRules?: ScheduledRules; skips?: (Skip & { folder?: string })[]; order?: { day: string; ids: string[]; folder?: string }; settings?: Parameters<typeof loadSettings>[0]; added?: Added[] }
 /** The sidebar view of earlier versions. Its leaves are closed on load. */
 const RETIRED_SIDEBAR = 'coding-practice'
 const pause = () => new Promise<void>(resolve => window.setTimeout(resolve, 0))
@@ -32,17 +31,18 @@ export default class CodingPlugin extends Plugin {
   readonly locks = new RatingLocks()
   identities = new IdentityIndex()
   config = { ...defaultSettings }
-  added: Added[] = []
+  private queues: DayQueue[] = []
+  private legacyAdded: Added[] = []
+  private legacySkips: (Skip & { folder: string })[] = []
+  private legacyOrder?: { day: string; folder: string; ids: string[] }
   private selection?: Saved['selection']
-  private skips: (Skip & { folder: string })[] = []
-  private order?: Saved['order']
   scheduledRules?: ScheduledRules
   private opening?: Promise<void>
   private importing = false
   ready = false
   private byPath = new Map<string, Problem>()
   private library?: Problem[]
-  private snapshot?: ReturnType<typeof queueOverview> & { day: string; skipped: Problem[]; plan: ReturnType<typeof dailyPlan>; activity: ReturnType<typeof activity> }
+  private snapshot?: ReturnType<typeof queueOverview> & { day: string; folder: string; skipped: Problem[]; plan: ReturnType<typeof dailyPlan>; activity: ReturnType<typeof activity> }
   private stale = new Set<string>()
   private syncing?: Promise<void>
   private lastDay = ''
@@ -67,15 +67,15 @@ export default class CodingPlugin extends Plugin {
       this.scheduledRules = { from: saved.scheduledRules.from, rules: queueRules(loadSettings(saved.scheduledRules.rules)) }
       this.activateScheduledRules(this.day())
     }
-    this.added = saved.added ?? []
+    this.queues = saved.queues ?? []
     this.selection = saved.selection
-    this.order = saved.order
-    if (!this.order && !saved.settings?.mixPolicy) {
-      // Older vaults without a saved row order displayed manual additions first.
-      const day = this.day(), ids = this.added.filter(entry => entry.on === day).map(entry => entry.id)
-      if (ids.length) this.order = { day, ids }
+    this.legacyAdded = (saved.added ?? []).map(a => ({ ...a, folder: a.folder ?? this.folder }))
+    this.legacySkips = (saved.skips ?? []).map(s => ({ ...s, folder: s.folder ?? this.folder }))
+    if (saved.order) this.legacyOrder = { ...saved.order, folder: saved.order.folder ?? this.folder }
+    else if (!saved.settings?.mixPolicy) {
+      const day = this.day(), ids = this.legacyAdded.filter(a => a.on === day && a.folder === this.folder).map(a => a.id)
+      if (ids.length) this.legacyOrder = { day, folder: this.folder, ids }
     }
-    this.skips = (saved.skips ?? []).map(skip => ({ ...skip, folder: skip.folder ?? this.folder }))
     this.status = this.addStatusBarItem().createEl('button', {cls:'cp-status-button', attr:{type:'button'}})
     this.status.addClass('mod-clickable')
     this.registerDomEvent(this.status, 'click', () => this.run(() => this.open()))
@@ -179,18 +179,29 @@ export default class CodingPlugin extends Plugin {
     return this.library
   }
 
-  private folderAdditions() { return this.added.filter(a => !a.folder || a.folder === this.folder) }
-
-  private folderSkips() { return this.skips.filter(skip => skip.folder === this.folder) }
+  private dayQueue(day: string): DayQueue {
+    const folder = this.folder
+    const existing = this.queues.find(q => q.day === day && q.folder === folder)
+    if (existing) return existing
+    if (!this.ready) return { day, folder, rows: [] }
+    const order = this.legacyOrder
+    const queue = startQueue(this.problems(), this.legacyAdded.filter(a => a.folder === folder), day, folder, this.config,
+      this.legacySkips.filter(s => s.folder === folder), order?.day === day && order.folder === folder ? order.ids : [])
+    this.queues = [...this.queues.filter(q => q.day === day), queue]
+    this.legacyAdded = this.legacyAdded.filter(a => a.folder !== folder)
+    this.legacySkips = this.legacySkips.filter(s => s.folder !== folder)
+    if (order?.folder === folder) this.legacyOrder = undefined
+    this.run(() => this.persist())
+    return queue
+  }
 
   today() {
     const day = this.day()
     this.activateScheduledRules(day)
-    if (this.snapshot?.day !== day) {
+    if (this.snapshot?.day !== day || this.snapshot.folder !== this.folder) {
       const library = this.problems()
-      const added = this.folderAdditions()
-      const { plan, skipped } = planQueue(library, added, day, this.config, this.folderSkips())
-      this.snapshot = { day, plan, skipped, ...queueOverview(library, plan, skipped, day, this.config), activity: activity(library, day) }
+      const { plan, skipped } = readQueue(library, this.dayQueue(day))
+      this.snapshot = { day, folder: this.folder, plan, skipped, ...queueOverview(library, plan, skipped, day, this.config), activity: activity(library, day) }
     }
     return this.snapshot
   }
@@ -323,9 +334,11 @@ export default class CodingPlugin extends Plugin {
   }
 
   private savedState(): Saved {
-    return { settings: { ...this.config }, added: this.added, selection: this.selection,
+    return { settings: { ...this.config }, selection: this.selection, queues: this.queues,
       ...(this.scheduledRules && { scheduledRules: this.scheduledRules }),
-      ...(this.skips.length ? { skips: this.skips } : {}), ...(this.order ? { order: this.order } : {}) }
+      ...(this.legacyAdded.length ? { added: this.legacyAdded } : {}),
+      ...(this.legacySkips.length ? { skips: this.legacySkips } : {}),
+      ...(this.legacyOrder && { order: this.legacyOrder }) }
   }
 
   private serializeSave(save: () => Promise<void>) {
@@ -345,35 +358,17 @@ export default class CodingPlugin extends Plugin {
   private async rollover() {
     this.lastDay = this.day()
     this.activateScheduledRules(this.lastDay)
-    if (this.order?.day !== this.lastDay) this.order = undefined
-    this.added = this.added.filter(entry => entry.on === this.lastDay)
+    this.queues = this.queues.filter(q => q.day === this.lastDay)
+    if (this.legacyOrder?.day !== this.lastDay) this.legacyOrder = undefined
+    this.legacyAdded = this.legacyAdded.filter(entry => entry.on === this.lastDay)
+    this.legacySkips = this.legacySkips.filter(entry => entry.on === this.lastDay)
     if (this.selection?.day !== this.lastDay) this.selection = undefined
-    this.skips = this.skips.filter(entry => entry.on === this.lastDay)
     this.snapshot = undefined
     this.render()
     await this.persist()
   }
 
-  private hasManualOrder() {
-    if (!this.order || this.order.day !== this.day()) return false
-    if (this.order.manual !== undefined) return this.order.manual
-    // Older versions also stored an order after adding or skipping a row.
-    const { plan } = this.today()
-    const automatic = orderedPending(plan)
-    return orderedPending(plan, this.order.ids).some((problem, index) => problem.id !== automatic[index].id)
-  }
-
-  previewRules(rules: Limits): RulePreview | undefined {
-    if (!this.ready) return
-    const day = this.day()
-    const before = new Set(this.pending().map(problem => problem.id))
-    const { plan } = planQueue(this.problems(), this.folderAdditions(), day, rules, this.folderSkips())
-    const after = orderedPending(plan)
-    const added = after.filter(problem => !before.has(problem.id)).length
-    return { day, added, removed: before.size - (after.length - added), clearsOrder: this.hasManualOrder() }
-  }
-
-  async saveRules(rules: Limits, when: 'now' | 'tomorrow', displayedDay: string, preview?: RulePreview) {
+  async saveRules(rules: Limits, when: 'now' | 'tomorrow', displayedDay: string) {
     let saved = false
     await this.serializeSave(async () => {
       const day = this.day()
@@ -385,16 +380,10 @@ export default class CodingPlugin extends Plugin {
         await this.saveData({ ...state, scheduledRules: schedule })
         this.scheduledRules = schedule
       } else {
-        const latest = this.previewRules(rules)
-        if (!latest || !preview || latest.day !== preview.day || latest.added !== preview.added ||
-          latest.removed !== preview.removed || latest.clearsOrder !== preview.clearsOrder) return
-        const orderAtConfirmation = this.order
-        await this.saveData({ ...state, settings: { ...this.config, ...rules }, scheduledRules: undefined, order: undefined })
+        await this.saveData({ ...state, settings: { ...this.config, ...rules }, scheduledRules: undefined })
         this.scheduledRules = undefined
         Object.assign(this.config, rules)
-        if (this.order === orderAtConfirmation) this.order = undefined
         this.snapshot = undefined
-        for (const view of this.views()) if (view instanceof PracticeView) view.resetQueueSelection()
         this.render()
       }
       saved = true
@@ -560,18 +549,25 @@ export default class CodingPlugin extends Plugin {
     }
   }
 
-  /** Keep hidden rows in the saved order, so multiple skips can be undone in any order. */
-  private queueOrder() {
-    const { day, skipped } = this.today()
-    const ids = new Set([...this.pending(), ...skipped].map(p => p.id))
-    const saved = this.order?.day === day ? this.order.ids.filter(id => ids.delete(id)) : []
-    return [...saved, ...ids]
-  }
-
-  private async saveQueue() {
-    this.snapshot = undefined
-    this.render()
-    await this.persist()
+  /** Serialize queue edits and publish them only after the new rows are saved. */
+  private async editQueue(edit: (queue: DayQueue) => QueueRow[] | undefined, leavingId?: string) {
+    const day = this.day(), folder = this.folder
+    let changed = false
+    await this.serializeSave(async () => {
+      if (!this.ready || this.day() !== day || this.folder !== folder) return
+      this.activateScheduledRules(day)
+      const queue = this.dayQueue(day)
+      const rows = edit(queue)
+      if (!rows) return
+      const updated = { ...queue, rows }
+      await this.saveData({ ...this.savedState(), queues: this.queues.map(q => q === queue ? updated : q) })
+      if (leavingId && this.day() === day && this.folder === folder) this.leaving(leavingId)
+      this.queues = this.queues.map(q => q === queue ? updated : q)
+      this.snapshot = undefined
+      this.render()
+      changed = true
+    })
+    return changed
   }
 
   queueStatus(p: Problem) {
@@ -581,35 +577,30 @@ export default class CodingPlugin extends Plugin {
 
   extraProblems(count: number) {
     if (!this.ready || !Number.isSafeInteger(count) || count < 1 || this.pending().length) return []
-    const { plan } = planQueue(this.problems(), this.folderAdditions(), this.day(), this.config, this.folderSkips(), count)
-    return orderedPending(plan)
+    const queue = this.dayQueue(this.day())
+    // Keep the full library for pattern history, but exclude all IDs already assigned today.
+    const assigned = new Map(queue.rows.map(row => [row.id, row.kind]))
+    return orderedPending(dailyPlan(this.problems(), [], queue.day, this.config, assigned, count))
   }
 
   async addExtraProblems(count: number, day: string, expected: string[]) {
-    const picks = this.extraProblems(count)
-    if (day !== this.day() || !picks.length || picks.length !== expected.length ||
-      picks.some((p, index) => p.id !== expected[index])) return 0
-    return this.appendToQueue(expected)
+    const changed = await this.editQueue(queue => {
+      const picks = this.extraProblems(count)
+      if (queue.day !== day || !picks.length || picks.length !== expected.length ||
+        picks.some((p, index) => p.id !== expected[index])) return
+      return [...queue.rows, ...picks.map(p => ({ id: p.id, kind: 'manual' as const }))]
+    })
+    return changed ? expected.length : 0
   }
 
-  async addToQueue(id: string) {
-    // A freshly created note can precede its metadata-cache event.
-    return this.appendToQueue([id], true)
-  }
-
-  async appendToQueue(ids: string[], allowUnindexed = false) {
-    if (!this.ready) return 0
-    const { day, plan, skipped } = this.today()
-    const blocked = unavailableProblems(plan, skipped)
-    const byId = new Map(this.problems().map(p => [p.id, p]))
-    const fresh = [...new Set(ids)].filter(id => (allowUnindexed || byId.has(id)) && !this.identities.blockedPaths(id).length && !byId.get(id)?.suspended && !blocked.has(id))
-    if (!fresh.length) return 0
-    this.order = { day, manual: this.hasManualOrder(), ids: [...this.queueOrder(), ...fresh] }
-    const added = new Set(fresh)
-    const keep = this.added.filter(entry => entry.on !== day || (entry.folder && entry.folder !== this.folder) || !added.has(entry.id))
-    this.added = [...keep, ...fresh.map(id => ({ id, on: day, folder: this.folder }))]
-    await this.saveQueue()
-    return fresh.length
+  async addToQueue(id: string, allowUnindexed = false) {
+    const changed = await this.editQueue(queue => {
+      const problem = this.problems().find(p => p.id === id)
+      if ((!problem && !allowUnindexed) || this.identities.blockedPaths(id).length ||
+        (problem && this.queueStatus(problem)) || queue.rows.some(row => row.id === id)) return
+      return [{ id, kind: 'manual' }, ...queue.rows]
+    })
+    return Number(changed)
   }
 
   resumeId() {
@@ -623,14 +614,10 @@ export default class CodingPlugin extends Plugin {
   }
 
   async skipToday(id: string) {
-    const { plan, day } = this.today()
-    const kind = (['manual', 'due', 'fresh'] as const).find(key => plan[key].some(p => p.id === id))
-    if (!kind) return false
-    this.order = { day, manual: this.hasManualOrder(), ids: this.queueOrder() }
-    this.leaving(id)
-    this.skips.push({ id, on: day, kind, folder: this.folder })
-    await this.saveQueue()
-    return true
+    return this.editQueue(queue => {
+      if (!this.pending().some(p => p.id === id)) return
+      return queue.rows.map(row => row.id === id ? { ...row, skipped: true } : row)
+    }, id)
   }
 
   /** Skip for today with a notice that can bring the problem back. */
@@ -647,16 +634,10 @@ export default class CodingPlugin extends Plugin {
   }
 
   async undoSkip(id: string, on: string, folder: string) {
-    if (!this.ready || this.day() !== on || this.folder !== folder) return
-    const remaining = this.skips.filter(entry => entry.id !== id || entry.on !== on || entry.folder !== folder)
-    if (remaining.length === this.skips.length) return
-    this.skips = remaining
-    this.snapshot = undefined
-    const p = this.problems().find(item => item.id === id)
-    // A changed quota or recency ranking can move the original automatic slot out of today's plan.
-    if (p && !p.suspended && !p.attempts.some(a => a.scheduled && a.date === on) && !this.pending().some(item => item.id === id))
-      this.added.push({ id, on, folder: this.folder })
-    await this.saveQueue()
+    await this.editQueue(queue => {
+      if (queue.day !== on || queue.folder !== folder || !queue.rows.some(row => row.id === id && row.skipped)) return
+      return queue.rows.map(row => row.id === id ? { id, kind: row.kind } : row)
+    })
   }
 
   async copy(p: Problem) {
@@ -665,21 +646,21 @@ export default class CodingPlugin extends Plugin {
   }
 
   pending() {
-    const { day, plan } = this.today()
-    return orderedPending(plan, this.order?.day === day ? this.order.ids : [])
+    return orderedPending(this.today().plan)
   }
 
   async move(id: string, toId: string) {
-    const visible = this.pending().map(p => p.id)
-    const from = visible.indexOf(id), to = visible.indexOf(toId)
-    if (from < 0 || to < 0 || from === to) return
-    const visibleIds = new Set(visible)
-    visible.splice(from, 1)
-    visible.splice(to, 0, id)
-    let i = 0
-    this.order = { day: this.day(), manual: true, ids: this.queueOrder().map(key => visibleIds.has(key) ? visible[i++] : key) }
-    this.render()
-    await this.persist()
+    await this.editQueue(queue => {
+      const visible = this.pending().map(p => p.id)
+      const from = visible.indexOf(id), to = visible.indexOf(toId)
+      if (from < 0 || to < 0 || from === to) return
+      visible.splice(from, 1)
+      visible.splice(to, 0, id)
+      const byId = new Map(queue.rows.map(row => [row.id, row]))
+      const visibleIds = new Set(visible)
+      let i = 0
+      return queue.rows.map(row => visibleIds.has(row.id) ? byId.get(visible[i++])! : row)
+    })
   }
 
   open(): Promise<void> {

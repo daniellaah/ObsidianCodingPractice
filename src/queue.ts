@@ -1,5 +1,5 @@
 import { inList } from './problem-lists'
-import { review, dailyPlan, type Added, type Limits, type SkipKind, type Problem, type Today } from './model'
+import { review, dailyPlan, orderedPending, type Added, type Limits, type SkipKind, type Problem, type Today } from './model'
 
 export type Skip = { id: string; on: string; kind: SkipKind }
 
@@ -16,6 +16,43 @@ export function planQueue(library: Problem[], added: Added[], day: string, optio
     kinds.set(entry.id, entry.kind)
   }
   return { plan: dailyPlan(library, added, day, options, kinds, extraCount), skipped }
+}
+
+export type QueueRow = { id: string; kind: SkipKind; skipped?: boolean }
+export type DayQueue = { day: string; folder: string; rows: QueueRow[] }
+
+/** Seed once, including any manual order, additions and restorable skips from an older install. */
+export function startQueue(library: Problem[], added: Added[], day: string, folder: string, rules: Limits,
+  skips: Skip[], order: string[]): DayQueue {
+  const { plan } = planQueue(library, added, day, rules, skips)
+  const rows = new Map<string, QueueRow>()
+  for (const kind of ['due', 'fresh', 'manual'] as const) {
+    for (const { id } of plan[kind]) rows.set(id, { id, kind })
+  }
+  for (const entry of added) if (entry.on === day) rows.set(entry.id, { id: entry.id, kind: 'manual' })
+  for (const skip of skips) if (skip.on === day) rows.set(skip.id, { id: skip.id, kind: skip.kind, skipped: true })
+  const ids = new Set([...order, ...orderedPending(plan).map(p => p.id), ...rows.keys()])
+  return { day, folder, rows: [...ids].flatMap(id => rows.get(id) ?? []) }
+}
+
+/** Resolve saved IDs against live notes. Ratings and availability affect only their own rows. */
+export function readQueue(library: Problem[], queue: DayQueue) {
+  const byId = new Map(library.map(p => [p.id, p]))
+  const done = library.filter(p => p.attempts.some(a => a.scheduled && a.date === queue.day))
+  const completed = new Set(done.map(p => p.id))
+  const automaticOrder: string[] = []
+  const plan: Today = { due: [], fresh: [], manual: [], done, automaticOrder }
+  const skipped: Problem[] = []
+  for (const row of queue.rows) {
+    const p = byId.get(row.id)
+    if (!p || p.suspended || completed.has(p.id)) continue
+    if (row.skipped) skipped.push(p)
+    else {
+      plan[row.kind].push(p)
+      automaticOrder.push(p.id)
+    }
+  }
+  return { plan, skipped }
 }
 
 export function unavailableProblems(plan: Today, skipped: Problem[]) {

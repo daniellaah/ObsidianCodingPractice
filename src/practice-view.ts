@@ -142,8 +142,6 @@ export class PracticeView extends ItemView {
     this.app.workspace.requestSaveLayout()
   }
 
-  resetQueueSelection() { this.selectedId = ''; this.plugin.rememberSelection('') }
-
   isPracticeTab() { return this.tab === 'practice' }
 
   focusQueue() {
@@ -232,7 +230,7 @@ export class PracticeView extends ItemView {
     if (p && !emptyTarget) {
       this.detailRoot?.render(this.drawProblem(p))
     } else {
-      const card = this.plugin.ready ? createElement(SessionEnd, {
+      const card = this.plugin.ready && !this.plugin.pending().length ? createElement(SessionEnd, {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
         showSkipped: () => {

@@ -68,7 +68,7 @@ export async function addProblem(plugin: CodingPlugin, input: { url: string; tit
     await plugin.app.vault.create(path, noteText(fresh, plugin.config.fields))
   }
   const id = fresh?.id ?? existing!.id
-  const added = input.queue && await plugin.addToQueue(id)
+  const added = input.queue && await plugin.addToQueue(id, !!fresh)
   const status = existing && plugin.queueStatus(existing)
   const queueMessage = added ? plugin.t('Added to today','已加入今天') : status ? queueStatusLabel(status,plugin.t) : ''
   return { problem: fresh ?? existing!, created: !!fresh, queueMessage }

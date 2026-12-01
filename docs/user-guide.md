@@ -7,7 +7,7 @@
 1. In Obsidian desktop 1.10.3 or later, open **Settings → Community plugins**. If prompted, enable community plugins. Select **Browse**, search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
 2. Click the **Coding Practice** code icon in the ribbon or the remaining-problem count in the status bar to open the plugin.
 3. The **Practice** tab shows the destination folder. A new vault uses `Coding/Problems`. To use another location, create a folder in the vault, select **Choose problem folder** and enter its path in settings.
-4. Select **Import 250 problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. The **Library** tabs show 75, 150 and 250 members respectively. Practice history starts empty.
+4. Select **Import 250 problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. The **Library** tabs show 75, 150 and 250 members respectively. Practice history starts empty. If today’s saved queue is empty, select **Add practice problems** to start a batch after import.
 5. If you already have problem notes or an import was interrupted, run **Coding Practice: Import all three built-in lists**. It fills in missing problems and list memberships. Your configured folder takes precedence.
 
 Blind 75 was created by Yangshun Tay. The catalog uses the edition published by NeetCode, which also created NeetCode 150 and NeetCode 250. [List sources and notices](../catalog/README.md)
@@ -52,9 +52,9 @@ In a narrow pane the card wraps its actions and hides the number hints. The four
 - Select **Practice queue** to see pending and completed problems. Choose a row to switch problems. Select **Back to practice** or press **Esc** to return to the card.
 - Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day. Reopening the practice tab resumes your selected pending problem or returns to the first pending problem if your selection has left the queue.
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
-- At the start of each local day, unfinished problems stay in the library with their practice history and review dates intact. The new queue uses the scope, limits and selection rules in effect that day. A problem from yesterday can appear again if those rules select it.
+- The plugin saves one ordered queue per problem folder and local day, after the library is indexed. If Obsidian is closed at midnight, the next startup creates the new day’s queue. Rating or skipping a problem removes only that row from pending practice. Reopening Obsidian resumes the saved queue.
 - Expand the due count in **Practice queue** to see the remaining reviews in your active scope and add or restore individual problems. The end screen lists completed and skipped counts and links to the restore controls.
-- After the last problem, select **Add practice problems**. Enter a count, expand **Preview problems**, then confirm. Suggestions use today's active scope and selection rules. A category with a daily limit of zero is excluded.
+- After the last problem, select **Add practice problems**. Enter a count, expand **Preview problems**, then confirm. Suggestions use the library and active rules at the time of the request. With equal review and new limits, a batch of ten contains five of each when enough candidates are available. Confirming saves that batch in preview order. A category with a daily limit of zero is excluded.
 
 ![Expanded practice queue with review status and pending problems](screenshots/queue.png)
 
@@ -66,7 +66,7 @@ Focus the active **Practice**, **Library** or **Activity** tab and use **← / �
 
 ## Browse the library and add a problem
 
-Open **Library**. Use the selector above the coverage bar to choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to practice it today.
+Open **Library**. Use the selector above the coverage bar to choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to put it first in today’s pending queue.
 
 ![Library showing list coverage, search, filters and the queue action](screenshots/library.png)
 
@@ -88,17 +88,18 @@ Expand **FSRS trial** to compare upcoming review counts and cross-day prediction
 
 ## Configure daily practice
 
-Open **Settings → Coding Practice**. Under **Daily queue rules**, edit the options together, then select **Save rules**. **Apply tomorrow** starts the new rules on the next local calendar day. **Apply now** previews additions, removals and any effect on manual ordering before you confirm. Completed and skipped items remain recorded, and manual additions are counted separately.
+Open **Settings → Coding Practice**. Under **Daily queue rules**, edit the options together, then select **Save rules**. **Apply tomorrow** starts the new rules on the next local calendar day. **Apply now** uses the new rules for extra practice requested today and for future daily queues. The current queue retains its saved membership and order.
 
 | Setting | Default | Options and effect |
 | --- | --- | --- |
 | Daily practice scope | All | Limit automatic picks and extra-practice suggestions to one of the three study lists. |
-| Daily limits | 10 reviews and 2 new problems | Set either limit to zero to disable automatic picks in that category. Changing scope during the day preserves used slots. |
-| Choose new problems | Rotate sub-patterns | Rotate patterns, follow library order or start with the easiest eligible problem. |
-| Choose review problems | Longest overdue first | Select from due and overdue problems. You can also prioritize the lowest last rating or the least recently practiced. |
-| Selection mode | Separate review and new policies | Daily Pattern rotation reserves the oldest due review first, then spreads other picks across patterns. |
-| Queue order | Reviews first | Put new problems first or interleave one new problem after every 1–10 reviews. |
+| Daily limits | 10 reviews and 2 new problems | Set either limit to zero to disable automatic picks in that category. |
+| Queue order | Reviews first | Start with reviews, start with new problems, alternate one of each starting with a review, or shuffle for the day. Each order presents the same picks. |
 | Stable threshold | 30 days | A review interval at or above the threshold qualifies for stable status. |
+
+Reviews are picked in order of due date, earliest first. New problems rotate one per pattern each round, starting with patterns never practiced, then those practiced least recently. The latest rated practice anywhere in the problem library counts. Adding a problem to the queue does not count as practice. New problems without a pattern fill any remaining slots.
+
+On upgrade, existing study lists, limits and queue order carry over. Interleaving now alternates one review and one new problem. The same rules apply to settings scheduled for tomorrow.
 
 The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. Both **Preview sample** and the copied prompt include a reminder to leave rating controls, the practice log and review properties to you. Each mapped field must use a distinct property name.
 
@@ -106,7 +107,7 @@ The same page contains the interface language, the practice prompt template, and
 
 ## Back up, update and troubleshoot
 
-- **Back up the vault.** Include the problem folder and `.obsidian/plugins/coding-practice/data.json`. Notes contain your solutions, ratings, list memberships and suspension state. The data file contains settings, manual additions, skips and daily order. If your vault uses a custom configuration folder, substitute its name for `.obsidian` in these paths. Restore both from the same backup when recovering the vault.
+- **Back up the vault.** Include the problem folder and `.obsidian/plugins/coding-practice/data.json`. Notes contain your solutions, ratings, list memberships and suspension state. The data file contains settings and the ordered IDs of each folder’s daily queue, including additions and skips. If your vault uses a custom configuration folder, substitute its name for `.obsidian` in these paths. Restore both from the same backup when recovering the vault.
 - **Update in Obsidian.** Open **Settings → Community plugins**, check for updates and update Coding Practice. Reopen a previously rated problem to inspect its history. For manual installation, copy `main.js`, `manifest.json` and `styles.css` from the same release into `.obsidian/plugins/coding-practice/`, restart Obsidian and enable the plugin. [Release downloads](https://github.com/daniellaah/ObsidianCodingPractice/releases)
 - **Start scheduling an old problem.** Problems with only historical `backfill` entries appear under **Awaiting first schedule** in the library. The daily queue uses a new-problem slot for their first scheduled attempt.
 - **Rebuild review properties.** The plugin derives `last_practiced`, `next_review`, `review_interval`, `practice_count` and `practice_status` from `practice_log`. After correcting the history, run **Coding Practice: Rebuild properties from history** if a value needs refreshing.

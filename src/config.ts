@@ -1,5 +1,5 @@
 import { PRACTICE_SCOPES } from './problem-lists'
-import { MIX_POLICIES, NEW_POLICIES, REVIEW_POLICIES, type Limits } from './model'
+import { MIX_POLICIES, type Limits } from './model'
 
 export const fieldNames = ['problem_id', 'title', 'source', 'difficulty', 'patterns', 'subpatterns', 'companies', 'problem_sets',
   'practice_log', 'last_practiced', 'next_review', 'review_interval', 'practice_count', 'practice_status', 'suspended'] as const
@@ -41,9 +41,8 @@ const practiceDefaults = {
 export const legacyFolder = 'Job-Search/Coding/Problems'
 export const defaultSettings = {
   folder: 'Coding/Problems', fields: defaultFields, reviewLimit: 10, newLimit: 2,
-  practiceScope: 'all' as Limits['practiceScope'], selectionMode: 'separate' as Limits['selectionMode'],
-  newPolicy: 'subpattern' as Limits['newPolicy'], reviewPolicy: 'overdue' as Limits['reviewPolicy'],
-  mixPolicy: 'reviews-first' as Limits['mixPolicy'], reviewsPerNew: 2,
+  practiceScope: 'all' as Limits['practiceScope'],
+  mixPolicy: 'reviews-first' as Limits['mixPolicy'],
   stableDays: 30, language: 'auto' as 'auto' | 'zh' | 'en',
   practiceOverride: '',
 }
@@ -53,8 +52,8 @@ export function promptTemplate(settings: Settings, t: (en: string, zh: string) =
 }
 
 /** A daily-rule draft must never include unrelated plugin settings. */
-export function queueRules({ practiceScope, selectionMode, reviewLimit, newLimit, newPolicy, reviewPolicy, mixPolicy, reviewsPerNew }: Limits): Limits {
-  return { practiceScope, selectionMode, reviewLimit, newLimit, newPolicy, reviewPolicy, mixPolicy, reviewsPerNew }
+export function queueRules({ practiceScope, reviewLimit, newLimit, mixPolicy }: Limits): Limits {
+  return { practiceScope, reviewLimit, newLimit, mixPolicy }
 }
 
 export function sameRules(a: Limits, b: Limits) {
@@ -67,12 +66,7 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; prac
     if (saved[key] !== undefined) Object.assign(config, { [key]: saved[key] })
   }
   if (!PRACTICE_SCOPES.includes(config.practiceScope)) config.practiceScope = 'all'
-  if (config.selectionMode !== 'pattern') config.selectionMode = 'separate'
-  if (saved.newPolicy === undefined || !NEW_POLICIES.includes(saved.newPolicy)) config.newPolicy = saved.rotate === false ? 'library' : 'subpattern'
-  if (!REVIEW_POLICIES.includes(config.reviewPolicy)) config.reviewPolicy = defaultSettings.reviewPolicy
   if (!MIX_POLICIES.includes(config.mixPolicy)) config.mixPolicy = defaultSettings.mixPolicy
-  if (!Number.isInteger(config.reviewsPerNew) || config.reviewsPerNew < 1 || config.reviewsPerNew > 10)
-    config.reviewsPerNew = defaultSettings.reviewsPerNew
   // Explicitly saved templates keep their language, including when an old default is upgraded.
   if ([legacyPracticePrompt, previousPracticePrompt, previousDefaults.en].includes(saved.practiceOverride ?? '')) config.practiceOverride = practiceDefaults.en
   else if (saved.practiceOverride === previousDefaults.zh) config.practiceOverride = practiceDefaults.zh

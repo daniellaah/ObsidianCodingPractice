@@ -115,7 +115,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
     menu.showAtPosition({ x, y }, row.ownerDocument)
   }
   async function addRow(problem: Problem) {
-    if (await plugin.appendToQueue([problem.id])) new Notice(t('Added to practice queue · ', '已加入练习队列 · ') + displayTitle(problem))
+    if (await plugin.addToQueue(problem.id)) new Notice(t('Added to practice queue · ', '已加入练习队列 · ') + displayTitle(problem))
   }
   function rowAction(problem: Problem) {
     const status = unavailable.get(problem.id)
