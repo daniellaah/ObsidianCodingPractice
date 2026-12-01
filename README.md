@@ -42,7 +42,7 @@ Progress, activity and review dates come from valid entries in the mapped `pract
 
 ## Contributing
 
-Bug reports and feature requests are welcome. For development, use Node.js 24 and run `npm ci` followed by `npm run verify`. [Open an issue](https://github.com/daniellaah/ObsidianCodingPractice/issues/new/choose) · [Contributing guide](CONTRIBUTING.md)
+Bug reports and feature requests are welcome. For development, use Node.js 24 and run `npm ci` followed by `npm run verify`. [Open an issue](https://github.com/daniellaah/ObsidianCodingPractice/issues/new/choose) · [Contributing guide](CONTRIBUTING.md) · [Orca group workflow](docs/agent-workflow.md)
 
 ## Credits and license
 

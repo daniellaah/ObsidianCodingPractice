@@ -21,6 +21,9 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - run: git diff --exit-code -- styles.css
+      - name: Check Orca dispatch rules on macOS
+        if: runner.os == 'macOS'
+        run: python3 -B -m unittest discover -s .orca
       - name: Save verified plugin files
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7.0.2

@@ -1,18 +1,14 @@
-# Development guidelines
+# Coding Practice development
 
-## Build and deploy
+For interactive plugin changes, preserve the original checkout's local `codingpractice.vaultPath` before switching checkouts. Prefer a development vault. Build with `npm run build` (included in `npm run verify`). After explicit deployment authorization, for a merged plugin change, fetch the target branch and build the exact merge commit in a clean checkout. Deploy from that checkout with `npm run deploy -- "$vaultPath"`; pass the custom configuration folder as the second argument when configured. Deployment replaces the installed plugin files and may update the vault's `.gitignore`. If the target is missing, ask for the intended vault.
 
-Developers can set a local deployment target with `git config --local codingpractice.vaultPath "/absolute/path/to/vault"`. Prefer a development vault. Deployment overwrites `main.js`, `manifest.json`, and `styles.css` in the installed plugin directory and may update the vault's `.gitignore` if Git ignores the plugin's `data.json`.
+After an authorized deployment, open the target vault if needed, run `obsidian vault="<target vault name or ID>" plugin:reload id=coding-practice` and confirm reload. If the CLI fails, re-enable Coding Practice under **Settings → Community plugins** and confirm its settings return. Report deployment and reload separately. For unattended group work, use disposable test vaults; get explicit maintainer authorization before deploying to a daily vault, publishing a release or pushing a version tag. [Release checklist](CONTRIBUTING.md#prepare-a-version-pr)
 
-- Skip the build and deployment for documentation-only changes. For changes that affect the installed plugin, read `codingpractice.vaultPath` in the original checkout with `git config --local --get codingpractice.vaultPath`. Save the result as `vaultPath` before creating or switching to a temporary checkout.
-- After completing plugin changes, run `npm run build`. After merging a PR that affects the installed plugin, fetch the target branch and build the exact merge commit reported by GitHub. Use a clean temporary checkout for that build if the current checkout is at another commit or has local changes.
-- After a successful build, run `npm run deploy -- "$vaultPath"` from the checkout that produced the build, passing the saved path as one argument. If the vault uses a custom configuration folder, pass its name as the second argument, as described in [CONTRIBUTING.md](CONTRIBUTING.md). If the original checkout had no target configured, skip deployment and ask which vault to use.
-- After deployment succeeds, reload Coding Practice in that same vault. If Obsidian is closed, open the target vault first. Run `obsidian vault="<target vault name or ID>" plugin:reload id=coding-practice` and confirm the reload before reporting deployment complete.
-- If the CLI cannot reload the plugin, open **Settings → Community plugins** in the target vault, toggle **Coding Practice** off and on, and confirm it reappears in the settings sidebar. If reloading still fails, report that deployment succeeded and explain what prevented the reload.
-
-## Testing and Git
-
-- Keep routine changes in the working tree. A local build, deployment, or commit alone does not require tests.
-- When the user explicitly requests testing, run the tests they request.
-- Before pushing, run the relevant tests and push only after they pass. When preparing a pull request, run `npm run verify` as described in [CONTRIBUTING.md](CONTRIBUTING.md). Reuse a passing result if it covers the required checks for the exact version being pushed.
-- Commit or push only when the user explicitly requests that action for the current task. A commit-only request ends with the local commit. Each later commit or push requires a new request.
+<!-- obsidian-plugin-workflow -->
+Read and follow [the project group's workflow](docs/agent-workflow.md) before acting on assigned issues.
+Repository: `daniellaah/ObsidianCodingPractice`. Plugin: `coding-practice`. Use Node 24.
+Local verification: `npm run verify` and `git diff --exit-code -- styles.css`.
+Required PR checks: verify (ubuntu-latest), verify (macos-latest), verify (windows-latest).
+Upgrade acceptance: Exercise import, mapped practice_log, scheduling and settings in an empty vault and one with practice history.
+Dispatch and recovery: [.orca/README.md](.orca/README.md).
+<!-- /obsidian-plugin-workflow -->
