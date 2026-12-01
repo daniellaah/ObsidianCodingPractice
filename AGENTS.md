@@ -1,8 +1,10 @@
 # Coding Practice development
 
-For interactive plugin changes, preserve the original checkout's local `codingpractice.vaultPath` before switching checkouts. Prefer a development vault. Build with `npm run build` (included in `npm run verify`). After explicit deployment authorization, for a merged plugin change, fetch the target branch and build the exact merge commit in a clean checkout. Deploy from that checkout with `npm run deploy -- "$vaultPath"`; pass the custom configuration folder as the second argument when configured. Deployment replaces the installed plugin files and may update the vault's `.gitignore`. If the target is missing, ask for the intended vault.
+## Verification and delivery
 
-After an authorized deployment, open the target vault if needed, run `obsidian vault="<target vault name or ID>" plugin:reload id=coding-practice` and confirm reload. If the CLI fails, re-enable Coding Practice under **Settings → Community plugins** and confirm its settings return. Report deployment and reload separately. For unattended group work, use disposable test vaults; get explicit maintainer authorization before deploying to a daily vault, publishing a release or pushing a version tag. [Release checklist](CONTRIBUTING.md#prepare-a-version-pr)
+Use Node 24 and run `npm ci` in the clean candidate checkout. For group PRs, use the installed build queue to verify the issue branch and obtain the receipt for its exact head before pushing. The independent reviewer and all three CI checks must cover that head. Keep ordinary interactive commits and pushes within the maintainer's instructions for the current task.
+
+After every merge, the project manager hands the PR to development in the original project group. Development runs the host-installed `delivery.py` against the registered primary checkout and reports the PR, merge SHA, sync, deployment and reload results there. The project manager follows up until each has an outcome. Documentation and workflow-only changes end after sync. Follow the [post-merge delivery procedure](docs/agent-workflow.md#合并后的交付) and the [project-specific delivery settings](CONTRIBUTING.md#post-merge-delivery).
 
 <!-- obsidian-plugin-workflow -->
 Read and follow [the project group's workflow](docs/agent-workflow.md) before acting on assigned issues.

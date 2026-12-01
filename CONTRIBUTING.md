@@ -4,7 +4,15 @@ Use a short-lived branch and open a pull request against `main`. For ordinary co
 
 Use Node.js 24. Run `npm ci` and `npm run verify` locally. The PR checks run the same verification on Linux, macOS and Windows. The Linux job also attaches the three installable plugin files to the workflow run. Check that the generated stylesheet matches the committed file with `git diff --exit-code -- styles.css`. For group PRs, the project manager also verifies the independent review and local verification on the latest head before merging.
 
-For an authorized local installation, deploy the verified build with `npm run deploy -- "<vault path>"`. For a vault with a custom configuration folder, pass its name as the second argument, for example `npm run deploy -- "<vault path>" .obsidian-work`.
+## Post-merge delivery
+
+This repo uses [shared workflow commit `3dd04d2f31ac77df708550419479fcde78966298`](https://github.com/daniellaah/obsidian-plugin-workflow/commit/3dd04d2f31ac77df708550419479fcde78966298). During host setup after merge, use that version's `host.py install-delivery <checkout> --primary <primary-checkout>` with the repository's rendered profile.
+
+After each merge, the project manager assigns the merged PR to development in the original project group. Development runs the host-installed `delivery.py <primary-checkout> <PR-number>`. It fetches the target branch and fast-forwards a clean checkout on the correct branch. If local changes or divergent commits prevent sync, preserve them and report the reason. Documentation and workflow-only PRs finish after sync.
+
+For a plugin change, obtain the maintainer's deployment authorization for that PR, confirm the target vault and plugin ID, and pass the group message reference with `--authorization`. Start within the project's night-idle window or the issue-specific start window. The delivery program builds the actual merge commit in a clean checkout with the Node 24 and npm selected at installation. It invokes this project's `npm run deploy` using the primary checkout's local `codingpractice.vaultPath` and optional `orca.vaultConfigDir`. Deployment replaces the installed plugin files and may update the vault's Git ignore rules. If newer plugin changes have landed, the project manager checks the intended version first.
+
+The program checks the vault connected to the Obsidian CLI, confirms `plugin:reload` and checks for `coding-practice` in the community list from `plugins:enabled`. After a successful deployment and failed reload, retry the same command to resume at reload. Development reports the PR, merge SHA and outcomes for sync, deployment and reload in the original group. The project manager follows up on pending steps. Keep personal preferences, vault names, paths, notes and raw output on the host. Daily-vault deployment, release publication and pushing a version tag each require separate maintainer authorization.
 
 ## Prepare a version PR
 
@@ -14,7 +22,7 @@ For an authorized local installation, deploy the verified build with `npm run de
 
 ## Publish and verify the update
 
-1. With maintainer approval for publication, after the version PR is merged, tag its merge commit with the exact manifest version. For example, use `git tag 0.6.2 <merged-commit>` followed by `git push origin 0.6.2`.
+1. After the version PR merges, obtain separate maintainer authorization for the tag push and release publication, then tag its merge commit with the exact manifest version. For example, use `git tag 0.6.2 <merged-commit>` followed by `git push origin 0.6.2`.
 2. The release workflow verifies the tagged source on all three operating systems. It uploads the Linux build's `main.js`, `manifest.json` and `styles.css` to a draft GitHub Release, compares the attachment digests with the verified files and publishes the release. If a job is interrupted, retry it from the Actions run. An already published release is checked by digest.
 3. Check the new version and automated review on the existing Obsidian community listing. Allow time for the desktop index to sync. In a test vault with the previous release installed and a rated problem, open **Settings → Community plugins**, check for updates and update Coding Practice. Confirm the installed version, reopen Coding Practice and check the problem's note body, rating history and queue settings. [Community listing](https://community.obsidian.md/plugins/coding-practice)
 
