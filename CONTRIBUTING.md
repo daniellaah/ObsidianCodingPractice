@@ -6,7 +6,9 @@ Use Node.js 24. Run `npm ci` and `npm run verify` locally. The PR checks run the
 
 ## Post-merge delivery
 
-This repo uses [shared workflow commit `3dd04d2f31ac77df708550419479fcde78966298`](https://github.com/daniellaah/obsidian-plugin-workflow/commit/3dd04d2f31ac77df708550419479fcde78966298). During host setup after merge, use that version's `host.py install-delivery <checkout> --primary <primary-checkout>` with the repository's rendered profile.
+After merge, use the maintainer-provided local installer for template version `f9da64ffa86d5ab8a8e718690890958c45fc5e24`. The matching delivery program and its lock file are recorded in [this repository's delivery commit](https://github.com/daniellaah/ObsidianCodingPractice/commit/23f5f581e640d5ba676408fd45011ac83b14d541).
+
+Run `host.py install-delivery <checkout> --primary <primary-checkout>` with a checkout of this repository's merged version as `<checkout>` and the registered primary checkout as `<primary-checkout>`. The installer installs `.orca/delivery.py` from the merged checkout and records the local Node 24 and npm paths for unattended delivery.
 
 After each merge, the project manager assigns the merged PR to development in the original project group. Development runs the host-installed `delivery.py <primary-checkout> <PR-number>`. It fetches the target branch and fast-forwards a clean checkout on the correct branch. If local changes or divergent commits prevent sync, preserve them and report the reason. Documentation and workflow-only PRs finish after sync.
 
