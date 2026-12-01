@@ -67,12 +67,12 @@ class BotQueueTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Node 24"):
                 q.tested(29, token, q.STORE)
         self.assertFalse(receipt.exists())
-        with patch.object(q.subprocess, "check_output", side_effect=[*clean_commit, "24"]), \
+        with patch.object(q.subprocess, "check_output", side_effect=[*clean_commit, "24", sha, b"src/plugin.ts\0", "v24.0.0"]), \
              patch.object(q.subprocess, "run", side_effect=[None, subprocess.CalledProcessError(1, "git")]):
             with self.assertRaises(subprocess.CalledProcessError):
                 q.tested(29, token, q.STORE)
         self.assertFalse(receipt.exists())
-        with patch.object(q.subprocess, "check_output", side_effect=[*clean_commit, "24", sha, ""]), \
+        with patch.object(q.subprocess, "check_output", side_effect=[*clean_commit, "24", sha, b"src/plugin.ts\0", "v24.0.0", sha, ""]), \
              patch.object(q.subprocess, "run") as run:
             q.tested(29, token, q.STORE)
         self.assertEqual([call.args[0] for call in run.call_args_list],
