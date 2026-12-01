@@ -33,7 +33,7 @@ def save(path, data):
 
 
 def affects_plugin(path):
-    if path.startswith(("docs/", ".github/ISSUE_TEMPLATE/", ".orca/")):
+    if path.startswith(("docs/", ".github/ISSUE_TEMPLATE/", ".github/workflows/", ".orca/")):
         return False
     if path == ".github/pull_request_template.md":
         return False

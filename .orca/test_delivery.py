@@ -79,6 +79,16 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(self.git(self.root,"rev-parse","HEAD"),sha)
         self.target.assert_not_called()
 
+    def test_ci_workflow_only_syncs_without_deployment_authorization(self):
+        workflow = ".github/workflows/check.yml"
+        (self.source/workflow).parent.mkdir(parents=True)
+        sha = self.change(workflow, "name: Check plugin\n")
+        receipt = self.deliver()
+        self.assertEqual(self.git(self.root, "rev-parse", "HEAD"), sha)
+        self.assertIn("已同步", receipt["sync"])
+        self.assertIn("无需部署", receipt["deployment"])
+        self.target.assert_not_called()
+
     def test_requires_authorization_and_window(self):
         self.assertIn("等待本项部署授权",self.deliver()["deployment"])
         self.target.assert_not_called()
