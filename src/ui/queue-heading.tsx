@@ -6,11 +6,13 @@ export function QueueHeading({ t, pending, done, skipped, expanded, queueId, tog
   t: Translate; pending: number; done: number; skipped: number; expanded: boolean; queueId: string; toggle: () => void
 }) {
   const total = done + pending + skipped
+  const backLabel = expanded ? t('Back to practice', '返回练习') : undefined
   return <>
     <div className="cp-rail-head">
-      <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done}/{total}{skipped > 0 && t(' · Skipped ' + skipped, ' · 已跳过 ' + skipped)}</span>
-      <Button variant="ghost" className="cp-queue-toggle" aria-expanded={expanded} aria-controls={queueId} onClick={toggle}>
-        {expanded ? <><ArrowLeft/>{t('Back to practice', '返回练习')}</> : <><ListTodo/>{t('Practice queue', '练习队列')}</>}
+      {!expanded && <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done}/{total}{skipped > 0 && t(' · Skipped ' + skipped, ' · 已跳过 ' + skipped)}</span>}
+      <Button variant="ghost" className="cp-queue-toggle" aria-label={backLabel} title={backLabel}
+        aria-expanded={expanded} aria-controls={queueId} onClick={toggle}>
+        {expanded ? <ArrowLeft aria-hidden="true"/> : <><ListTodo/>{t('Practice queue', '练习队列')}</>}
       </Button>
     </div>
     <Progress value={total ? done * 100 / total : 0} aria-label={t('Daily progress', '今日进度')} aria-valuetext={t(done + ' of ' + total + ' done', '已完成 ' + done + ' / ' + total)}/>
