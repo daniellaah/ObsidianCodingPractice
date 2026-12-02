@@ -388,8 +388,14 @@
 .cp-card-source svg { color: var(--interactive-accent); width: 20px; height: 20px; }
 .cp-card-source span { border-inline-start: 1px solid var(--cp-rule); padding-inline-start: 10px; font: var(--font-ui-smaller) var(--font-monospace); }
 .cp-card-face .cp-title { margin: 14px 0 24px; font-size: clamp(1.8rem, 5cqw, 2.875rem); line-height: 1.14; letter-spacing: -.035em; text-wrap: balance; }
+.cp-card-face > .cp-title { user-select: text; }
+.cp-linked-title { display: flex; align-items: baseline; gap: 6px; }
+.cp-linked-title .cp-title { min-width: 0; }
+.cp-linked-title a { color: inherit; text-decoration: none; }
+.cp-linked-title a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .12em; }
 .cp-card-face .cp-toolbar { gap: 8px; }
 .cp-card-face .cp-button { min-height: 38px; padding-inline: 14px; }
+.cp-linked-title .cp-button { flex: none; padding-inline: 6px; color: var(--text-muted); }
 .cp-ui .cp-card-primary { text-decoration: none; }
 .cp-detail .cp-rating-bar {
   margin-inline: clamp(12px, 2.4cqw, 28px);
