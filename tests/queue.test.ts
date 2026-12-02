@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '../src/config'
-import { orderedPending, parseProblem, practiceStatus, review, type Problem } from '../src/model'
-import { planQueue, queueOverview, unavailableProblems, type Skip } from '../src/queue'
+import { orderedPending, parseLog, parseProblem, practiceStatus, review, type Problem } from '../src/model'
+import { planQueue, queueOverview, readQueue, unavailableProblems, type Skip } from '../src/queue'
 
 function note(n: number, parent: string, names: string[], date = '', suspended = false) {
   const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: 'Problem ' + n,
@@ -104,4 +104,62 @@ it('counts the active scope’s outstanding reviews including manual slots and i
   expect(overview.remainingDue).toHaveLength(6)
   expect(overview.remainingDue).toContain(library[0])
   expect(overview.remainingDue).not.toContain(library[5])
+})
+
+describe('completed queue order', () => {
+  const day = '2026-11-28'
+  function rated(number: number, entries: string[]) {
+    return { ...note(number, 'Array', []), attempts: parseLog(entries) }
+  }
+  function queueFor(problems: Problem[]) {
+    return { day, folder: 'Problems', rows: problems.map(p => ({ id: p.id, kind: 'fresh' as const })) }
+  }
+
+  it('uses the latest scheduled time today and recalculates after ratings and undo', () => {
+    const a = rated(1, [day + ' 09:10 good'])
+    const b = rated(2, [day + ' 10:20 easy', day + ' 23:00 easy backfill', '2026-11-27 23:55 hard'])
+    const outside = rated(3, [day + ' 12:00 good'])
+    const library = [a, b, outside]
+    const queue = queueFor([a, b])
+    const done = () => readQueue(library, queue).plan.done.map(p => p.id)
+
+    expect(done()).toEqual([b.id, a.id])
+    a.attempts.unshift(...parseLog([day + ' 11:45 easy']))
+    expect(done()).toEqual([a.id, b.id])
+    a.attempts.shift()
+    expect(done()).toEqual([b.id, a.id])
+    a.attempts.pop()
+    expect(done()).toEqual([b.id])
+    expect(readQueue(library, queue).plan.fresh).toEqual([a])
+  })
+
+  it('breaks tied minutes by ID even when some LeetCode IDs have no number', () => {
+    const library = [['leetcode:1', 'Zulu'], ['leetcode:2', 'Alpha'], ['leetcode:slug-question', 'Mike']].map(([id, title]) => {
+      const problem = parseProblem(title + '.md', { problem_id: id, title, practice_log: [day + ' 10:20 good'] })
+      if (typeof problem === 'string') throw new Error(problem)
+      return problem
+    })
+    const [zulu, alpha, mike] = library
+    const queue = queueFor(library)
+    for (const input of [library, [mike, zulu, alpha], [alpha, mike, zulu]]) {
+      expect(readQueue(input, queue).plan.done.map(p => p.id)).toEqual([zulu.id, alpha.id, mike.id])
+    }
+  })
+
+  it('orders tied minutes and untimed completions consistently without modifying the inputs', () => {
+    const a = rated(1, [day + ' good'])
+    const b = rated(2, [day + ' 10:20 easy', day + ' good'])
+    const c = rated(3, [day + ' 10:20 hard'])
+    const d = rated(4, [day + ' easy'])
+    const e = rated(5, [day + ' 00:00 again'])
+    const library = [d, c, e, b, a]
+    const queue = queueFor(library)
+    const before = JSON.stringify({ library, queue })
+    const expected = [b.id, c.id, e.id, a.id, d.id]
+
+    expect(readQueue(library, queue).plan.done.map(p => p.id)).toEqual(expected)
+    expect(JSON.stringify({ library, queue })).toBe(before)
+    const reopened = structuredClone(library).reverse()
+    expect(readQueue(reopened, structuredClone(queue)).plan.done.map(p => p.id)).toEqual(expected)
+  })
 })

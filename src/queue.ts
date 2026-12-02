@@ -50,12 +50,23 @@ export function startQueue(library: Problem[], added: Added[], day: string, fold
   return { day, folder, rows: [...ids].flatMap(id => rows.get(id) ?? []) }
 }
 
+function latestCompletionTime(problem: Problem, day: string) {
+  let latest = ''
+  for (const attempt of problem.attempts) {
+    if (attempt.scheduled && attempt.date === day && attempt.time && attempt.time > latest) latest = attempt.time
+  }
+  return latest
+}
+
 /** Resolve saved IDs against live notes. Ratings and availability affect only their own rows. */
 export function readQueue(library: Problem[], queue: DayQueue) {
   const byId = new Map(library.map(p => [p.id, p]))
   const ratedToday = library.filter(p => p.attempts.some(a => a.scheduled && a.date === queue.day))
   const assigned = new Set(queue.rows.map(row => row.id))
   const done = ratedToday.filter(p => assigned.has(p.id))
+    .map(problem => ({ problem, time: latestCompletionTime(problem, queue.day) }))
+    .sort((a, b) => b.time.localeCompare(a.time) || a.problem.id.localeCompare(b.problem.id, 'en'))
+    .map(entry => entry.problem)
   const completed = new Set(done.map(p => p.id))
   const automaticOrder: string[] = []
   const plan: Today = { due: [], fresh: [], manual: [], done, automaticOrder }
