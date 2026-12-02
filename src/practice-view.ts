@@ -1,4 +1,4 @@
-import { ItemView, Menu, setIcon, type ViewStateResult, type WorkspaceLeaf } from 'obsidian'
+import { ItemView, Menu, Platform, setIcon, type ViewStateResult, type WorkspaceLeaf } from 'obsidian'
 import { createPortal } from 'react-dom'
 import { createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -34,7 +34,9 @@ export class PracticeView extends ItemView {
   private receiptText!: HTMLElement
   private headerRoot?: Root
   private emptyQueueCard?: HTMLElement
+  private wide = false
   private queueExpanded = false
+  private get drawerOpen() { return this.queueExpanded && !this.wide }
 
   constructor(leaf: WorkspaceLeaf, private plugin: CodingPlugin) { super(leaf) }
 
@@ -58,13 +60,18 @@ export class PracticeView extends ItemView {
     this.list.hidden = true
     const backdrop = desk.createDiv({ cls: 'cp-queue-backdrop', attr: { 'aria-hidden': 'true' } })
     this.registerDomEvent(backdrop, 'click', () => this.closeQueue())
-    const pane = desk.createDiv({ cls: 'cp-pane' })
+    const cardColumn = desk.createDiv({ cls: 'cp-card-column' })
+    const pane = cardColumn.createDiv({ cls: 'cp-pane' })
     this.currentEl = pane.createEl('section', { cls: 'cp-detail', attr: { tabindex: '-1' } })
-    this.feedback = desk.createDiv({ cls: 'cp-card-feedback' })
+    this.feedback = cardColumn.createDiv({ cls: 'cp-card-feedback' })
     setIcon(this.feedback.createSpan(), 'check')
     this.receiptText = this.feedback.createSpan({attr: {role: 'status'}})
     this.detailRoot = createRoot(this.currentEl)
     this.registerDomEvent(root, 'keydown', event => this.keys(event))
+    const observer = new ResizeObserver(() => this.syncQueueLayout())
+    observer.observe(root)
+    this.register(() => observer.disconnect())
+    this.syncQueueLayout()
     this.render()
   }
 
@@ -133,7 +140,8 @@ export class PracticeView extends ItemView {
 
   showTab(tab: PracticeTab) {
     this.tab = tab
-    this.setQueueExpanded(false)
+    this.syncQueueLayout()
+    if (this.drawerOpen) this.setQueueExpanded(false)
     if (tab === 'practice') {
       this.render()
     } else this.renderShell()
@@ -147,38 +155,60 @@ export class PracticeView extends ItemView {
       this.contentEl.querySelector<HTMLElement>('.cp-navigation [aria-selected="true"]')?.focus()
       return
     }
-    const visible = this.list.getClientRects().length > 0
-    const target = visible ? this.list : this.currentEl
+    const target = this.drawerOpen ? this.list : this.currentEl
     if (target) target.focus({ preventScroll: true })
     else this.contentEl.focus({ preventScroll: true })
   }
 
+  syncQueueLayout() {
+    if (!this.list || !this.contentEl.clientWidth) return
+    const wide = !Platform.isMobile && this.contentEl.getBoundingClientRect().width >= 600
+    const open = wide ? !this.plugin.queueColumnHidden : !this.wide && this.queueExpanded
+    if (this.wide === wide && this.queueExpanded === open) return
+    const focusInList = this.list.contains(this.contentEl.ownerDocument.activeElement)
+    this.wide = wide
+    this.setQueueExpanded(open)
+    if (!open && focusInList) this.focusToggle()
+  }
+
+  private focusToggle() { this.desk.querySelector<HTMLElement>('.cp-queue-toggle')?.focus() }
+
   private setQueueExpanded(open: boolean) {
-    if (open && !this.queueExpanded) {
+    if (open && !this.wide && !this.queueExpanded) {
       const completed = this.list.querySelector<HTMLDetailsElement>('.cp-completed')
       if (completed) completed.open = false
     }
     this.queueExpanded = open
     this.list.hidden = !open
-    this.currentEl.inert = open
-    this.feedback.inert = open
-    this.desk.toggleClass('cp-queue-expanded', open)
+    this.currentEl.inert = this.drawerOpen
+    this.feedback.inert = this.drawerOpen
+    this.list.tabIndex = this.wide ? -1 : 0
+    if (this.wide && open) this.list.setAttribute('aria-labelledby', this.list.id + '-heading')
+    else this.list.removeAttribute('aria-labelledby')
+    this.desk.toggleClass('cp-queue-expanded', this.drawerOpen)
+    this.desk.toggleClass('cp-queue-column', this.wide && open)
+    if (!this.plugin.ready) return
     this.renderHeading()
     this.renderCurrent()
   }
 
   private closeQueue() {
     this.setQueueExpanded(false)
-    this.desk.querySelector<HTMLElement>('.cp-queue-toggle')?.focus()
+    this.focusToggle()
   }
 
   private renderHeading() {
     const { plan, skipped } = this.plugin.today()
     this.headerRoot?.render(createElement(QueueHeading, {
       t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
-      expanded: this.queueExpanded,
+      expanded: this.queueExpanded, column: this.wide && this.queueExpanded,
       queueId: this.list.id, toggle: () => {
-        if (this.queueExpanded) return this.closeQueue()
+        if (this.wide) {
+          this.plugin.setQueueColumnHidden(this.queueExpanded)
+          this.focusToggle()
+          return
+        }
+        if (this.drawerOpen) return this.closeQueue()
         this.setQueueExpanded(true)
         const target = this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
           ?? this.list.querySelector<HTMLElement>('.cp-queue .cp-line-select')
@@ -213,21 +243,29 @@ export class PracticeView extends ItemView {
       this.selectedId = (remaining.find(item => item.id === successor?.id) ?? remaining[0])?.id ?? ''
       this.plugin.rememberSelection(this.selectedId)
       this.render()
-      if (this.isPracticeTab() && this.contentEl.ownerDocument.hasFocus()) this.focusQueue()
+      if (this.isPracticeTab() && this.contentEl.ownerDocument.hasFocus()) {
+        const target = this.wide && this.queueExpanded
+          ? this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
+            ?? this.currentEl.querySelector<HTMLElement>('.cp-session-end .cp-extra-practice, .cp-session-end [data-variant=default]')
+          : null
+        if (target) target.focus()
+        else this.focusQueue()
+      }
       return true
     } finally {
       this.submitting = false
     }
   }
 
-  choose(p: Problem) {
+  choose(p: Problem, fromRow = false) {
     this.selectedId = p.id
     this.plugin.rememberSelection(this.plugin.pending().some(item => item.id === p.id) ? p.id : '')
     this.app.workspace.requestSaveLayout()
     this.plugin.renderCurrent()
-    const row = this.list.querySelector('[aria-current="true"]')
-    if (this.queueExpanded) this.setQueueExpanded(false)
-    this.focusQueue()
+    const row = this.list.querySelector<HTMLElement>('[aria-current="true"]')
+    if (this.drawerOpen) this.setQueueExpanded(false)
+    if (fromRow && !this.list.hidden && row) row.focus()
+    else this.focusQueue()
     if (!this.list.hidden) row?.scrollIntoView({ block: 'nearest' })
   }
 
@@ -235,7 +273,7 @@ export class PracticeView extends ItemView {
     if (!this.currentEl) return
     if (this.feedback) this.renderFeedback()
     const p = this.currentProblem()
-    const emptyTarget = this.queueExpanded && this.emptyQueueCard
+    const emptyTarget = this.drawerOpen && this.emptyQueueCard
     if (p && !emptyTarget) {
       this.detailRoot?.render(this.drawProblem(p))
     } else {
@@ -243,7 +281,8 @@ export class PracticeView extends ItemView {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
         showSkipped: () => {
-          this.setQueueExpanded(true)
+          if (this.wide) this.plugin.setQueueColumnHidden(false)
+          else this.setQueueExpanded(true)
           const group = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')
           if (group) { group.open = true; group.querySelector('button')?.focus() }
         },
@@ -315,14 +354,17 @@ export class PracticeView extends ItemView {
     const target = event.target as HTMLElement
     if (target.closest('input, textarea, select, [role=menu], [role=tablist], [contenteditable=true]')) return
     if (event.key === 'Escape' && this.queueExpanded) {
-      this.closeQueue()
+      if (this.drawerOpen) this.closeQueue()
+      else if (this.list.contains(target)) this.currentEl.focus()
+      else return
       event.preventDefault()
       return
     }
-    if (this.queueExpanded) {
-      if (!this.list.contains(target)) return
-      const key = event.key.toLowerCase()
-      if (!['j', 'k', 'arrowdown', 'arrowup'].includes(key)) return
+    const key = event.key.toLowerCase()
+    const rowKey = ['j', 'k', 'arrowdown', 'arrowup'].includes(key)
+    if (!event.altKey && target.closest('[aria-haspopup=menu]') && (key === 'arrowdown' || key === 'enter' || key === ' ')) return
+    if (this.drawerOpen || (rowKey && target.closest('.cp-line'))) {
+      if (!this.list.contains(target) || !rowKey) return
       const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-queue .cp-line-select, .cp-completed[open] .cp-line-select')]
       const current = target.closest('.cp-line')?.querySelector<HTMLButtonElement>('.cp-line-select')
         ?? rows.find(row => row.getAttribute('aria-current') === 'true')
@@ -330,7 +372,7 @@ export class PracticeView extends ItemView {
       const delta = key === 'j' || key === 'arrowdown' ? 1 : -1
       const next = rows[index < 0 ? 0 : index + delta]
       if (event.altKey) {
-        if (current && next && (key === 'arrowup' || key === 'arrowdown'))
+        if (current?.closest('.cp-queue') && next?.closest('.cp-queue') && (key === 'arrowup' || key === 'arrowdown'))
           this.plugin.run(() => this.plugin.move(current.dataset.id!, next.dataset.id!))
       } else next?.focus()
       event.preventDefault()
@@ -340,8 +382,6 @@ export class PracticeView extends ItemView {
     const items = [...pending, ...this.plugin.today().plan.done]
     const p = this.currentProblem()
     const index = items.findIndex(item => item.path === p?.path)
-    const key = event.key.toLowerCase()
-    if (target.closest('[aria-haspopup=menu]') && (key === 'arrowdown' || key === 'enter' || key === ' ')) return
     if (event.altKey) {
       if (key !== 'arrowup' && key !== 'arrowdown') return
       const to = index + (key === 'arrowup' ? -1 : 1)
@@ -371,7 +411,7 @@ export class PracticeView extends ItemView {
       if (difficulty) meta.createSpan({ cls: 'cp-badge cp-difficulty cp-difficulty-' + p.difficulty.toLowerCase(), text: difficulty })
       if (reason) meta.createSpan({ cls: 'cp-reason', text: reason })
     }
-    select.onclick = () => this.choose(p)
+    select.onclick = () => this.choose(p, true)
     const menu = (event: MouseEvent) => this.problemMenu(event, p, tab => this.revealNote(p, tab))
     row.oncontextmenu = menu
     const more = row.createEl('button', { cls: 'cp-row-more', attr: { 'aria-label': this.plugin.t('Actions for ', '题目操作 · ') + displayTitle(p), 'aria-haspopup': 'menu' } })
