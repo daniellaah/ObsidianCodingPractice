@@ -436,7 +436,6 @@
 .cp-card-feedback[hidden] { display: none; }
 .cp-card-feedback [role="status"] { min-width: 0; overflow-wrap: anywhere; }
 .cp-card-feedback > span:first-child { display: inline-flex; color: var(--interactive-accent); }
-.cp-card-feedback .cp-button { margin-inline-start: auto; }
 .cp-queue-tools {
   position: sticky;
   top: 0;
