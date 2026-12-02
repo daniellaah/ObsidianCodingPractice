@@ -2,11 +2,11 @@ import { ArrowLeft, BookOpenCheck, CircleCheck, ListTodo, Plus } from 'lucide-re
 import { Button, Progress } from './controls'
 import type { Translate } from '../strings'
 
-export function QueueHeading({ t, pending, done, skipped, expanded, queueId, toggle }: {
-  t: Translate; pending: number; done: number; skipped: number; expanded: boolean; queueId: string; toggle: () => void
+export function QueueHeading({ t, pending, done, skipped, expanded, column, queueId, toggle }: {
+  t: Translate; pending: number; done: number; skipped: number; expanded: boolean; column: boolean; queueId: string; toggle: () => void
 }) {
   const total = done + pending + skipped
-  const backLabel = expanded ? t('Close practice queue', '关闭练习队列') : undefined
+  const backLabel = column ? t('Hide practice queue', '隐藏练习队列') : expanded ? t('Close practice queue', '关闭练习队列') : undefined
   return <>
     <div className="cp-rail-head">
       {!expanded && <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done}/{total}{skipped > 0 && t(' · Skipped ' + skipped, ' · 已跳过 ' + skipped)}</span>}
@@ -14,6 +14,7 @@ export function QueueHeading({ t, pending, done, skipped, expanded, queueId, tog
         aria-expanded={expanded} aria-controls={queueId} onClick={toggle}>
         {expanded ? <ArrowLeft aria-hidden="true"/> : <><ListTodo/>{t('Practice queue', '练习队列')}</>}
       </Button>
+      {column && <h2 id={queueId + '-heading'}>{t('Practice queue', '练习队列')}</h2>}
     </div>
     <Progress value={total ? done * 100 / total : 0} aria-label={t('Daily progress', '今日进度')} aria-valuetext={t(done + ' of ' + total + ' done', '已完成 ' + done + ' / ' + total)}/>
   </>
