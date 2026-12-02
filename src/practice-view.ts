@@ -453,14 +453,13 @@ export class PracticeView extends ItemView {
       done.createEl('summary', { text: t('Done', '已完成') + ' · ' + finished })
       for (const p of plan.done) this.queueRow(done, p, undefined, true)
     }
-    if (dueCount) {
+    if (remainingDue.length > 0) {
       const group = this.list.createEl('details', { cls: 'cp-backlog' })
       group.open = backlogOpen
       const remaining = remainingDue.length, scheduled = dueCount - remaining
       group.createEl('summary', { text: t(
         'Due in this scope ' + dueCount + ' · Queued ' + scheduled + ' · Remaining ' + remaining,
         '当前范围到期 ' + dueCount + ' · 已安排 ' + scheduled + ' · 其余 ' + remaining) })
-      if (!remaining) group.createEl('p', { text: t('All due reviews are in today’s queue.', '到期题均已排入今日队列。') })
       const skippedIds = new Set(skipped.map(item => item.id))
       for (const problem of remainingDue) {
         const row = group.createDiv({ cls: 'cp-restorable' })
