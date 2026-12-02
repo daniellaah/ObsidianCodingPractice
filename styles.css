@@ -509,10 +509,6 @@
 }
 .cp-library th:last-child { padding: 8px; }
 .cp-library .cp-row-action { white-space: normal; }
-.cp-rating-guide { margin-bottom: 6px; }
-.cp-rating-guide dl { margin-block: 4px 12px; }
-.cp-rating-guide dt { font-weight: bold; }
-.cp-rating-guide dd { margin: 0 0 4px; }
 .cp-rated-today { margin: 0 0 6px; }
 .cp-rate small { color: inherit; white-space: nowrap; }
 .cp-pick-preview { margin-top: 12px; max-height: 28vh; overflow: auto; }
