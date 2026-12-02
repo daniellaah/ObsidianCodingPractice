@@ -111,7 +111,7 @@ export default class CodingPlugin extends Plugin {
     })
   }
 
-  override onunload() { this.generation++; this.indexedFolder = undefined; this.refresh.cancel() }
+  override onunload() { this.invalidateIndex(); this.refresh.cancel() }
 
   openSettings() {
     // Obsidian exposes the settings window on the desktop App at runtime.
@@ -291,10 +291,15 @@ export default class CodingPlugin extends Plugin {
     }
   }
 
-  private async index() {
-    const generation = ++this.generation
-    const folder = this.folder
+  private invalidateIndex() {
     this.indexedFolder = undefined
+    this.snapshot = undefined
+    return ++this.generation
+  }
+
+  private async index() {
+    const generation = this.invalidateIndex()
+    const folder = this.folder
     this.views().forEach(view => view.render())
     this.identities = new IdentityIndex()
     this.byPath.clear()
@@ -394,6 +399,8 @@ export default class CodingPlugin extends Plugin {
   }
 
   async settingsChanged(index: boolean, rebuild: boolean) {
+    // Cancel outstanding reads before the settings write yields to metadata events or another switch.
+    if (index) this.invalidateIndex()
     await this.persist()
     if (index) await this.index()
     else if (this.day() !== this.lastDay) await this.rollover()
