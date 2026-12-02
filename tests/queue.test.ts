@@ -133,6 +133,19 @@ describe('completed queue order', () => {
     expect(readQueue(library, queue).plan.fresh).toEqual([a])
   })
 
+  it('breaks tied minutes by ID even when some LeetCode IDs have no number', () => {
+    const library = [['leetcode:1', 'Zulu'], ['leetcode:2', 'Alpha'], ['leetcode:slug-question', 'Mike']].map(([id, title]) => {
+      const problem = parseProblem(title + '.md', { problem_id: id, title, practice_log: [day + ' 10:20 good'] })
+      if (typeof problem === 'string') throw new Error(problem)
+      return problem
+    })
+    const [zulu, alpha, mike] = library
+    const queue = queueFor(library)
+    for (const input of [library, [mike, zulu, alpha], [alpha, mike, zulu]]) {
+      expect(readQueue(input, queue).plan.done.map(p => p.id)).toEqual([zulu.id, alpha.id, mike.id])
+    }
+  })
+
   it('orders tied minutes and untimed completions consistently without modifying the inputs', () => {
     const a = rated(1, [day + ' good'])
     const b = rated(2, [day + ' 10:20 easy', day + ' good'])

@@ -1,5 +1,5 @@
 import { inList } from './problem-lists'
-import { review, dailyPlan, libraryOrder, orderedPending, type Added, type Limits, type SkipKind, type Problem, type Today } from './model'
+import { review, dailyPlan, orderedPending, type Added, type Limits, type SkipKind, type Problem, type Today } from './model'
 
 export type Skip = { id: string; on: string; kind: SkipKind }
 
@@ -65,7 +65,7 @@ export function readQueue(library: Problem[], queue: DayQueue) {
   const assigned = new Set(queue.rows.map(row => row.id))
   const done = ratedToday.filter(p => assigned.has(p.id))
     .map(problem => ({ problem, time: latestCompletionTime(problem, queue.day) }))
-    .sort((a, b) => b.time.localeCompare(a.time) || libraryOrder(a.problem, b.problem) || a.problem.id.localeCompare(b.problem.id))
+    .sort((a, b) => b.time.localeCompare(a.time) || a.problem.id.localeCompare(b.problem.id, 'en'))
     .map(entry => entry.problem)
   const completed = new Set(done.map(p => p.id))
   const automaticOrder: string[] = []
