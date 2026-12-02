@@ -1,6 +1,6 @@
 import { LISTS } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
-import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, validFields, type Settings } from './config'
+import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, type Settings } from './config'
 import { practicePrompt } from './notes'
 import type { Translate } from './strings'
 import type CodingPlugin from './main'
@@ -282,14 +282,16 @@ export class PracticeSettings extends PluginSettingTab {
       input.setValue(s.fields[field])
       input.inputEl.onblur = () => {
         const value = input.getValue().trim()
-        if (value === s.fields[field]) return
-        const fields = { ...s.fields, [field]: value }
-        if (!validFields(fields)) {
-          issue(input.inputEl, t('Use a distinct property name for each field.', '每个字段需要单独的有效属性名。'), s.fields[field])
-          return
-        }
-        s.fields = fields
-        save(true)
+        this.plugin.run(async () => {
+          try {
+            const valid = await this.plugin.saveFieldMapping(field, value)
+            if (!valid && input.inputEl.isConnected && input.getValue().trim() === value)
+              issue(input.inputEl, t('Use a distinct property name for each field.', '每个字段需要单独的有效属性名。'), s.fields[field])
+          } catch (error) {
+            if (input.getValue().trim() === value) input.setValue(s.fields[field])
+            throw error
+          }
+        })
       }
     })))
     definitions.push({ type: 'page', name: t('Advanced · note property mappings', '高级 · 笔记属性映射'), items: mappings })

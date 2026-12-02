@@ -207,21 +207,61 @@ it('waits for the selected folder’s index before saving its daily queue', asyn
   expect(pendingIds()).toEqual(['custom:first'])
 })
 
-it('keeps the pending queue usable when a same-folder mapping change fails to save', async () => {
-  const v = fixture({ folder: 'A' })
-  v.put('A/first.md', note('problem_id: custom:first\n'))
+it.each([false, true])('keeps the rating and completed problem after restart (mapping save succeeds: %s)', async succeeds => {
+  const v = fixture({ folder: 'A' }), path = 'A/first.md'
+  v.put(path, note('problem_id: custom:first\nratings: ["2020-01-01 good"]\n'))
   const plugin = await v.start()
-  const pending = plugin.pending()
-  expect(pending.map(p => p.id)).toEqual(['custom:first'])
+  const [problem] = plugin.pending()
+  expect(problem.id).toBe('custom:first')
 
-  plugin.config.fields = { ...plugin.config.fields, practice_log: 'new_log' }
-  vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
-  await expect(plugin.settingsChanged(true, false)).rejects.toThrow('disk full')
-  expect(plugin.pending()).toEqual(pending)
-  expect(plugin.ready).toBe(true)
+  if (!succeeds) vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
+  const save = plugin.saveFieldMapping('practice_log', 'new_log')
+  if (succeeds) await save
+  else await expect(save).rejects.toThrow('disk full')
+
+  const recorded = vi.fn()
+  await plugin.rate(plugin.pending()[0], 'hard', recorded)
+  const day = plugin.day()
+  expect(recorded).toHaveBeenCalledWith(expect.objectContaining({ day, rating: 'hard' }))
   const reopened = await v.start()
-  expect(reopened.config.fields.practice_log).toBe('ratings')
-  expect(reopened.pending()).toEqual(pending)
+  expect(reopened.pending()).toEqual([])
+  expect(reopened.today().plan.done.map(p => p.id)).toEqual([problem.id])
+  const log = succeeds ? 'new_log' : 'ratings'
+  expect(reopened.config.fields.practice_log).toBe(log)
+  const previous = succeeds ? [] : [{ date: '2020-01-01', rating: 'good' }]
+  expect(reopened.problems()[0].attempts).toMatchObject([...previous, { date: day, rating: 'hard' }])
+  expect(props(v.read(path))[log].at(-1)).toContain(day)
+  if (succeeds) expect(props(v.read(path)).ratings).toEqual(['2020-01-01 good'])
+  else expect(props(v.read(path))).not.toHaveProperty('new_log')
+})
+
+it('refuses a rating while a mapping write is pending and saves the next edit against the last saved fields', async () => {
+  const v = fixture(), path = 'Empty/first.md'
+  v.put(path, note('problem_id: custom:first\n'))
+  const plugin = await v.start(), [problem] = plugin.pending()
+  const writing = gate(), resume = gate()
+  vi.spyOn(plugin, 'saveData').mockImplementationOnce(async () => {
+    writing.open()
+    await resume.promise
+    throw new Error('disk full')
+  })
+  const mapping = plugin.saveFieldMapping('practice_log', 'new_log')
+  await writing.promise
+  const otherMapping = plugin.saveFieldMapping('practice_count', 'count')
+  try {
+    const recorded = vi.fn()
+    await expect(plugin.rate(problem, 'hard', recorded)).rejects.toThrow('Wait for the property mapping update')
+    expect(recorded).not.toHaveBeenCalled()
+  } finally {
+    resume.open()
+  }
+  await expect(mapping).rejects.toThrow('disk full')
+  expect(await otherMapping).toBe(true)
+  await plugin.rate(plugin.pending()[0], 'good', () => {})
+  expect(props(v.read(path))).toMatchObject({ ratings: [expect.stringContaining('good')], count: 1 })
+  const reopened = await v.start()
+  expect(reopened.config.fields).toMatchObject({ practice_log: 'ratings', practice_count: 'count' })
+  expect(reopened.today().plan.done.map(p => p.id)).toEqual([problem.id])
 })
 
 it('keeps an in-flight index scoped to its folder across repeated switches and a metadata change', async () => {

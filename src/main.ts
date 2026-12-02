@@ -1,7 +1,7 @@
 import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml, type WorkspaceLeaf } from 'obsidian'
 import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
-import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields, type Fields } from './config'
+import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields, type Field, type Fields } from './config'
 import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
@@ -51,6 +51,7 @@ export default class CodingPlugin extends Plugin {
   private status!: HTMLElement
   private generation = 0
   private revisions = new WeakMap<TFile, number>()
+  private pendingMappingSaves = 0
   private persistence: Promise<void> = Promise.resolve()
   /** This session's ratings per note, newest last, so each can be taken back while its log entry is identifiable. */
   private ratings = new Map<string, (RatingMappings & { file: TFile; before: string; after: string; id: string })[]>()
@@ -399,6 +400,25 @@ export default class CodingPlugin extends Plugin {
     })
   }
 
+  async saveFieldMapping(field: Field, value: string) {
+    if (!this.pendingMappingSaves && this.config.fields[field] === value) return true
+    this.pendingMappingSaves++
+    try {
+      let valid = true
+      await this.serializeSave(async () => {
+        const fields = { ...this.config.fields, [field]: value }
+        valid = validFields(fields)
+        if (!valid) return
+        await this.saveData({ ...this.savedState(), settings: { ...this.config, fields } })
+        this.config.fields = fields
+      })
+      if (valid) await this.index()
+      return valid
+    } finally {
+      this.pendingMappingSaves--
+    }
+  }
+
   async settingsChanged(index: boolean, rebuild: boolean) {
     await this.persist()
     if (index) await this.index()
@@ -444,6 +464,8 @@ export default class CodingPlugin extends Plugin {
     let fields!: Fields
     const generation = this.generation
     const after = await this.app.vault.process(file, input => {
+      if (change.kind === 'rate' && this.pendingMappingSaves)
+        throw new Error(this.t('Wait for the property mapping update to finish, then rate again.', '请等待属性映射更新完成后再评级。'))
       // Recheck both the live index and this revision within the atomic write.
       if (file.path !== p.path) throw new Error('Problem identity changed')
       this.assertWritable(p, generation)
