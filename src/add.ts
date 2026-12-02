@@ -1,6 +1,6 @@
 import { Modal, Notice, requestUrl } from 'obsidian'
 import { isRecord } from './config'
-import { problemUrl } from './identity'
+import { findProblemByUrl, problemUrl } from './identity'
 import type CodingPlugin from './main'
 import { DIFFICULTIES, displayTitle, type Difficulty, type Problem } from './model'
 import { createElement } from 'react'
@@ -35,8 +35,7 @@ export async function addProblem(plugin: CodingPlugin, input: { url: string; tit
   const link = parseLink(input.url)
   plugin.assertUnambiguous('', link.url.replace(/\/$/, ''))
   plugin.assertUnambiguous('', problemUrl(link.url))
-  const same = (url: string | null) => !!url && problemUrl(url) === problemUrl(link.url)
-  let existing = plugin.problems().find(problem => same(problem.url))
+  let existing = findProblemByUrl(plugin.problems(), link)
   let fresh: NewProblem | null = null
   if (!existing) {
     const title = input.title.trim()

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Checkbox, Input } from './controls'
+import { findProblemByUrl } from '../identity'
 import { parseLink } from '../notes'
 import type CodingPlugin from '../main'
 import { displayTitle } from '../model'
@@ -26,7 +27,8 @@ export function AddForm({ t, plugin, save, close }: {
   const link = (() => {
     try { return parseLink(url) } catch { return undefined }
   })()
-  const existing = link && problems.find(p => p.url?.replace(/\/$/, '') === link.url.replace(/\/$/, '') || (link.source === 'fastprep' && p.id === 'fastprep:' + link.slug))
+  const existing = link && (findProblemByUrl(problems, link)
+    ?? (link.source === 'fastprep' ? problems.find(p => p.id === 'fastprep:' + link.slug) : undefined))
   const status = existing && plugin.queueStatus(existing)
   const [draftUrl, setDraftUrl] = useState('')
   const hasDetails = !!(title || difficulty || companies)

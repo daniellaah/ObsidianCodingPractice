@@ -1,5 +1,6 @@
 import entries from '../catalog/problems.json'
-import { parseLink } from './notes'
+import type { Problem } from './model'
+import { parseLink, type Link } from './notes'
 
 const catalogByUrl = new Map(entries.map(entry => [entry.source.replace(/\/$/, ''), entry.problem_id]))
 const catalogById = new Map(entries.map(entry => [entry.problem_id, entry.source.replace(/\/$/, '')]))
@@ -8,6 +9,11 @@ const catalogById = new Map(entries.map(entry => [entry.problem_id, entry.source
 export function problemUrl(source: unknown) {
   if (typeof source !== 'string') return ''
   try { return parseLink(source).url.replace(/\/$/, '') } catch { return '' }
+}
+
+export function findProblemByUrl(problems: Problem[], link: Link) {
+  const url = problemUrl(link.url)
+  return problems.find(problem => problemUrl(problem.url) === url)
 }
 
 export type NoteIdentity = { path: string; id: string; url: string; expected: string; error: string; editableId: boolean }
