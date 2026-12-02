@@ -298,7 +298,10 @@ function ActivityPage({ plugin, picked, pick }: { plugin: CodingPlugin; picked: 
             pick(next)
           }}/>
       })}</div>)}</div></div></div>
-      <p className="cp-muted" role="status">{date} · {a.perDay[date] ?? 0} {t('practices','次练习')}</p>
+      <div className="cp-page-heading">
+        <p className="cp-muted" role="status">{date} · {a.perDay[date] ?? 0} {t('practices','次练习')}</p>
+        <Button onClick={() => pick(plugin.day())}>{t('Today', '今天')}</Button>
+      </div>
       <div className="cp-legend" aria-label={t('Daily practice count','每日练习次数')}>{[0,1,2,3].map(n =>
         <span key={n}><i aria-hidden="true" className={'cp-day cp-level-' + n}/>{n === 3 ? '3+' : n}</span>)}{t('practices / day','次 / 天')}</div>
     </section>
