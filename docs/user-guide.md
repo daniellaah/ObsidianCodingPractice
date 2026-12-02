@@ -18,7 +18,7 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 Adding a problem by link and importing a study list both create two empty sections. Use `# Code` for the reference solution and `# History` for each attempt’s code, reasoning, mistakes and review. Existing notes keep their headings and content.
 
-Each new note starts with `problem_id`, `title`, `source`, `difficulty` and `practice_log: []`. The plugin adds `problem_sets`, `patterns`, `subpatterns` and `companies` when they have values. The first rating adds the five review properties listed below. Undoing that rating restores the previous properties and keeps any review you added in the meantime.
+Each new note starts with `problem_id`, `title`, `source`, `difficulty` and `practice_log: []`. The plugin adds `problem_sets`, `patterns`, `subpatterns` and `companies` when they have values. The first rating adds the five review properties listed below. If you rate from a problem note, **Undo** in the notification restores the previous properties and keeps any review you added in the meantime.
 
 ## Complete a practice session
 
@@ -34,7 +34,7 @@ Open **Practice**. Your first pending problem appears with today's progress abov
 | 3 | Good | You solved it independently and can explain your approach. | At least 7 days |
 | 4 | Easy | You could implement and explain the solution fluently. | At least 14 days |
 
-The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. The confirmation shows the resulting interval. Select **Undo** to take back an accidental rating. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
+The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. The confirmation shows the resulting interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
 ![Centered practice card with the source link, note and prompt actions, and the next review interval for each rating](screenshots/practice.png)
 

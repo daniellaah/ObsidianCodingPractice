@@ -29,11 +29,9 @@ export class PracticeView extends ItemView {
   private openingNotes = new Map<string, Promise<void>>()
   /** The tab this view opens notes in, reused from one problem to the next. */
   private noteLeaf?: WorkspaceLeaf
-  private receipts: RatingReceipt[] = []
+  private lastReceipt?: RatingReceipt
   private feedback!: HTMLElement
   private receiptText!: HTMLElement
-  private undoButton!: HTMLButtonElement
-  private undoing = false
   private headerRoot?: Root
   private emptyQueueCard?: HTMLElement
   private queueExpanded = false
@@ -62,7 +60,6 @@ export class PracticeView extends ItemView {
     this.feedback = desk.createDiv({ cls: 'cp-card-feedback' })
     setIcon(this.feedback.createSpan(), 'check')
     this.receiptText = this.feedback.createSpan({attr: {role: 'status'}})
-    this.undoButton = this.button(this.feedback, this.plugin.t('Undo','撤销'), () => this.undoLatest())
     this.detailRoot = createRoot(this.currentEl)
     this.registerDomEvent(root, 'keydown', event => this.keys(event))
     this.render()
@@ -187,16 +184,16 @@ export class PracticeView extends ItemView {
     this.app.workspace.requestSaveLayout()
   }
 
-  /** After a rating the next pending problem is selected. Undo brings the rated one back. */
+  /** After a rating the next pending problem is selected. */
   async submit(p: Problem, rating: Rating) {
     const pending = this.plugin.pending()
-    if (this.submitting || this.undoing || this.selectedId !== p.id) return false
+    if (this.submitting || this.selectedId !== p.id) return false
     const at = pending.findIndex(item => item.id === p.id)
     const successor = at < 0 ? undefined : pending[at + 1]
     this.submitting = true
     try {
       if (!await this.plugin.rate(p, rating, receipt => {
-        this.receipts = [...this.receipts.slice(-9), receipt]
+        this.lastReceipt = receipt
       })) return false
       if (this.selectedId !== p.id || !this.desk.isConnected) return true
       // A hidden Electron window can stop delivering animation frames. The incoming card
@@ -209,7 +206,6 @@ export class PracticeView extends ItemView {
       return true
     } finally {
       this.submitting = false
-      if (this.desk.isConnected) this.renderFeedback()
     }
   }
 
@@ -254,29 +250,15 @@ export class PracticeView extends ItemView {
 
   private renderFeedback() {
     const { t } = this.plugin
-    this.receipts = this.receipts.filter(receipt => receipt.problem.path.startsWith(this.plugin.folder + '/') && receipt.day === this.plugin.day())
-    const last = this.receipts.at(-1)
+    const receipt = this.lastReceipt
+    if (receipt && (receipt.day !== this.plugin.day() || !receipt.problem.path.startsWith(this.plugin.folder + '/'))) {
+      this.lastReceipt = undefined
+    }
+    const last = this.lastReceipt
     this.feedback.hidden = !last
     const label = last ? [t('Rated ', '已评 ') + displayTitle(last.problem), ratingLabel(last.rating,t),
       t('review in ' + last.days + 'd', last.days + ' 天后复习')].join(' · ') : ''
     if (this.receiptText.textContent !== label) this.receiptText.setText(label)
-    this.undoButton.setText(t('Undo','撤销'))
-    this.undoButton.disabled = !last || this.submitting || this.undoing || !last.canUndo()
-  }
-
-  private async undoLatest() {
-    const last = this.receipts.at(-1)
-    if (!last || this.submitting || this.undoing || !last.canUndo()) return
-    this.undoing = true
-    this.undoButton.disabled = true
-    try {
-      await last.undo()
-      this.receipts = this.receipts.filter(receipt => receipt !== last)
-      if (last.problem.path.startsWith(this.plugin.folder + '/')) this.choose(last.problem)
-    } finally {
-      this.undoing = false
-      this.renderFeedback()
-    }
   }
 
   private drawProblem(p: Problem) {
