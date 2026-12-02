@@ -2,7 +2,9 @@
 
 Use a short-lived branch and open a pull request against `main`. Small fixes can start directly with a PR. Open an issue for reports or features that need discussion. Link an existing issue with `Closes #123` when the PR resolves it.
 
-Use Node.js 24. Run `npm ci`, `npm run verify` and `git diff --exit-code -- styles.css` locally. CI verifies the plugin on Linux, macOS and Windows and attaches the Linux build to the workflow run.
+Use Node.js 24. Run `npm ci`, `npm run verify` and `git diff --exit-code -- styles.css` locally. For changes to import, ratings, scheduling or settings, exercise the affected behavior in an empty test vault and a disposable copy with practice history.
+
+PRs and pushes to `main` run `verify (ubuntu-latest)` and attach the verified Linux build. For changes involving platform paths, installation or OS behavior, a maintainer can add `ci:macos` or `ci:windows` to the PR to request `verify (macos-latest)` or `verify (windows-latest)`, respectively. Apply both labels when both platforms are affected. Changing the labels runs verification for the current head, and the labels also apply to subsequent commits. Before merging, check that the latest head has passed Linux, every requested platform and independent review.
 
 ## Prepare a version PR
 
