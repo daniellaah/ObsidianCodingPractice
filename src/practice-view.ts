@@ -4,7 +4,6 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { RATINGS, awaitsFirstSchedule, daysBetween, displayTitle, review, type Problem, type Rating, type Today } from './model'
 import type CodingPlugin from './main'
-import { unavailableProblems } from './queue'
 import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
 import type { RatingReceipt } from './main'
 import { difficultyLabel, ratingLabel } from './strings'
@@ -98,7 +97,6 @@ export class PracticeView extends ItemView {
     event.stopPropagation()
     const { plugin } = this, { t } = plugin
     const at = plugin.pending().findIndex(item => item.id === p.id)
-    const { plan, skipped } = plugin.today()
     const menu = new Menu()
     const item = (title: string, icon: string, action: () => Promise<unknown>) =>
       menu.addItem(entry => entry.setTitle(title).setIcon(icon).onClick(() => plugin.run(action)))
@@ -112,7 +110,7 @@ export class PracticeView extends ItemView {
     if (at >= 0 && at + 1 < pending.length) item(t('Move down · Alt + ↓', '下移 · Alt + ↓'), 'arrow-down', () => plugin.move(p.id, pending[at + 1].id))
     if (at > 0) item(t('Move to top', '移到最前'), 'arrow-up-to-line', () => plugin.moveToTop(p.id))
     if (at >= 0) item(t('Skip today', '今天跳过'), 'forward', () => plugin.skipWithUndo(p))
-    else if (!p.suspended && !unavailableProblems(plan, skipped).has(p.id)) item(t('Add to today', '加入今天'), 'calendar-plus', () => plugin.addToQueue(p.id))
+    else if (!plugin.queueStatus(p)) item(t('Add to today', '加入今天'), 'calendar-plus', () => plugin.addToQueue(p.id))
     item(p.suspended ? t('Resume reviews', '恢复复习') : t('Suspend reviews', '暂停复习'), p.suspended ? 'play' : 'pause', () => plugin.suspend(p))
     menu.showAtMouseEvent(event)
   }

@@ -53,7 +53,9 @@ export function startQueue(library: Problem[], added: Added[], day: string, fold
 /** Resolve saved IDs against live notes. Ratings and availability affect only their own rows. */
 export function readQueue(library: Problem[], queue: DayQueue) {
   const byId = new Map(library.map(p => [p.id, p]))
-  const done = library.filter(p => p.attempts.some(a => a.scheduled && a.date === queue.day))
+  const ratedToday = library.filter(p => p.attempts.some(a => a.scheduled && a.date === queue.day))
+  const assigned = new Set(queue.rows.map(row => row.id))
+  const done = ratedToday.filter(p => assigned.has(p.id))
   const completed = new Set(done.map(p => p.id))
   const automaticOrder: string[] = []
   const plan: Today = { due: [], fresh: [], manual: [], done, automaticOrder }
@@ -67,19 +69,18 @@ export function readQueue(library: Problem[], queue: DayQueue) {
       automaticOrder.push(p.id)
     }
   }
-  return { plan, skipped }
+  return { plan, skipped, unavailable: unavailableProblems(plan, skipped, ratedToday) }
 }
 
-export function unavailableProblems(plan: Today, skipped: Problem[]) {
+export function unavailableProblems(plan: Today, skipped: Problem[], ratedToday = plan.done) {
   const statuses = new Map<string, 'queued' | 'done' | 'skipped'>()
   for (const p of [...plan.manual, ...plan.due, ...plan.fresh]) statuses.set(p.id, 'queued')
-  for (const p of plan.done) statuses.set(p.id, 'done')
+  for (const p of ratedToday) statuses.set(p.id, 'done')
   for (const p of skipped) statuses.set(p.id, 'skipped')
   return statuses
 }
 
-export function queueOverview(library: Problem[], plan: Today, skipped: Problem[], day: string, rules: Limits) {
-  const status = unavailableProblems(plan, skipped)
+export function queueOverview(library: Problem[], status: ReturnType<typeof unavailableProblems>, day: string, rules: Limits) {
   const remainingDue: Problem[] = []
   let dueCount = 0
   for (const problem of library) {
