@@ -4,7 +4,6 @@ import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
 import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
 import { LISTS, inList, libraryRows, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
-import { unavailableProblems } from '../queue'
 import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
 import { AddProblemModal } from '../add'
 import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigger } from './controls'
@@ -64,8 +63,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
     if (results.current) results.current.scrollTop = 0
   }, [list, set, filters, scope, sort])
   const problems = plugin.problems()
-  const { day, plan, skipped } = plugin.today()
-  const unavailable = useMemo(() => unavailableProblems(plan, skipped), [plan, skipped])
+  const { day, unavailable } = plugin.today()
   const pools = useMemo(() => Object.fromEntries(lists.map(key => [key, problems.filter(p => inList(p, key))])) as Record<List, Problem[]>, [problems])
   const pool = pools[list]
   const sets = useMemo(() => unique(pool.flatMap(p => p.problemSets)), [pool])

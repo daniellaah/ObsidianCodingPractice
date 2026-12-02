@@ -97,6 +97,38 @@ it('keeps a new linked note sparse through restart, rebuild, first rating and un
   expect(v.read(path)).toBe(fresh + recap)
 })
 
+it('counts off-queue ratings in activity and only assigned problems in queue progress', async () => {
+  const v = fixture({ newLimit: 2 })
+  for (const number of [1, 2, 3]) v.put('Empty/' + number + '.md', note('problem_id: leetcode:' + number + '\n'))
+  const [a, b, c] = ['leetcode:1', 'leetcode:2', 'leetcode:3']
+  let plugin = await v.start()
+  const day = plugin.day()
+  function checkQueue(pending: string[], done: string[], attempts: number) {
+    const today = plugin.today()
+    expect(plugin.pending().map(p => p.id)).toEqual(pending)
+    expect(today.plan.done.map(p => p.id)).toEqual(done)
+    expect(today.skipped).toEqual([])
+    expect(today.activity.perDay[day] ?? 0).toBe(attempts)
+  }
+
+  checkQueue([a, b], [], 0)
+  const outside = plugin.problems().find(p => p.id === c)!
+  await plugin.rate(outside, 'hard', () => {})
+  expect(props(v.read(outside.path))).toMatchObject({
+    ratings: [expect.stringContaining(day + ' ')], practice_count: 1, next_review: addDays(day, 3),
+  })
+  checkQueue([a, b], [], 1)
+  expect(await plugin.addToQueue(c)).toBe(0)
+  plugin = await v.start()
+  checkQueue([a, b], [], 1)
+  expect(plugin.problems().find(p => p.id === c)?.attempts).toMatchObject([{ date: day, rating: 'hard', scheduled: true }])
+
+  await plugin.rate(plugin.pending()[0], 'good', () => {})
+  checkQueue([b], [a], 2)
+  plugin = await v.start()
+  checkQueue([b], [a], 2)
+})
+
 it('keeps the remaining 19 IDs through rating, library edits, rules, restart and skip/undo', async () => {
   const v = fixture({ reviewLimit: 10, newLimit: 10, mixPolicy: 'interleave' })
   for (let i = 0; i < 30; i++) {
@@ -221,7 +253,8 @@ it.each(['missing', 'empty', 'rated'])('counts only the mapped %s log through ed
   await plugin.rate(plugin.problems()[0], 'hard', r => { receipt = r })
   expect(props(v.read(path)).ratings).toHaveLength(rated ? 2 : 1)
   expect(props(v.read(path)).next_review).toBe(addDays(day, 3))
-  expect(plugin.today().plan.done).toHaveLength(1)
+  // Yesterday's easy rating puts the next review outside today's queue.
+  expect(plugin.today().plan.done).toHaveLength(rated ? 0 : 1)
   expect(plugin.today().activity.perDay[day]).toBe(1)
   v.edit(path, v.read(path) + history)
   await receipt.undo()

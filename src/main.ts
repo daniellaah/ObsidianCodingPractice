@@ -9,7 +9,7 @@ import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, trackRe
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
-import { readQueue, replanQueue, startQueue, queueOverview, unavailableProblems, type DayQueue, type QueueRow, type Skip } from './queue'
+import { readQueue, replanQueue, startQueue, queueOverview, type DayQueue, type QueueRow, type Skip } from './queue'
 
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
@@ -42,7 +42,7 @@ export default class CodingPlugin extends Plugin {
   ready = false
   private byPath = new Map<string, Problem>()
   private library?: Problem[]
-  private snapshot?: ReturnType<typeof queueOverview> & { day: string; folder: string; skipped: Problem[]; plan: ReturnType<typeof dailyPlan>; activity: ReturnType<typeof activity> }
+  private snapshot?: ReturnType<typeof queueOverview> & ReturnType<typeof readQueue> & { day: string; folder: string; activity: ReturnType<typeof activity> }
   private stale = new Set<string>()
   private syncing?: Promise<void>
   private lastDay = ''
@@ -200,8 +200,8 @@ export default class CodingPlugin extends Plugin {
     this.activateScheduledRules(day)
     if (this.snapshot?.day !== day || this.snapshot.folder !== this.folder) {
       const library = this.problems()
-      const { plan, skipped } = readQueue(library, this.dayQueue(day))
-      this.snapshot = { day, folder: this.folder, plan, skipped, ...queueOverview(library, plan, skipped, day, this.config), activity: activity(library, day) }
+      const queue = readQueue(library, this.dayQueue(day))
+      this.snapshot = { day, folder: this.folder, ...queue, ...queueOverview(library, queue.unavailable, day, this.config), activity: activity(library, day) }
     }
     return this.snapshot
   }
@@ -571,8 +571,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   queueStatus(p: Problem) {
-    const { plan, skipped } = this.today()
-    return p.suspended ? 'suspended' as const : unavailableProblems(plan, skipped).get(p.id)
+    return p.suspended ? 'suspended' as const : this.today().unavailable.get(p.id)
   }
 
   extraProblems(count: number) {
