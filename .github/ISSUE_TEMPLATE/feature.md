@@ -10,5 +10,5 @@ Describe the problem and the outcome you want.
 Describe your current steps or workaround, if any.
 
 <!-- obsidian-plugin-workflow -->
-Describe observable acceptance and effects on existing vault data. The group reviews the issue title and body before marking it ready.
+Describe observable acceptance and effects on existing vault data.
 <!-- /obsidian-plugin-workflow -->
