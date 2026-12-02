@@ -4,7 +4,7 @@ import { parse } from 'yaml'
 import CodingPlugin, { type RatingReceipt } from '../src/main'
 import { addProblem } from '../src/add'
 import { addDays, practiceDay } from '../src/model'
-import { defaultSettings, loadSettings, queueRules } from '../src/config'
+import { defaultSettings, promptTemplate, queueRules } from '../src/config'
 import { previewPrompt } from '../src/settings'
 import { splitNote } from '../src/storage'
 
@@ -259,19 +259,22 @@ it('imports one reviewed note on request and retries a failed write without dupl
 })
 
 it.each([
-  ['陪我练习 {{title}}。说「收工」时，写入 {{path}} 的「我的复盘」。', '陪我练习 1. Two Sum。说「收工」时，写入 Empty/Two Sum.md 的「我的复盘」。'],
-  ['Interview me on {{title}}. Ask one question at a time.', 'Interview me on 1. Two Sum. Ask one question at a time.'],
-])('previews and copies the saved template with only the shared rating instruction', async (template, expanded) => {
-  const v = fixture()
+  ['en', '', 'Practice 1. Two Sum with me.\nNote: Empty/Two Sum.md'],
+  ['zh', '', '请和我一起练习 1. Two Sum.\n笔记: Empty/Two Sum.md'],
+  ['zh', '陪我练习 {{title}}。说「收工」时，写入 {{path}} 的「我的复盘」。', '陪我练习 1. Two Sum。说「收工」时，写入 Empty/Two Sum.md 的「我的复盘」。'],
+  ['en', 'Interview me on {{title}}. Ask one question at a time.', 'Interview me on 1. Two Sum. Ask one question at a time.'],
+] as const)('previews and copies the %s prompt using the active template', async (language, practiceOverride, expanded) => {
+  const v = fixture({ language, practiceOverride })
   v.put('Empty/Two Sum.md', note('problem_id: leetcode:1\nsource: https://leetcode.com/problems/two-sum/\n').replace('title: Test', 'title: Two Sum'))
   const plugin = await v.start()
-  plugin.config = loadSettings({ ...plugin.config, practiceOverride: template })
-  const preview = previewPrompt(plugin.folder, plugin.day(), template, plugin.t)
+  const preview = previewPrompt(plugin.folder, plugin.day(), promptTemplate(plugin.config, plugin.t), plugin.t)
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await plugin.copy(plugin.problems()[0])
   expect(writeText).toHaveBeenCalledWith(preview)
-  expect(preview).toBe(expanded + '\n\nI choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.')
+  const rating = plugin.t('I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.',
+    '我会亲自在 Coding Practice 中选择并提交评级。请把评级操作、练习日志和复习属性留给我处理。')
+  expect(preview).toBe(expanded + '\n\n' + rating)
 })
 
 it('holds duplicate, missing and mismatched identities out of queues, ratings and the starter import', async () => {

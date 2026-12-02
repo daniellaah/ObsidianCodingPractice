@@ -25,7 +25,7 @@ Each new note starts with `problem_id`, `title`, `source`, `difficulty` and `pra
 Open **Practice**. Your first pending problem appears with today's progress above the card. Open the source link, solve the problem and choose the rating that describes your attempt. The queue, note and rating buttons work without an assistant or a vault rules file.
 
 - **Handwritten notes.** Use **Open note** to work through two versions of a solution. Save both. When you select **Good** once, the plugin records one attempt and sets the next review date.
-- **External assistant.** Use **Copy practice prompt** for a guided session or customize the template for a mock interview. The default asks the assistant to append a recap under `# History` when you say “summarize.” You can change the cue, language, headings and format or leave out the recap entirely. Even if you ask for several revisions, only your rating advances today’s progress.
+- **External assistant.** Use **Copy practice prompt** to copy the problem title and note path. In Settings, you can customize the template to request hints one at a time or ask the assistant to append a recap under `# History` when you say “summarize.” Even if you ask for several revisions, only your rating advances today’s progress.
 
 | Key | Rating | When to use it | Next review |
 | --- | --- | --- | --- |
