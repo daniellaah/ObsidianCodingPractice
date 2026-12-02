@@ -670,7 +670,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   async copy(p: Problem) {
-    await navigator.clipboard.writeText(practicePrompt(p, this.day(), promptTemplate(this.config, this.t), this.t))
+    await navigator.clipboard.writeText(practicePrompt(p, this.day(), promptTemplate(this.config, this.t)))
     new Notice(this.t('Prompt copied', '提示词已复制'))
   }
 

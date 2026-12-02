@@ -442,23 +442,24 @@ it('imports one reviewed note on request and retries a failed write without dupl
   expect(v.read(path)).toContain('other: "007" # keep')
 })
 
+const customRatingLine = 'I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.'
+
 it.each([
   ['en', '', 'Practice 1. Two Sum with me.\nNote: Empty/Two Sum.md'],
   ['zh', '', '请和我一起练习 1. Two Sum.\n笔记: Empty/Two Sum.md'],
   ['zh', '陪我练习 {{title}}。说「收工」时，写入 {{path}} 的「我的复盘」。', '陪我练习 1. Two Sum。说「收工」时，写入 Empty/Two Sum.md 的「我的复盘」。'],
-  ['en', 'Interview me on {{title}}. Ask one question at a time.', 'Interview me on 1. Two Sum. Ask one question at a time.'],
+  ['en', '  {{title}}\r\n\r\n' + customRatingLine + '\t\n', '  1. Two Sum\r\n\r\n' + customRatingLine + '\t\n'],
 ] as const)('previews and copies the %s prompt using the active template', async (language, practiceOverride, expanded) => {
   const v = fixture({ language, practiceOverride })
   v.put('Empty/Two Sum.md', note('problem_id: leetcode:1\nsource: https://leetcode.com/problems/two-sum/\n').replace('title: Test', 'title: Two Sum'))
   const plugin = await v.start()
-  const preview = previewPrompt(plugin.folder, plugin.day(), promptTemplate(plugin.config, plugin.t), plugin.t)
+  const preview = previewPrompt(plugin.folder, plugin.day(), promptTemplate(plugin.config, plugin.t))
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await plugin.copy(plugin.problems()[0])
-  expect(writeText).toHaveBeenCalledWith(preview)
-  const rating = plugin.t('I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.',
-    '我会亲自在 Coding Practice 中选择并提交评级。请把评级操作、练习日志和复习属性留给我处理。')
-  expect(preview).toBe(expanded + '\n\n' + rating)
+  expect(writeText).toHaveBeenCalledWith(expanded)
+  expect(preview).toBe(expanded)
+  expect(plugin.config.practiceOverride).toBe(practiceOverride)
 })
 
 it('holds duplicate, missing and mismatched identities out of queues, ratings and the starter import', async () => {

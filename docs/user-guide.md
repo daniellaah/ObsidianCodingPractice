@@ -101,7 +101,7 @@ Reviews are picked in order of due date, earliest first. New problems rotate one
 
 On upgrade, existing study lists, limits and queue order carry over. Interleaving now alternates one review and one new problem. The same rules apply to settings scheduled for tomorrow.
 
-The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. Both **Preview sample** and the copied prompt include a reminder to leave rating controls, the practice log and review properties to you. Each mapped field must use a distinct property name.
+The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. **Preview sample** fills the template with a sample problem. **Copy practice prompt** fills the same template with the selected problem. Both preserve your wording, spacing and line breaks. Each mapped field must use a distinct property name.
 
 ![Full plugin settings, including daily rules, the stable threshold, the practice template and advanced mappings](screenshots/settings.png)
 

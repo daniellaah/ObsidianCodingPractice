@@ -2,13 +2,12 @@ import { LISTS } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
 import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, type Settings } from './config'
 import { practicePrompt } from './notes'
-import type { Translate } from './strings'
 import type CodingPlugin from './main'
 import type { Limits } from './model'
 
-export function previewPrompt(folder: string, date: string, template: string, t: Translate) {
+export function previewPrompt(folder: string, date: string, template: string) {
   return practicePrompt({ title: 'Two Sum', number: 1, id: 'leetcode:1', path: folder + '/Two Sum.md',
-    url: 'https://leetcode.com/problems/two-sum/' }, date, template, t)
+    url: 'https://leetcode.com/problems/two-sum/' }, date, template)
 }
 
 class ReplanQueueModal extends Modal {
@@ -242,8 +241,11 @@ export class PracticeSettings extends PluginSettingTab {
         const tools = setting.settingEl.createDiv({cls:'cp-template-tools'})
         const preview = setting.settingEl.createEl('pre', {cls:'cp-template-preview'})
         preview.hidden = true
+        let edited = false
         const updatePreview = () => {
-          preview.setText(previewPrompt(s.folder, this.plugin.day(), input.getValue(), t))
+          // A textarea normalizes line endings in saved templates.
+          const template = edited ? input.getValue() : activeTemplate()
+          preview.setText(previewPrompt(s.folder, this.plugin.day(), template))
         }
         const expand = tools.createEl('button', {text:t('Expand editor','展开编辑'), attr:{'aria-expanded':'false'}})
         expand.onclick = () => {
@@ -257,7 +259,6 @@ export class PracticeSettings extends PluginSettingTab {
           show.setAttribute('aria-expanded', String(!preview.hidden))
           updatePreview()
         }
-        let edited = false
         input.inputEl.addEventListener('input', event => {
           edited = event.isTrusted
           if (!preview.hidden) updatePreview()
