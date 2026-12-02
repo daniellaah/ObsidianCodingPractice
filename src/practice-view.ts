@@ -1,6 +1,6 @@
 import { ItemView, Menu, setIcon, type ViewStateResult, type WorkspaceLeaf } from 'obsidian'
 import { createPortal } from 'react-dom'
-import { createElement } from 'react'
+import { createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { RATINGS, awaitsFirstSchedule, daysBetween, displayTitle, review, type Problem, type Rating, type Today } from './model'
 import type CodingPlugin from './main'
@@ -51,11 +51,14 @@ export class PracticeView extends ItemView {
     this.shellRoot = createRoot(root.createDiv({ cls: 'cp-shell-host' }))
     const desk = this.desk = root.ownerDocument.createElement('div')
     desk.className = 'cp-desk'
-    this.headerRoot = createRoot(desk.createDiv({ cls: 'cp-queue-header' }))
-    const pane = desk.createDiv({ cls: 'cp-pane' })
-    this.list = pane.createEl('section', { cls: 'cp-rail-list', attr: { tabindex: '0' } })
+    const drawer = desk.createDiv({ cls: 'cp-queue-drawer' })
+    this.headerRoot = createRoot(drawer.createDiv({ cls: 'cp-queue-header' }))
+    this.list = drawer.createEl('section', { cls: 'cp-rail-list', attr: { tabindex: '0' } })
     this.list.id = 'cp-queue-' + crypto.randomUUID()
     this.list.hidden = true
+    const backdrop = desk.createDiv({ cls: 'cp-queue-backdrop', attr: { 'aria-hidden': 'true' } })
+    this.registerDomEvent(backdrop, 'click', () => this.closeQueue())
+    const pane = desk.createDiv({ cls: 'cp-pane' })
     this.currentEl = pane.createEl('section', { cls: 'cp-detail', attr: { tabindex: '-1' } })
     this.feedback = desk.createDiv({ cls: 'cp-card-feedback' })
     setIcon(this.feedback.createSpan(), 'check')
@@ -157,9 +160,16 @@ export class PracticeView extends ItemView {
     }
     this.queueExpanded = open
     this.list.hidden = !open
+    this.currentEl.inert = open
+    this.feedback.inert = open
     this.desk.toggleClass('cp-queue-expanded', open)
     this.renderHeading()
     this.renderCurrent()
+  }
+
+  private closeQueue() {
+    this.setQueueExpanded(false)
+    this.desk.querySelector<HTMLElement>('.cp-queue-toggle')?.focus()
   }
 
   private renderHeading() {
@@ -168,11 +178,12 @@ export class PracticeView extends ItemView {
       t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
       expanded: this.queueExpanded,
       queueId: this.list.id, toggle: () => {
-        this.setQueueExpanded(!this.queueExpanded)
-        if (this.queueExpanded) (this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
+        if (this.queueExpanded) return this.closeQueue()
+        this.setQueueExpanded(true)
+        const target = this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
           ?? this.list.querySelector<HTMLElement>('.cp-queue .cp-line-select')
-          ?? this.list.querySelector<HTMLElement>('.cp-completed summary') ?? this.list).focus()
-        else this.contentEl.querySelector<HTMLElement>('.cp-queue-toggle')?.focus()
+          ?? this.list.querySelector<HTMLElement>('.cp-completed summary') ?? this.list
+        target.focus()
       },
     }))
   }
@@ -239,7 +250,9 @@ export class PracticeView extends ItemView {
         activity: () => this.showTab('activity'), pick: () => new QueuePicker(this.plugin).open(),
         add: () => this.plugin.run(() => this.plugin.importBuiltIn()), settings: () => this.plugin.openSettings(),
       }) : null
-      this.detailRoot?.render(emptyTarget ? createPortal(card, emptyTarget) : card)
+      this.detailRoot?.render(emptyTarget
+        ? createElement(Fragment, null, p && this.drawProblem(p), createPortal(card, emptyTarget))
+        : card)
     }
     for (const row of this.list?.querySelectorAll<HTMLElement>('[data-id]') ?? []) {
       const selected = row.dataset.id === this.selectedId
@@ -302,8 +315,7 @@ export class PracticeView extends ItemView {
     const target = event.target as HTMLElement
     if (target.closest('input, textarea, select, [role=menu], [role=tablist], [contenteditable=true]')) return
     if (event.key === 'Escape' && this.queueExpanded) {
-      this.setQueueExpanded(false)
-      this.contentEl.querySelector<HTMLElement>('.cp-queue-toggle')?.focus()
+      this.closeQueue()
       event.preventDefault()
       return
     }

@@ -6,7 +6,7 @@ export function QueueHeading({ t, pending, done, skipped, expanded, queueId, tog
   t: Translate; pending: number; done: number; skipped: number; expanded: boolean; queueId: string; toggle: () => void
 }) {
   const total = done + pending + skipped
-  const backLabel = expanded ? t('Back to practice', '返回练习') : undefined
+  const backLabel = expanded ? t('Close practice queue', '关闭练习队列') : undefined
   return <>
     <div className="cp-rail-head">
       {!expanded && <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done}/{total}{skipped > 0 && t(' · Skipped ' + skipped, ' · 已跳过 ' + skipped)}</span>}
