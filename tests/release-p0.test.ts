@@ -7,6 +7,7 @@ import { addDays, practiceDay } from '../src/model'
 import { defaultSettings, promptTemplate, queueRules } from '../src/config'
 import { previewPrompt } from '../src/settings'
 import { splitNote } from '../src/storage'
+import type { DayQueue } from '../src/queue'
 
 vi.mock('obsidian', async () => ({
   Plugin: class {
@@ -159,6 +160,116 @@ it('keeps the remaining 19 IDs through rating, library edits, rules, restart and
   expect(ids()).toEqual(['custom:unseen', ...original.slice(1).filter(id => id !== removed)])
   await plugin.undoSkip(removed, plugin.day(), plugin.folder)
   expect(ids()).toEqual(['custom:unseen', ...original.slice(1)])
+})
+
+function gate() {
+  let open!: () => void
+  const promise = new Promise<void>(resolve => { open = resolve })
+  return { open, promise }
+}
+
+it('waits for the selected folder’s index before saving its daily queue', async () => {
+  const v = fixture({ folder: 'A' })
+  v.put('A/first.md', note('problem_id: custom:first\n'))
+  v.put('B/second.md', note('problem_id: custom:second\n'))
+  let plugin = await v.start()
+  const pendingIds = () => plugin.pending().map(p => p.id)
+  expect(pendingIds()).toEqual(['custom:first'])
+
+  const save = plugin.saveData.bind(plugin)
+  const writing = gate(), resume = gate()
+  const writes = vi.spyOn(plugin, 'saveData').mockImplementationOnce(async data => {
+    writing.open()
+    await resume.promise
+    await save(data)
+  })
+  plugin.config.folder = 'B'
+  const switching = plugin.settingsChanged(true, false)
+  await writing.promise
+  const duringSwitch = pendingIds()
+  resume.open()
+  await switching
+  expect(duringSwitch).toEqual([])
+  expect(pendingIds()).toEqual(['custom:second'])
+  for (const [state] of writes.mock.calls) {
+    expect(state.queues).not.toContainEqual(expect.objectContaining({
+      folder: 'B', rows: expect.arrayContaining([expect.objectContaining({ id: 'custom:first' })]),
+    }))
+  }
+
+  // A newly generated queue would be empty under these rules.
+  await plugin.saveRules({ ...queueRules(plugin.config), newLimit: 0 }, plugin.day())
+  plugin = await v.start()
+  expect(plugin.folder).toBe('B')
+  expect(pendingIds()).toEqual(['custom:second'])
+  plugin.config.folder = 'A'
+  await plugin.settingsChanged(true, false)
+  expect(pendingIds()).toEqual(['custom:first'])
+})
+
+it('keeps the pending queue usable when a same-folder mapping change fails to save', async () => {
+  const v = fixture({ folder: 'A' })
+  v.put('A/first.md', note('problem_id: custom:first\n'))
+  const plugin = await v.start()
+  const pending = plugin.pending()
+  expect(pending.map(p => p.id)).toEqual(['custom:first'])
+
+  plugin.config.fields = { ...plugin.config.fields, practice_log: 'new_log' }
+  vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
+  await expect(plugin.settingsChanged(true, false)).rejects.toThrow('disk full')
+  expect(plugin.pending()).toEqual(pending)
+  expect(plugin.ready).toBe(true)
+  const reopened = await v.start()
+  expect(reopened.config.fields.practice_log).toBe('ratings')
+  expect(reopened.pending()).toEqual(pending)
+})
+
+it('keeps an in-flight index scoped to its folder across repeated switches and a metadata change', async () => {
+  const v = fixture({ folder: 'A' })
+  const first = note('problem_id: custom:first\n')
+  v.put('A/first.md', first)
+  v.put('B/second.md', note('problem_id: custom:second\n'))
+  const plugin = await v.start()
+  const vault = plugin.app.vault
+  const read = vault.cachedRead.bind(vault), save = plugin.saveData.bind(plugin)
+  const readingB = gate(), finishRead = gate(), writingA = gate(), finishWrite = gate()
+  vi.spyOn(vault, 'cachedRead').mockImplementationOnce(async file => {
+    readingB.open()
+    await finishRead.promise
+    return read(file)
+  })
+  plugin.config.folder = 'B'
+  const firstSwitch = plugin.settingsChanged(true, false)
+  await readingB.promise
+  vi.spyOn(plugin, 'saveData').mockImplementationOnce(async data => {
+    writingA.open()
+    await finishWrite.promise
+    await save(data)
+  })
+  plugin.config.folder = 'A'
+  const switchBack = plugin.settingsChanged(true, false)
+  await writingA.promise
+  v.edit('A/first.md', first + 'An edit during indexing.\n')
+  plugin.config.folder = 'B'
+  const finalSwitch = plugin.settingsChanged(true, false)
+
+  // Let the original index finish its batch while the settings write is still held.
+  vi.useFakeTimers()
+  try {
+    window.setTimeout = setTimeout
+    finishRead.open()
+    await vi.runAllTimersAsync()
+  } finally {
+    vi.useRealTimers()
+    window.setTimeout = setTimeout
+    finishWrite.open()
+  }
+  await Promise.all([firstSwitch, switchBack, finalSwitch])
+  expect(plugin.pending().map(p => p.id)).toEqual(['custom:second'])
+  const saved: DayQueue[] = (await plugin.loadData()).queues
+  expect(saved.filter(q => q.folder === 'B')).toEqual([
+    { day: plugin.day(), folder: 'B', rows: [{ id: 'custom:second', kind: 'fresh' }] },
+  ])
 })
 
 it('replans to 17 remaining reviews after three ratings and drops pending manual additions and ordering', async () => {
