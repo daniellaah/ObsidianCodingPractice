@@ -129,6 +129,47 @@ it('keeps the remaining 19 IDs through rating, library edits, rules, restart and
   expect(ids()).toEqual(['custom:unseen', ...original.slice(1)])
 })
 
+it('waits for the selected folder’s index before saving its daily queue', async () => {
+  const v = fixture({ folder: 'A' })
+  v.put('A/first.md', note('problem_id: custom:first\n'))
+  v.put('B/second.md', note('problem_id: custom:second\n'))
+  let plugin = await v.start()
+  const pendingIds = () => plugin.pending().map(p => p.id)
+  expect(pendingIds()).toEqual(['custom:first'])
+
+  const save = plugin.saveData.bind(plugin)
+  let started!: () => void, resume!: () => void
+  const writing = new Promise<void>(resolve => { started = resolve })
+  const gate = new Promise<void>(resolve => { resume = resolve })
+  const writes = vi.spyOn(plugin, 'saveData').mockImplementationOnce(async data => {
+    started()
+    await gate
+    await save(data)
+  })
+  plugin.config.folder = 'B'
+  const switching = plugin.settingsChanged(true, false)
+  await writing
+  const duringSwitch = pendingIds()
+  resume()
+  await switching
+  expect(duringSwitch).toEqual([])
+  expect(pendingIds()).toEqual(['custom:second'])
+  for (const [state] of writes.mock.calls) {
+    expect(state.queues).not.toContainEqual(expect.objectContaining({
+      folder: 'B', rows: expect.arrayContaining([expect.objectContaining({ id: 'custom:first' })]),
+    }))
+  }
+
+  // A newly generated queue would be empty under these rules.
+  await plugin.saveRules({ ...queueRules(plugin.config), newLimit: 0 }, plugin.day())
+  plugin = await v.start()
+  expect(plugin.folder).toBe('B')
+  expect(pendingIds()).toEqual(['custom:second'])
+  plugin.config.folder = 'A'
+  await plugin.settingsChanged(true, false)
+  expect(pendingIds()).toEqual(['custom:first'])
+})
+
 it('replans to 17 remaining reviews after three ratings and drops pending manual additions and ordering', async () => {
   const v = fixture({ reviewLimit: 10, newLimit: 10 })
   for (let n = 1; n <= 35; n++) {

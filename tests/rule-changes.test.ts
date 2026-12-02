@@ -31,7 +31,7 @@ async function load(date = day, data: Record<string, unknown> = {}, folders: str
   plugin.loadData = async () => data
   plugin.saveData = async value => { data = JSON.parse(JSON.stringify(value)) }
   await plugin.onload()
-  plugin.ready = true
+  vi.spyOn(plugin, 'ready', 'get').mockReturnValue(true)
   return { plugin, data: () => data, advance: () => { date = tomorrow } }
 }
 

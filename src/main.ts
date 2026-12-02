@@ -39,7 +39,8 @@ export default class CodingPlugin extends Plugin {
   scheduledRules?: ScheduledRules
   private opening?: Promise<void>
   private importing = false
-  ready = false
+  private indexedFolder?: string
+  get ready() { return this.indexedFolder === this.folder }
   private byPath = new Map<string, Problem>()
   private library?: Problem[]
   private snapshot?: ReturnType<typeof queueOverview> & { day: string; folder: string; skipped: Problem[]; plan: ReturnType<typeof dailyPlan>; activity: ReturnType<typeof activity> }
@@ -110,7 +111,7 @@ export default class CodingPlugin extends Plugin {
     })
   }
 
-  override onunload() { this.generation++; this.ready = false; this.refresh.cancel() }
+  override onunload() { this.generation++; this.indexedFolder = undefined; this.refresh.cancel() }
 
   openSettings() {
     // Obsidian exposes the settings window on the desktop App at runtime.
@@ -199,7 +200,7 @@ export default class CodingPlugin extends Plugin {
     const day = this.day()
     this.activateScheduledRules(day)
     if (this.snapshot?.day !== day || this.snapshot.folder !== this.folder) {
-      const library = this.problems()
+      const library = this.ready ? this.problems() : []
       const { plan, skipped } = readQueue(library, this.dayQueue(day))
       this.snapshot = { day, folder: this.folder, plan, skipped, ...queueOverview(library, plan, skipped, day, this.config), activity: activity(library, day) }
     }
@@ -292,7 +293,8 @@ export default class CodingPlugin extends Plugin {
 
   private async index() {
     const generation = ++this.generation
-    this.ready = false
+    const folder = this.folder
+    this.indexedFolder = undefined
     this.views().forEach(view => view.render())
     this.identities = new IdentityIndex()
     this.byPath.clear()
@@ -304,8 +306,8 @@ export default class CodingPlugin extends Plugin {
       await Promise.all(files.slice(i, i + 20).map(file => this.read(file)))
       await pause()
     }
-    if (generation !== this.generation) return
-    this.ready = true
+    if (generation !== this.generation || folder !== this.folder) return
+    this.indexedFolder = folder
     await this.rollover()
     await this.syncMirrors()
   }
