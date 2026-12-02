@@ -4,7 +4,7 @@ import { parse } from 'yaml'
 import CodingPlugin, { type RatingReceipt } from '../src/main'
 import { addProblem } from '../src/add'
 import { addDays, practiceDay } from '../src/model'
-import { defaultSettings, loadSettings, queueRules } from '../src/config'
+import { defaultSettings, promptTemplate, queueRules } from '../src/config'
 import { previewPrompt } from '../src/settings'
 import { splitNote } from '../src/storage'
 import type { DayQueue } from '../src/queue'
@@ -98,6 +98,38 @@ it('keeps a new linked note sparse through restart, rebuild, first rating and un
   expect(v.read(path)).toBe(fresh + recap)
 })
 
+it('counts off-queue ratings in activity and only assigned problems in queue progress', async () => {
+  const v = fixture({ newLimit: 2 })
+  for (const number of [1, 2, 3]) v.put('Empty/' + number + '.md', note('problem_id: leetcode:' + number + '\n'))
+  const [a, b, c] = ['leetcode:1', 'leetcode:2', 'leetcode:3']
+  let plugin = await v.start()
+  const day = plugin.day()
+  function checkQueue(pending: string[], done: string[], attempts: number) {
+    const today = plugin.today()
+    expect(plugin.pending().map(p => p.id)).toEqual(pending)
+    expect(today.plan.done.map(p => p.id)).toEqual(done)
+    expect(today.skipped).toEqual([])
+    expect(today.activity.perDay[day] ?? 0).toBe(attempts)
+  }
+
+  checkQueue([a, b], [], 0)
+  const outside = plugin.problems().find(p => p.id === c)!
+  await plugin.rate(outside, 'hard', () => {})
+  expect(props(v.read(outside.path))).toMatchObject({
+    ratings: [expect.stringContaining(day + ' ')], practice_count: 1, next_review: addDays(day, 3),
+  })
+  checkQueue([a, b], [], 1)
+  expect(await plugin.addToQueue(c)).toBe(0)
+  plugin = await v.start()
+  checkQueue([a, b], [], 1)
+  expect(plugin.problems().find(p => p.id === c)?.attempts).toMatchObject([{ date: day, rating: 'hard', scheduled: true }])
+
+  await plugin.rate(plugin.pending()[0], 'good', () => {})
+  checkQueue([b], [a], 2)
+  plugin = await v.start()
+  checkQueue([b], [a], 2)
+})
+
 it('keeps the remaining 19 IDs through rating, library edits, rules, restart and skip/undo', async () => {
   const v = fixture({ reviewLimit: 10, newLimit: 10, mixPolicy: 'interleave' })
   for (let i = 0; i < 30; i++) {
@@ -175,7 +207,24 @@ it('waits for the selected folder’s index before saving its daily queue', asyn
   expect(pendingIds()).toEqual(['custom:first'])
 })
 
-it('discards an in-flight index across a switch back and an intervening metadata change', async () => {
+it('keeps the pending queue usable when a same-folder mapping change fails to save', async () => {
+  const v = fixture({ folder: 'A' })
+  v.put('A/first.md', note('problem_id: custom:first\n'))
+  const plugin = await v.start()
+  const pending = plugin.pending()
+  expect(pending.map(p => p.id)).toEqual(['custom:first'])
+
+  plugin.config.fields = { ...plugin.config.fields, practice_log: 'new_log' }
+  vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
+  await expect(plugin.settingsChanged(true, false)).rejects.toThrow('disk full')
+  expect(plugin.pending()).toEqual(pending)
+  expect(plugin.ready).toBe(true)
+  const reopened = await v.start()
+  expect(reopened.config.fields.practice_log).toBe('ratings')
+  expect(reopened.pending()).toEqual(pending)
+})
+
+it('keeps an in-flight index scoped to its folder across repeated switches and a metadata change', async () => {
   const v = fixture({ folder: 'A' })
   const first = note('problem_id: custom:first\n')
   v.put('A/first.md', first)
@@ -315,7 +364,8 @@ it.each(['missing', 'empty', 'rated'])('counts only the mapped %s log through ed
   await plugin.rate(plugin.problems()[0], 'hard', r => { receipt = r })
   expect(props(v.read(path)).ratings).toHaveLength(rated ? 2 : 1)
   expect(props(v.read(path)).next_review).toBe(addDays(day, 3))
-  expect(plugin.today().plan.done).toHaveLength(1)
+  // Yesterday's easy rating puts the next review outside today's queue.
+  expect(plugin.today().plan.done).toHaveLength(rated ? 0 : 1)
   expect(plugin.today().activity.perDay[day]).toBe(1)
   v.edit(path, v.read(path) + history)
   await receipt.undo()
@@ -353,19 +403,22 @@ it('imports one reviewed note on request and retries a failed write without dupl
 })
 
 it.each([
-  ['陪我练习 {{title}}。说「收工」时，写入 {{path}} 的「我的复盘」。', '陪我练习 1. Two Sum。说「收工」时，写入 Empty/Two Sum.md 的「我的复盘」。'],
-  ['Interview me on {{title}}. Ask one question at a time.', 'Interview me on 1. Two Sum. Ask one question at a time.'],
-])('previews and copies the saved template with only the shared rating instruction', async (template, expanded) => {
-  const v = fixture()
+  ['en', '', 'Practice 1. Two Sum with me.\nNote: Empty/Two Sum.md'],
+  ['zh', '', '请和我一起练习 1. Two Sum.\n笔记: Empty/Two Sum.md'],
+  ['zh', '陪我练习 {{title}}。说「收工」时，写入 {{path}} 的「我的复盘」。', '陪我练习 1. Two Sum。说「收工」时，写入 Empty/Two Sum.md 的「我的复盘」。'],
+  ['en', 'Interview me on {{title}}. Ask one question at a time.', 'Interview me on 1. Two Sum. Ask one question at a time.'],
+] as const)('previews and copies the %s prompt using the active template', async (language, practiceOverride, expanded) => {
+  const v = fixture({ language, practiceOverride })
   v.put('Empty/Two Sum.md', note('problem_id: leetcode:1\nsource: https://leetcode.com/problems/two-sum/\n').replace('title: Test', 'title: Two Sum'))
   const plugin = await v.start()
-  plugin.config = loadSettings({ ...plugin.config, practiceOverride: template })
-  const preview = previewPrompt(plugin.folder, plugin.day(), template, plugin.t)
+  const preview = previewPrompt(plugin.folder, plugin.day(), promptTemplate(plugin.config, plugin.t), plugin.t)
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await plugin.copy(plugin.problems()[0])
   expect(writeText).toHaveBeenCalledWith(preview)
-  expect(preview).toBe(expanded + '\n\nI choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.')
+  const rating = plugin.t('I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.',
+    '我会亲自在 Coding Practice 中选择并提交评级。请把评级操作、练习日志和复习属性留给我处理。')
+  expect(preview).toBe(expanded + '\n\n' + rating)
 })
 
 it('holds duplicate, missing and mismatched identities out of queues, ratings and the starter import', async () => {

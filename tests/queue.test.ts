@@ -99,7 +99,7 @@ it('counts the active scope’s outstanding reviews including manual slots and i
   const added = [{id: library[5].id, on: day}]
   const skips: Skip[] = [{id: library[0].id, on: day, kind:'due'}]
   const {plan, skipped} = planQueue(library, added, day, rules, skips)
-  const overview = queueOverview(library, plan, skipped, day, rules)
+  const overview = queueOverview(library, unavailableProblems(plan, skipped), day, rules)
   expect(overview.dueCount).toBe(8)
   expect(overview.remainingDue).toHaveLength(6)
   expect(overview.remainingDue).toContain(library[0])

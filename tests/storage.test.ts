@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { canonical, defaultSettings, loadSettings, promptTemplate, validFields } from '../src/config'
+import { canonical, defaultSettings, loadSettings, validFields } from '../src/config'
 import { removeRating, splitNote, updateNote } from '../src/storage'
 
 const settings = defaultSettings
@@ -82,27 +82,15 @@ describe('writing a practice note', () => {
     expect(props(text)).not.toHaveProperty('practice_log')
   })
 
-  it('keeps current settings, drops retired options and upgrades the earlier default prompts', () => {
+  it('keeps current settings and drops retired options', () => {
     const saved = { reviewLimit: 0, rotate: false, unusedOption: 4, mock: 'My interview template', record: '### {{time}}' }
     const legacy = { ...saved, practiceScope: 'blind75' as const, selectionMode: 'pattern', reviewPolicy: 'weakest',
       newPolicy: 'difficulty', mixPolicy: 'interleave' as const, reviewsPerNew: 4 }
     expect(loadSettings(legacy)).toEqual({ ...defaultSettings, reviewLimit: 0, practiceScope: 'blind75', mixPolicy: 'interleave' })
     expect(loadSettings(JSON.parse('{"practiceScope":"leetcode","mixPolicy":"invalid"}'))).toEqual(defaultSettings)
     expect(loadSettings(saved)).toEqual({ ...defaultSettings, reviewLimit: 0 })
-    const oldHead = 'Practice {{title}} with me. Ask for my approach first. Give one small hint at a time when I get stuck. Review the code and explanation I actually provide.'
-      + '\n\nProblem ID: {{id}}\nNote: {{path}}\nLink: {{url}}\nPractice date: {{date}}\n\nRead the Problem section. Keep the saved solution and sub-pattern hidden until I choose an approach. '
-    const earlier = oldHead
-      + 'When I say 整理, add observations and my original code under the practice date in Practice History. If I have rated this session, extend that entry. Otherwise include one `- Rating:` line.'
-    expect(loadSettings({ practice: earlier }).practiceOverride).toBe(defaultSettings.practiceOverride)
-    const previous = oldHead + 'When I say 整理, write what I learned, my mistakes and my original code into this note, in any format. Leave the note properties alone: I rate the practice in the Coding Practice plugin, which keeps the practice_log and review dates.'
-    expect(loadSettings({ practice: previous }).practiceOverride).toBe(defaultSettings.practiceOverride)
-    const en = (english: string) => english
-    expect(loadSettings({ practiceOverride: previous }).practiceOverride).toBe(promptTemplate(defaultSettings, en))
-    expect(loadSettings({ practiceOverride: previous + ' ' }).practiceOverride).toBe(previous + ' ')
     const fields = { ...defaultSettings.fields, title: 'Name', created_at: 'Created', updated_at: 'Updated' }
     expect(loadSettings({ fields }).fields).toEqual({ ...defaultSettings.fields, title: 'Name' })
-    const edited = previous + '\nMy own instructions.'
-    expect(loadSettings({ practice: edited }).practiceOverride).toBe(edited)
   })
 })
 

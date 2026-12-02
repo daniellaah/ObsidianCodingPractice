@@ -4,7 +4,6 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { RATINGS, awaitsFirstSchedule, daysBetween, displayTitle, review, type Problem, type Rating, type Today } from './model'
 import type CodingPlugin from './main'
-import { unavailableProblems } from './queue'
 import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
 import type { RatingReceipt } from './main'
 import { difficultyLabel, ratingLabel } from './strings'
@@ -98,7 +97,6 @@ export class PracticeView extends ItemView {
     event.stopPropagation()
     const { plugin } = this, { t } = plugin
     const at = plugin.pending().findIndex(item => item.id === p.id)
-    const { plan, skipped } = plugin.today()
     const menu = new Menu()
     const item = (title: string, icon: string, action: () => Promise<unknown>) =>
       menu.addItem(entry => entry.setTitle(title).setIcon(icon).onClick(() => plugin.run(action)))
@@ -112,7 +110,7 @@ export class PracticeView extends ItemView {
     if (at >= 0 && at + 1 < pending.length) item(t('Move down · Alt + ↓', '下移 · Alt + ↓'), 'arrow-down', () => plugin.move(p.id, pending[at + 1].id))
     if (at > 0) item(t('Move to top', '移到最前'), 'arrow-up-to-line', () => plugin.moveToTop(p.id))
     if (at >= 0) item(t('Skip today', '今天跳过'), 'forward', () => plugin.skipWithUndo(p))
-    else if (!p.suspended && !unavailableProblems(plan, skipped).has(p.id)) item(t('Add to today', '加入今天'), 'calendar-plus', () => plugin.addToQueue(p.id))
+    else if (!plugin.queueStatus(p)) item(t('Add to today', '加入今天'), 'calendar-plus', () => plugin.addToQueue(p.id))
     item(p.suspended ? t('Resume reviews', '恢复复习') : t('Suspend reviews', '暂停复习'), p.suspended ? 'play' : 'pause', () => plugin.suspend(p))
     menu.showAtMouseEvent(event)
   }
@@ -156,6 +154,10 @@ export class PracticeView extends ItemView {
   }
 
   private setQueueExpanded(open: boolean) {
+    if (open && !this.queueExpanded) {
+      const completed = this.list.querySelector<HTMLDetailsElement>('.cp-completed')
+      if (completed) completed.open = false
+    }
     this.queueExpanded = open
     this.list.hidden = !open
     this.desk.toggleClass('cp-queue-expanded', open)
@@ -170,8 +172,9 @@ export class PracticeView extends ItemView {
       expanded: this.queueExpanded,
       queueId: this.list.id, toggle: () => {
         this.setQueueExpanded(!this.queueExpanded)
-        if (this.queueExpanded) (this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true], .cp-completed[open] [aria-current=true]')
-          ?? this.list.querySelector<HTMLElement>('.cp-line-select') ?? this.list).focus()
+        if (this.queueExpanded) (this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
+          ?? this.list.querySelector<HTMLElement>('.cp-queue .cp-line-select')
+          ?? this.list.querySelector<HTMLElement>('.cp-completed summary') ?? this.list).focus()
         else this.contentEl.querySelector<HTMLElement>('.cp-queue-toggle')?.focus()
       },
     }))
@@ -216,7 +219,6 @@ export class PracticeView extends ItemView {
     this.app.workspace.requestSaveLayout()
     this.plugin.renderCurrent()
     const row = this.list.querySelector('[aria-current="true"]')
-    row?.closest('details')?.setAttribute('open', '')
     if (this.queueExpanded) this.setQueueExpanded(false)
     this.focusQueue()
     if (!this.list.hidden) row?.scrollIntoView({ block: 'nearest' })
@@ -327,7 +329,7 @@ export class PracticeView extends ItemView {
       if (!this.list.contains(target)) return
       const key = event.key.toLowerCase()
       if (!['j', 'k', 'arrowdown', 'arrowup'].includes(key)) return
-      const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-line-select')].filter(row => row.getClientRects().length)
+      const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-queue .cp-line-select, .cp-completed[open] .cp-line-select')]
       const current = target.closest('.cp-line')?.querySelector<HTMLButtonElement>('.cp-line-select')
         ?? rows.find(row => row.getAttribute('aria-current') === 'true')
       const index = current ? rows.indexOf(current) : -1
@@ -437,7 +439,7 @@ export class PracticeView extends ItemView {
     const { day, plan, skipped, dueCount, remainingDue } = this.plugin.today()
     const items = this.plugin.pending()
     const folder = this.plugin.folder
-    const p = this.queueSelection(day, folder, items, plan.done)
+    this.queueSelection(day, folder, items, plan.done)
     this.list.setAttribute('aria-label', t('Practice queue', '练习队列'))
 
     const finished = plan.done.length
@@ -445,6 +447,12 @@ export class PracticeView extends ItemView {
 
     const pick = this.list.createDiv({ cls: 'cp-queue-tools' })
     pick.createEl('h3', { text: t('Practice queue', '练习队列') })
+    if (finished) {
+      const done = this.list.createEl('details', { cls: 'cp-done cp-completed' })
+      done.open = expanded
+      done.createEl('summary', { text: t('Done', '已完成') + ' · ' + finished })
+      for (const p of plan.done) this.queueRow(done, p, undefined, true)
+    }
     if (dueCount) {
       const group = this.list.createEl('details', { cls: 'cp-backlog' })
       group.open = backlogOpen
@@ -465,12 +473,6 @@ export class PracticeView extends ItemView {
     const queue = this.list.createDiv({ cls: 'cp-queue' })
     for (const p of items) this.queueRow(queue, p, this.reason(p, plan, day))
     this.emptyQueueCard = items.length ? undefined : queue.createDiv()
-    if (finished) {
-      const done = this.list.createEl('details', { cls: 'cp-done cp-completed' })
-      done.open = expanded || !!p && plan.done.some(item => item.id === p.id)
-      done.createEl('summary', { text: t('Done', '已完成') + ' · ' + finished })
-      for (const p of plan.done) this.queueRow(done, p, undefined, true)
-    }
     if (skipped.length) {
       const group = this.list.createEl('details', { cls: 'cp-done cp-skipped' })
       group.open = showSkipped
@@ -486,7 +488,7 @@ export class PracticeView extends ItemView {
     // Redrawing removes the focused row or button. Typing in the note box keeps its focus.
     if (hadFocus && !this.contentEl.contains(this.contentEl.ownerDocument.activeElement)) {
       const row = this.queueExpanded && focusedRowId && this.list.querySelector<HTMLElement>('[data-id="' + CSS.escape(focusedRowId) + '"]')
-      if (row) row.focus({ preventScroll: true })
+      if (row && !row.closest('details:not([open])')) row.focus({ preventScroll: true })
       else this.focusQueue()
     }
   }

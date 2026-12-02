@@ -9,7 +9,7 @@ import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, trackRe
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
-import { readQueue, replanQueue, startQueue, queueOverview, unavailableProblems, type DayQueue, type QueueRow, type Skip } from './queue'
+import { readQueue, replanQueue, startQueue, queueOverview, type DayQueue, type QueueRow, type Skip } from './queue'
 
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
@@ -39,11 +39,12 @@ export default class CodingPlugin extends Plugin {
   scheduledRules?: ScheduledRules
   private opening?: Promise<void>
   private importing = false
-  private indexedFolder?: string
-  get ready() { return this.indexedFolder === this.folder }
+  private indexFolder?: string
+  private indexComplete = false
+  get ready() { return this.indexComplete && this.indexFolder === this.folder }
   private byPath = new Map<string, Problem>()
   private library?: Problem[]
-  private snapshot?: ReturnType<typeof queueOverview> & { day: string; folder: string; skipped: Problem[]; plan: ReturnType<typeof dailyPlan>; activity: ReturnType<typeof activity> }
+  private snapshot?: ReturnType<typeof queueOverview> & ReturnType<typeof readQueue> & { day: string; folder: string; activity: ReturnType<typeof activity> }
   private stale = new Set<string>()
   private syncing?: Promise<void>
   private lastDay = ''
@@ -111,7 +112,7 @@ export default class CodingPlugin extends Plugin {
     })
   }
 
-  override onunload() { this.invalidateIndex(); this.refresh.cancel() }
+  override onunload() { this.generation++; this.indexComplete = false; this.refresh.cancel() }
 
   openSettings() {
     // Obsidian exposes the settings window on the desktop App at runtime.
@@ -201,8 +202,8 @@ export default class CodingPlugin extends Plugin {
     this.activateScheduledRules(day)
     if (this.snapshot?.day !== day || this.snapshot.folder !== this.folder) {
       const library = this.ready ? this.problems() : []
-      const { plan, skipped } = readQueue(library, this.dayQueue(day))
-      this.snapshot = { day, folder: this.folder, plan, skipped, ...queueOverview(library, plan, skipped, day, this.config), activity: activity(library, day) }
+      const queue = readQueue(library, this.dayQueue(day))
+      this.snapshot = { day, folder: this.folder, ...queue, ...queueOverview(library, queue.unavailable, day, this.config), activity: activity(library, day) }
     }
     return this.snapshot
   }
@@ -222,7 +223,10 @@ export default class CodingPlugin extends Plugin {
     for (const listener of this.queueListeners) listener()
   }
 
-  private inside(path: string) { return path.startsWith(this.folder + '/') && /\.md$/i.test(path) && !/(^|\/)(AGENTS|CLAUDE|README)\.md$/i.test(path) }
+  private inIndexedFolder(path: string) {
+    return this.indexFolder !== undefined && path.startsWith(this.indexFolder + '/')
+      && /\.md$/i.test(path) && !/(^|\/)(AGENTS|CLAUDE|README)\.md$/i.test(path)
+  }
   private forget(path: string) {
     this.identities.forget(path)
     for (const key of this.byPath.keys()) if (key === path || key.startsWith(path + '/')) {
@@ -232,7 +236,7 @@ export default class CodingPlugin extends Plugin {
     this.invalidate()
   }
   private async read(file: TFile) {
-    if (!this.inside(file.path)) return
+    if (!this.inIndexedFolder(file.path)) return
     const generation = this.generation, revision = this.revisions.get(file), path = file.path
     const text = await this.app.vault.cachedRead(file)
     if (generation === this.generation && revision === this.revisions.get(file) && path === file.path && this.app.vault.getFileByPath(path) === file)
@@ -240,7 +244,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   private ingest(file: TFile, text: string, sync: boolean) {
-    if (!this.inside(file.path)) return
+    if (!this.inIndexedFolder(file.path)) return
     const parts = splitNote(text)
     let properties: Record<string, unknown> | undefined
     try { if (parts) properties = canonical(parseYaml(parts.yaml) ?? {}, this.config.fields) } catch { /* Invalid YAML is not indexed. */ }
@@ -291,28 +295,25 @@ export default class CodingPlugin extends Plugin {
     }
   }
 
-  private invalidateIndex() {
-    this.indexedFolder = undefined
-    this.snapshot = undefined
-    return ++this.generation
-  }
-
   private async index() {
-    const generation = this.invalidateIndex()
-    const folder = this.folder
+    const generation = ++this.generation
+    this.indexFolder = this.folder
+    this.indexComplete = false
     this.views().forEach(view => view.render())
     this.identities = new IdentityIndex()
     this.byPath.clear()
     this.stale.clear()
     this.invalidate()
-    const files = this.app.vault.getMarkdownFiles().filter(file => this.inside(file.path))
+    const files = this.app.vault.getMarkdownFiles().filter(file => this.inIndexedFolder(file.path))
     for (let i = 0; i < files.length; i += 20) {
       if (generation !== this.generation) return
       await Promise.all(files.slice(i, i + 20).map(file => this.read(file)))
       await pause()
     }
-    if (generation !== this.generation || folder !== this.folder) return
-    this.indexedFolder = folder
+    if (generation !== this.generation) return
+    this.indexComplete = true
+    this.snapshot = undefined
+    if (!this.ready) return
     await this.rollover()
     await this.syncMirrors()
   }
@@ -399,8 +400,6 @@ export default class CodingPlugin extends Plugin {
   }
 
   async settingsChanged(index: boolean, rebuild: boolean) {
-    // Cancel outstanding reads before the settings write yields to metadata events or another switch.
-    if (index) this.invalidateIndex()
     await this.persist()
     if (index) await this.index()
     else if (this.day() !== this.lastDay) await this.rollover()
@@ -415,7 +414,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   private assertWritable(p: Pick<Problem, 'path' | 'id'>, generation: number) {
-    if (!this.ready || generation !== this.generation || !this.inside(p.path) || this.byPath.get(p.path)?.id !== p.id)
+    if (!this.ready || generation !== this.generation || !this.inIndexedFolder(p.path) || this.byPath.get(p.path)?.id !== p.id)
       throw new Error('Problem identity changed')
     this.assertUnambiguous(p.id)
   }
@@ -440,7 +439,7 @@ export default class CodingPlugin extends Plugin {
 
   private async write(p: Problem, change: NoteChange) {
     const file = this.app.vault.getFileByPath(p.path)
-    if (!file || !this.inside(p.path)) throw new Error(this.t('Problem note moved', '题目笔记已移动'))
+    if (!file || !this.inIndexedFolder(p.path)) throw new Error(this.t('Problem note moved', '题目笔记已移动'))
     let before = ''
     let fields!: Fields
     const generation = this.generation
@@ -580,8 +579,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   queueStatus(p: Problem) {
-    const { plan, skipped } = this.today()
-    return p.suspended ? 'suspended' as const : unavailableProblems(plan, skipped).get(p.id)
+    return p.suspended ? 'suspended' as const : this.today().unavailable.get(p.id)
   }
 
   extraProblems(count: number) {
