@@ -49,7 +49,7 @@ In a narrow pane the card wraps its actions and hides the number hints. The four
 
 ### Manage today's queue
 
-- Select **Practice queue** to see pending and completed problems. Choose a row to switch problems. Select **Back to practice** or press **Esc** to return to the card.
+- Select **Practice queue** to open the drawer on the left. In a wide pane, the current problem stays visible beside it. Choose a row to switch problems, or use the arrow at the top left or **Esc** to close the drawer and keep the current card.
 - Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day. Reopening the practice tab resumes your selected pending problem or returns to the first pending problem if your selection has left the queue.
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
 - The plugin saves one ordered queue per problem folder and local day, after the library is indexed. If Obsidian is closed at midnight, the next startup creates the new day’s queue. Rating or skipping a problem removes only that row from pending practice. Reopening Obsidian resumes the saved queue.
