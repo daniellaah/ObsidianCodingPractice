@@ -24,10 +24,15 @@ function sortValue(p: Problem, column: LibrarySort['column']) {
 /** The Library's rows: one list, filtered, the problems practiced longest ago first (never practiced before any
  *  practiced) unless a column sort is selected. */
 export function libraryRows(problems: Problem[], list: List, filters: LibraryFilters, sort?: LibrarySort): Problem[] {
-  const words = filters.search.trim().toLowerCase().replace(/^#(?=\d)/, '')
+  const query = filters.search.trim().toLowerCase().replace(/^#(?=\d)/, '')
+  const words = query.split(/\s+/)
   const source = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
+  function matchesSearch(problem: Problem) {
+    const text = [displayTitle(problem), source[problem.source], ...problem.companies, ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
+    return words.every(word => text.includes(word))
+  }
   return problems.filter(problem => inList(problem, list)
-    && (!words || `${displayTitle(problem)} ${source[problem.source]} ${problem.companies.join(' ')} ${problem.patterns.join(' ')} ${problem.subpatterns.join(' ')}`.toLowerCase().includes(words))
+    && (!query || matchesSearch(problem))
     && (!filters.difficulty || problem.difficulty === filters.difficulty)
     && (!filters.company || problem.companies.includes(filters.company))
     && (!filters.pattern || problem.patterns.includes(filters.pattern))
@@ -40,7 +45,7 @@ export function libraryRows(problems: Problem[], list: List, filters: LibraryFil
           ? left - right : collator.compare(String(left), String(right))
         return (sort.direction === 'ascending' ? order : -order) || libraryOrder(a, b)
       }
-      const exact = /^\d+$/.test(words) ? Number(b.number === Number(words)) - Number(a.number === Number(words)) : 0
+      const exact = /^\d+$/.test(query) ? Number(b.number === Number(query)) - Number(a.number === Number(query)) : 0
       return exact || lastPracticed(a).localeCompare(lastPracticed(b)) || libraryOrder(a, b)
     })
 }

@@ -427,6 +427,19 @@ describe('the library', () => {
   const all = [a, b, c, d]
   const ids = (list: Parameters<typeof libraryRows>[1], filters: object = {}) => libraryRows(all, list, { ...noLibraryFilters(), ...filters }).map(item => item.id)
 
+  it.each([
+    ['Two Sum', true],
+    ['sum two', true],
+    ['two sum xyz', false],
+    ['  mEt\t\nSuM  ', true],
+    ['#1', true],
+    ['wo', true],
+    [' \t ', true],
+  ] as const)('searches for every word in %j across the same problem', (search, matches) => {
+    const twoSum = sets('leetcode:1', 'Two Sum', { number: 1, companies: ['Meta'] })
+    expect(libraryRows([twoSum], 'all', { ...noLibraryFilters(), search })).toEqual(matches ? [twoSum] : [])
+  })
+
   it('lists the problems never practiced first, then the ones practiced longest ago', () => {
     expect(ids('all')).toEqual(['fastprep:x', 'fastprep:y', 'leetcode:2', 'leetcode:15'])
     expect(ids('leetcode')).toEqual(['leetcode:2', 'leetcode:15'])
