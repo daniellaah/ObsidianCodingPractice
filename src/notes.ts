@@ -1,6 +1,5 @@
 /** A new problem's note: where it goes and what it starts with. Pure, so it runs in tests. */
 import { defaultFields, fill, yamlKey, type Fields } from './config'
-import type { Translate } from './strings'
 import { type Difficulty, type Problem, type Source, displayTitle } from './model'
 
 export const FOLDERS: Record<Source, string> = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
@@ -53,8 +52,6 @@ export function noteText(problem: NewProblem, fields = defaultFields): string {
   return ['---', ...lines, '---', '', '# Code', '', '# History', ''].join('\n')
 }
 
-export function practicePrompt(problem: Pick<Problem, 'title' | 'number' | 'id' | 'path' | 'url'>, date: string, template: string, t: Translate): string {
+export function practicePrompt(problem: Pick<Problem, 'title' | 'number' | 'id' | 'path' | 'url'>, date: string, template: string): string {
   return fill(template, { title: displayTitle(problem), id: problem.id, path: problem.path, url: problem.url ?? '', date })
-    + '\n\n' + t('I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.',
-      '我会亲自在 Coding Practice 中选择并提交评级。请把评级操作、练习日志和复习属性留给我处理。')
 }

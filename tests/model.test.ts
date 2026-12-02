@@ -182,36 +182,34 @@ describe('practice prompt templates', () => {
       t: (en: string, _zh: string) => en,
       template: 'Practice {{title}} with me.\nNote: {{path}}',
       filled: 'Practice 15. 3Sum with me.\nNote: Coding/3Sum.md',
-      rating: 'I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.',
     },
     zh: {
       t: (_en: string, zh: string) => zh,
       template: '请和我一起练习 {{title}}.\n笔记: {{path}}',
       filled: '请和我一起练习 15. 3Sum.\n笔记: Coding/3Sum.md',
-      rating: '我会亲自在 Coding Practice 中选择并提交评级。请把评级操作、练习日志和复习属性留给我处理。',
     },
   }
   const sample = problem('leetcode:15', '', { title: '3Sum', path: 'Coding/3Sum.md' })
-  it.each(['en', 'zh'] as const)('formats the %s default with the localized rating notice', language => {
-    const { t, template, filled, rating } = locales[language]
+  it.each(['en', 'zh'] as const)('copies exactly the filled %s default', language => {
+    const { t, template, filled } = locales[language]
     expect(promptTemplate(defaultSettings, t)).toBe(template)
-    expect(practicePrompt(sample, '2026-11-27', template, t)).toBe(filled + '\n\n' + rating)
+    expect(practicePrompt(sample, '2026-11-27', template)).toBe(filled)
   })
 
   it.each(['en', 'zh'] as const)('loads saved %s templates with the opposite interface language', savedLanguage => {
     const language = savedLanguage === 'en' ? 'zh' : 'en'
     const ui = locales[language], saved = locales[savedLanguage]
     const copy = (settings: typeof defaultSettings) =>
-      practicePrompt(sample, '2026-11-27', promptTemplate(settings, ui.t), ui.t)
+      practicePrompt(sample, '2026-11-27', promptTemplate(settings, ui.t))
 
     for (const text of [...historicalDefaults[savedLanguage], saved.template]) {
       const override = loadSettings({ language, practiceOverride: text, practice: 'Ignored legacy template' })
       expect(override.practiceOverride).toBe(saved.template)
-      expect(copy(override)).toBe(saved.filled + '\n\n' + ui.rating)
+      expect(copy(override)).toBe(saved.filled)
 
       const legacy = loadSettings({ language, practice: text })
       expect(legacy.practiceOverride).toBe('')
-      expect(copy(legacy)).toBe(ui.filled + '\n\n' + ui.rating)
+      expect(copy(legacy)).toBe(ui.filled)
 
       const edited = text + ' '
       expect(loadSettings({ practiceOverride: edited, practice: text }).practiceOverride).toBe(edited)
@@ -219,7 +217,7 @@ describe('practice prompt templates', () => {
     }
     const restored = loadSettings({ language, practiceOverride: '', practice: 'Ignored legacy template' })
     expect(restored.practiceOverride).toBe('')
-    expect(copy(restored)).toBe(ui.filled + '\n\n' + ui.rating)
+    expect(copy(restored)).toBe(ui.filled)
   })
 })
 
