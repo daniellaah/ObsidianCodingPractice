@@ -34,7 +34,7 @@ Open **Practice**. Your first pending problem appears with today's progress abov
 | 3 | Good | You solved it independently and can explain your approach. | At least 7 days |
 | 4 | Easy | You could implement and explain the solution fluently. | At least 14 days |
 
-The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. The confirmation shows the resulting interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
+The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the rated problem, rating and review interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
 ![Centered practice card with the source link, note and prompt actions, and the next review interval for each rating](screenshots/practice.png)
 
