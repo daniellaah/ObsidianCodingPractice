@@ -230,7 +230,6 @@
 .cp-rate-name { display: inline-flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px; }
 .cp-rate-name kbd { font-size: 0.75em; }
 .cp-ui .cp-rate.is-rated { border-color: var(--interactive-accent); }
-.cp-rating-bar small { display: block; margin-block-start: 5px; }
 
 @container cp-practice-view (max-width: 570px) {
   .cp-practice-host { --cp-practice-top: 10px; padding-inline: 10px; }
@@ -436,10 +435,12 @@
 }
 
 .cp-card-face { padding: clamp(22px, 5.5cqw, 48px); }
-.cp-card-source { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-weight: var(--font-medium); }
-.cp-card-source svg { color: var(--interactive-accent); width: 20px; height: 20px; }
-.cp-card-source span { border-inline-start: 1px solid var(--cp-rule); padding-inline-start: 10px; font: var(--font-ui-smaller) var(--font-monospace); }
-.cp-card-face .cp-title { margin: 14px 0 24px; font-size: clamp(1.8rem, 5cqw, 2.875rem); line-height: 1.14; letter-spacing: -.035em; text-wrap: balance; }
+.cp-card-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: var(--font-medium); }
+.cp-card-source .cp-badge + .cp-badge { font-family: var(--font-monospace); font-variant-numeric: tabular-nums; }
+.cp-card-face .cp-title {
+  margin: 12px 0 24px; font-size: clamp(2.125rem, 6cqw, 3.5rem); font-weight: var(--font-extrabold, 800);
+  line-height: 1.12; letter-spacing: -.035em; text-wrap: balance;
+}
 .cp-card-face > .cp-title { user-select: text; }
 .cp-linked-title { display: flex; align-items: baseline; gap: 6px; }
 .cp-linked-title .cp-title { min-width: 0; }
@@ -451,7 +452,7 @@
 }
 .cp-card-face .cp-toolbar { gap: 8px; }
 .cp-card-face .cp-button { min-height: 38px; padding-inline: 14px; }
-.cp-linked-title .cp-button { flex: none; padding-inline: 6px; color: var(--text-muted); }
+.cp-card-face .cp-card-copy { flex: none; width: 38px; padding: 0; color: var(--text-muted); }
 .cp-ui .cp-card-primary { text-decoration: none; }
 .cp-detail .cp-rating-bar {
   margin-inline: clamp(12px, 2.4cqw, 28px);
@@ -518,8 +519,7 @@
 }
 @container cp-practice-view (max-width: 440px) {
   .cp-detail .cp-button.cp-rate { justify-content: center; padding-inline: 3px; }
-  .cp-detail .cp-rate kbd { display: none; }
-  .cp-detail .cp-ratings { gap: 5px; }
+  .cp-detail .cp-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 }
 .cp-session-end { padding: clamp(18px, 4cqw, 38px); text-align: start; }
 .cp-session-end > svg { width: 32px; height: 32px; color: var(--text-accent); }
@@ -578,7 +578,6 @@
 .cp-library th:last-child { padding: 8px; }
 .cp-library .cp-row-action { white-space: normal; }
 .cp-rated-today { margin: 0 0 6px; }
-.cp-rate small { color: inherit; white-space: nowrap; }
 .cp-pick-preview { margin-top: 12px; max-height: 28vh; overflow: auto; }
 .cp-calendar-grid { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px; --day-size: 18px; }
 .cp-calendar-grid .cp-week { display: grid; grid-template-rows: 19px; grid-auto-rows: var(--day-size); gap: 3px; }
@@ -609,7 +608,7 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
  .cp-practice-host { --cp-practice-top: 8px; }
  .cp-desk { gap: 8px; }
  .cp-card-face { padding: 12px 16px; }
- .cp-card-face .cp-title { font-size: clamp(1.3rem, 3.5cqw, 2rem); margin: 7px 0 10px; }
+ .cp-card-face .cp-title { font-size: clamp(1.75rem, 4.5cqw, 2.5rem); margin: 7px 0 10px; }
  .cp-detail .cp-rating-bar { padding: 4px 12px 8px; }
 }
 .cp-practice-host {
