@@ -17,10 +17,9 @@ class ReplanQueueModal extends Modal {
 
   override onOpen() {
     const { t } = this.plugin
-    this.modalEl.addClass('cp-ui', 'cp-rules-modal')
-    this.setTitle(t('Replan today’s remaining practice queue?', '是否重新规划今天的待练队列?'))
+    this.setTitle(t('Replan today’s remaining practice queue?', '是否重新规划今天的待练队列？'))
     this.contentEl.createEl('p', { text: t('Rules saved. Yes replaces pending problems, including manual additions and ordering. Completed practice counts toward the new limits. No keeps today’s queue and uses the new rules for extra batches and future days.',
-      '新规则已保存. 选"是"会重新选取待练题, 清除手动加题和排序, 已完成的练习计入新配额. 选"否"会保留当前队列, 下次追加练习或生成每日队列时使用新规则.') })
+      '新规则已保存。选“是”会重新选取待练题，清除手动加题和排序，已完成的练习计入新配额。选“否”会保留当前队列，下次追加练习或生成每日队列时使用新规则。') })
     const actions = this.contentEl.createDiv({ cls: 'modal-button-container' })
     const yes = actions.createEl('button', { text: t('Yes', '是') })
     const no = actions.createEl('button', { cls: 'mod-cta', text: t('No', '否') })
@@ -30,11 +29,11 @@ class ReplanQueueModal extends Modal {
       yes.disabled = no.disabled = true
       try {
         if (!this.plugin.ready) {
-          new Notice(t('Wait for the problem library to finish indexing, then try again.', '请等待题库索引完成后重试.'))
+          new Notice(t('Wait for the problem library to finish indexing, then try again.', '请等待题库索引完成后重试。'))
           return
         }
         if (!await this.plugin.replanToday(this.day, this.folder, this.rules)) {
-          new Notice(t('Could not replan. Check the current day, problem folder and rules.', '无法重排, 请检查当前日期, 题库目录和规则.'))
+          new Notice(t('Could not replan. Check the current day, problem folder and rules.', '无法重排，请检查当前日期、题库目录和规则。'))
         }
         this.close()
       } finally {
@@ -53,7 +52,8 @@ type SettingRow = Omit<SettingDefinitionRender, 'render' | 'visible' | 'desc'> &
   render: (setting: Setting) => void
   desc?: string
 }
-type SettingsPage = { type: 'page'; name: string; items: SettingRow[] }
+
+type SettingsSection = { type: 'group'; heading: string; items: SettingRow[] }
 
 export class PracticeSettings extends PluginSettingTab {
   constructor(private plugin: CodingPlugin) { super(plugin.app, plugin) }
@@ -70,28 +70,28 @@ export class PracticeSettings extends PluginSettingTab {
   override display() {
     const root = this.containerEl
     root.empty()
-    const draw = (parent: HTMLElement, def: SettingRow) => {
-      const setting = new Setting(parent).setName(def.name)
-      if (def.desc) setting.setDesc(def.desc)
-      def.render(setting)
-    }
-    for (const def of this.getSettingDefinitions()) {
-      if ('items' in def) {
-        const details = root.createEl('details', { cls: 'cp-advanced-settings' })
-        details.createEl('summary', { text: def.name })
-        def.items.forEach(item => draw(details, item))
-      } else draw(root, def)
+    for (const section of this.getSettingDefinitions()) {
+      new Setting(root).setName(section.heading).setHeading()
+      for (const def of section.items) {
+        const setting = new Setting(root).setName(def.name)
+        if (def.desc) setting.setDesc(def.desc)
+        def.render(setting)
+      }
     }
   }
 
-  override getSettingDefinitions(): (SettingRow | SettingsPage)[] {
+  override getSettingDefinitions(): SettingsSection[] {
     const { config: s, t } = this.plugin
     const save = (index = false, rebuild = false) => this.plugin.run(() => this.plugin.settingsChanged(index, rebuild))
-    const definitions: (SettingRow | SettingsPage)[] = []
-    const define = (name: string, draw: (setting: Setting) => void, desc?: string): SettingRow => ({
-      name, desc, render: setting => {
-        this.containerEl.addClass('cp-settings')
-        setting.settingEl.addClass('cp-setting-row')
+    const sections: SettingsSection[] = []
+    const section = (en: string, zh: string) => {
+      const items: SettingRow[] = []
+      sections.push({ type: 'group', heading: t(en, zh), items })
+      return items
+    }
+    let rows = section('General', '通用')
+    const row = (en: string, zh: string, draw: (setting: Setting) => void, desc?: string) => rows.push({
+      name: t(en, zh), desc, render: setting => {
         // update() can reuse a row. Its custom children belong to the previous render.
         setting.settingEl.querySelectorAll('.cp-template-tools, .cp-template-preview, .cp-field-error').forEach(el => el.remove())
         draw(setting)
@@ -105,14 +105,11 @@ export class PracticeSettings extends PluginSettingTab {
         }
       },
     })
-    const row = (en: string, zh: string, draw: (setting: Setting) => void, desc?: string) =>
-      definitions.push(define(t(en, zh), draw, desc))
-    const heading = (en: string, zh: string, desc?: string) => row(en, zh, setting => setting.setHeading(), desc)
     const issue = (input: HTMLInputElement | HTMLTextAreaElement, message: string, saved: string) => {
       const setting = input.closest('.setting-item')!
       if (setting.querySelector('.cp-field-error')) return
-      const hint = setting.createDiv({ cls: 'cp-field-error' })
-      const text = hint.createSpan({text: message, attr: {role: 'alert', id: crypto.randomUUID()}})
+      const hint = setting.querySelector('.setting-item-info')!.createDiv({ cls: 'cp-field-error' })
+      const text = hint.createDiv({ text: message, attr: { role: 'alert', id: crypto.randomUUID() } })
       const description = input.getAttribute('aria-describedby') ?? ''
       input.setAttribute('aria-describedby', [description,text.id].filter(Boolean).join(' '))
       input.setAttribute('aria-invalid', 'true')
@@ -129,8 +126,7 @@ export class PracticeSettings extends PluginSettingTab {
         input.focus()
       }
     }
-    heading('General', '通用')
-    row('Problem folder', '题库目录', folderRow => folderRow.setClass('cp-folder-setting').addText(input => {
+    row('Problem folder', '题库目录', folderRow => folderRow.addText(input => {
       input.setValue(s.folder)
       const suggestions = folderRow.controlEl.createEl('datalist', {attr: {id: crypto.randomUUID()}})
       for (const folder of this.app.vault.getAllFolders()) suggestions.createEl('option', {value: folder.path})
@@ -156,9 +152,10 @@ export class PracticeSettings extends PluginSettingTab {
     const scheduled = this.plugin.scheduledRules
     const baseline = queueRules(scheduled?.rules ?? s)
     const draft = this.draft ?? { ...baseline }
-    heading('Daily queue rules', '每日出题规则', scheduled
+    rows = section('Daily queue rules', '每日出题规则')
+    const saveDescription = scheduled
       ? t('Editing the rules scheduled for ' + scheduled.from + '.', '正在编辑将于 ' + scheduled.from + ' 生效的规则。')
-      : t('Save changes, then choose whether to replan today’s queue.', '保存规则后可选择是否重排今天的队列.'))
+      : t('Save changes, then choose whether to replan today’s queue.', '保存规则后可选择是否重排今天的队列。')
     let saveButton: ButtonComponent | undefined
     const invalid = new Set<string>()
     const updateSave = () => {
@@ -200,12 +197,12 @@ export class PracticeSettings extends PluginSettingTab {
         all: t('All', '全部'), blind75: LISTS.blind75, neetcode150: LISTS.neetcode150, neetcode250: LISTS.neetcode250,
       })
     numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
-      t('Reviews start with the earliest due date.', '先选到期日最早的复习题.'))
+      t('Reviews start with the earliest due date.', '先选到期日最早的复习题。'))
     numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000,
       t('Pick one per pattern each round, starting with never-practiced patterns, then the least recently practiced.',
-        '每轮从每个 Pattern 选一道题, 从未练过的优先, 其次是最久未练的.'))
+        '每轮从每种题型选一道题，从未练过的优先，其次是最久未练的。'))
     policy('mixPolicy', 'Queue order', '新旧题排列方式',
-      t('Order the selected problems. Random order is stable for the day.', '排列已选中的题目. 随机顺序在当天固定.'), {
+      t('Order the selected problems. Random order is stable for the day.', '排列已选中的题目。随机顺序在当天固定。'), {
         'reviews-first': t('Reviews first', '先复习后新题'), 'new-first': t('New problems first', '先新题后复习'),
         interleave: t('Alternate review and new', '复习和新题交替'), random: t('Random', '随机'),
       })
@@ -218,7 +215,7 @@ export class PracticeSettings extends PluginSettingTab {
         try {
           saved = await this.plugin.saveRules(rules, day)
           if (!saved) {
-            new Notice(t('The practice day changed. Save the rules again.', '练习日期已变化, 请重新保存规则.'))
+            new Notice(t('The practice day changed. Save the rules again.', '练习日期已变化，请重新保存规则。'))
             return
           }
           this.draft = undefined
@@ -229,17 +226,19 @@ export class PracticeSettings extends PluginSettingTab {
         }
       }))
       updateSave()
-    }))
-    heading('Review status', '复习状态')
+    }), saveDescription)
+    rows = section('Review status', '复习状态')
     numeric('stableDays', 'Stable after this review interval (days)', '达到稳固的复习间隔（天）', 1, 180)
-    heading('Template', '模板')
+    rows = section('Template', '模板')
     row('Practice prompt', '练习提示词', setting => {
       setting.settingEl.addClass('cp-template')
       setting.addTextArea(input => {
         const activeTemplate = () => promptTemplate(s, t)
         input.setValue(activeTemplate())
-        const tools = setting.settingEl.createDiv({cls:'cp-template-tools'})
-        const preview = setting.settingEl.createEl('pre', {cls:'cp-template-preview'})
+        input.inputEl.id = crypto.randomUUID()
+        input.inputEl.rows = 3
+        const tools = setting.controlEl.createDiv({ cls: 'cp-template-tools' })
+        const preview = setting.controlEl.createEl('pre', { cls: 'cp-template-preview', attr: { id: crypto.randomUUID() } })
         preview.hidden = true
         let edited = false
         const updatePreview = () => {
@@ -247,13 +246,18 @@ export class PracticeSettings extends PluginSettingTab {
           const template = edited ? input.getValue() : activeTemplate()
           preview.setText(previewPrompt(s.folder, this.plugin.day(), template))
         }
-        const expand = tools.createEl('button', {text:t('Expand editor','展开编辑'), attr:{'aria-expanded':'false'}})
+        const expand = tools.createEl('button', {
+          text: t('Expand editor', '展开编辑'), attr: { 'aria-expanded': 'false', 'aria-controls': input.inputEl.id },
+        })
         expand.onclick = () => {
-          const expanded = input.inputEl.classList.toggle('is-expanded')
+          const expanded = input.inputEl.rows === 3
+          input.inputEl.rows = expanded ? 10 : 3
           expand.setAttribute('aria-expanded', String(expanded))
           expand.setText(expanded ? t('Collapse editor','收起编辑') : t('Expand editor','展开编辑'))
         }
-        const show = tools.createEl('button', {text:t('Preview sample','示例预览'), attr:{'aria-expanded':'false'}})
+        const show = tools.createEl('button', {
+          text: t('Preview sample', '示例预览'), attr: { 'aria-expanded': 'false', 'aria-controls': preview.id },
+        })
         show.onclick = () => {
           preview.hidden = !preview.hidden
           show.setAttribute('aria-expanded', String(!preview.hidden))
@@ -279,7 +283,8 @@ export class PracticeSettings extends PluginSettingTab {
         }
       })
     }, '{{title}} · {{id}} · {{path}} · {{url}} · {{date}}')
-    const mappings = fieldNames.map(field => define(field, setting => setting.setClass('cp-property-mapping').addText(input => {
+    rows = section('Advanced · note property mappings', '高级 · 笔记属性映射')
+    for (const field of fieldNames) row(field, field, setting => setting.addText(input => {
       input.setValue(s.fields[field])
       input.inputEl.onblur = () => {
         const value = input.getValue().trim()
@@ -294,8 +299,7 @@ export class PracticeSettings extends PluginSettingTab {
           }
         })
       }
-    })))
-    definitions.push({ type: 'page', name: t('Advanced · note property mappings', '高级 · 笔记属性映射'), items: mappings })
-    return definitions
+    }))
+    return sections
   }
 }

@@ -14,8 +14,7 @@
   outline-offset: 2px;
 }
 /* Edge-aligned controls must keep the complete keyboard ring inside their scrollport. */
-.cp-ui :is(button, input, select, textarea, summary):focus-visible,
-.cp-settings :is(input, select, textarea, summary):focus-visible {
+.cp-ui :is(button, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
 }
@@ -260,7 +259,7 @@
 }
 .cp-menu-item { padding: 6px 9px; border-radius: 4px; cursor: pointer; }
 .cp-menu-item[data-highlighted] { background: var(--background-modifier-hover); outline: none; }
-.modal:is(.cp-picker, .cp-add-modal, .cp-rules-modal) { width: min(34rem, 94vw); border-radius: 13px; }
+.modal:is(.cp-picker, .cp-add-modal) { width: min(34rem, 94vw); border-radius: 13px; }
 .modal:is(.cp-picker, .cp-add-modal) .modal-content {
   container-type: inline-size;
   min-width: 0;
@@ -282,15 +281,6 @@
 .cp-add-to-queue { display: flex; align-items: center; gap: 7px; }
 .cp-form-actions { justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--cp-rule); }
 .cp-field-error { color: var(--text-error); font-size: var(--font-ui-small); }
-.cp-settings :is(.cp-folder-setting,.cp-template) { display: block; }
-.cp-settings :is(.cp-folder-setting,.cp-template) .setting-item-control { margin-top: 6px; }
-.cp-settings :is(.cp-folder-setting input, textarea) { width: 100%; }
-.cp-settings textarea { min-height: 5rem; }
-.cp-settings .setting-item:has(.cp-field-error) { flex-wrap: wrap; }
-.cp-settings .cp-field-error { flex-basis: 100%; }
-.cp-advanced-settings { margin-top: 16px; }
-.cp-advanced-settings summary { cursor: pointer; font-weight: var(--font-semibold); }
-
 /* Coss surfaces share the host palette in light, dark and community themes. */
 .cp-ui {
   --cp-edge: var(--background-modifier-border-hover);
@@ -303,9 +293,7 @@
 .cp-ui .cp-button[data-variant="ghost"] { background: transparent; color: var(--text-muted); }
 .cp-ui .cp-button:is([data-variant="ghost"],[data-variant="outline"]):hover:not(:disabled) { background: var(--background-modifier-hover); color: var(--text-normal); }
 .cp-ui .cp-button[data-variant="default"],
-.cp-library-lists .cp-button[aria-pressed=true],
-.cp-settings button.mod-cta,
-.cp-rules-modal button.mod-cta {
+.cp-library-lists .cp-button[aria-pressed=true] {
   background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
   color: var(--text-normal);
 }
@@ -318,7 +306,7 @@
 }
 .cp-ui input.cp-input { width: 100%; min-width: 0; }
 .cp-ui input[aria-invalid="true"] { border-color: var(--text-error); }
-.cp-ui input[aria-invalid="true"]:focus-visible, .cp-settings [aria-invalid="true"]:focus-visible { outline-color: var(--text-error); }
+.cp-ui input[aria-invalid="true"]:focus-visible { outline-color: var(--text-error); }
 .cp-ui .cp-check { flex-shrink: 0; cursor: pointer; }
 .cp-ui .cp-check[data-checked] { color: var(--text-on-accent); }
 .cp-ui .cp-badge { border-radius: 20px; border: 1px solid var(--cp-rule); color: var(--text-muted); background: var(--background-secondary); gap: 5px; }
@@ -382,8 +370,6 @@
 .cp-legend { justify-content: flex-end; gap: 9px; margin-top: 8px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .cp-legend i { width: 10px; }
 .cp-ui select { appearance: auto; padding-inline: 8px; }
-.cp-settings :is(input[type="text"],input[type="number"],textarea,select) { border: 1px solid var(--background-modifier-border-hover); border-radius: 8px; }
-.cp-settings [aria-invalid="true"] { border-color: var(--text-error); }
 .cp-library-lists, .cp-library-progress > div:first-child { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cp-library-lists { width: fit-content; max-width: 100%; gap: 2px; }
 .cp-library-summary { margin-block-end: 12px; }
@@ -603,10 +589,10 @@
 .cp-draft-choice p { flex-basis: 100%; }
 .cp-filter-chips { margin-top: 6px; }
 .cp-ui .cp-filter-chips button { min-height: 24px; padding: 2px 6px; font-size: var(--font-ui-smaller); }
-.cp-template-tools { margin-top: 6px; }
-.cp-template textarea.is-expanded { min-height: 12rem; }
+.cp-template.setting-item { display: block; }
+.cp-template .setting-item-control { display: grid; justify-content: stretch; gap: 6px; margin-top: 6px; }
+.cp-template textarea { width: 100%; }
 .cp-template-preview { max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.cp-settings .cp-field-error button { margin-inline-start: 8px; }
 .cp-shadow { margin-top: 16px; }
 .cp-shadow .cp-table th { white-space: normal; }
 .cp-shadow .cp-table th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
@@ -628,30 +614,3 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 .cp-backlog { padding: 8px 12px; font-size: var(--font-ui-small); }
 .cp-backlog[open] { max-height: 12rem; overflow-y: auto; }
 .cp-backlog summary { cursor: pointer; }
-
-.cp-settings .cp-setting-row {
-  padding-inline: clamp(10px, 2%, 22px);
-  background: var(--background-primary);
-  border-inline: 1px solid var(--background-modifier-border);
-}
-.cp-settings .cp-setting-row.setting-item-heading {
-  margin-block-start: 18px; padding-block: 14px 8px;
-  border-block-start: 1px solid var(--background-modifier-border);
-  border-start-start-radius: 12px; border-start-end-radius: 12px;
-}
-.cp-settings .cp-setting-row:is(:last-child, :has(+ .setting-item-heading), :has(+ .cp-advanced-settings)) {
-  border-block-end: 1px solid var(--background-modifier-border);
-  border-end-start-radius: 12px; border-end-end-radius: 12px;
-}
-.cp-settings :has(> .cp-property-mapping):not(:has(> .cp-setting-row:not(.cp-property-mapping))),
-.cp-settings:has(> .cp-property-mapping):not(:has(> .cp-setting-row:not(.cp-property-mapping))) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  align-content: start;
-  column-gap: 12px;
-}
-.cp-settings :has(> .cp-property-mapping) > :not(.cp-property-mapping) { grid-column: 1 / -1; }
-.cp-settings details.cp-advanced-settings:not([open]) { display: block; }
-.cp-settings .cp-property-mapping { min-width: 0; }
-.cp-settings .cp-property-mapping input { max-width: 100%; }
-.cp-rules-modal .modal-button-container { padding-block-start: 16px; border-block-start: 1px solid var(--cp-rule); }
