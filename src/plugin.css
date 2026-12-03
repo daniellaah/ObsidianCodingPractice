@@ -489,7 +489,8 @@
   padding: 1px 5px; font-size: var(--font-ui-smaller); color: inherit; background: transparent;
   border: 1px solid; border-color: inherit; border-radius: 4px;
 }
-.cp-rating-status {
+.cp-rating-status,
+.cp-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
