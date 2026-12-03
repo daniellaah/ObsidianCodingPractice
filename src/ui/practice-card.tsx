@@ -1,10 +1,10 @@
 import { useId, useRef, useSyncExternalStore, type MouseEvent } from 'react'
-import { CodeXml, Copy, FileText } from 'lucide-react'
+import { ClipboardList, Copy, FileText } from 'lucide-react'
 import { Keymap, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
-import { RATINGS, reviewAfter, type Problem, type Rating } from '../model'
+import { RATINGS, type Problem, type Rating } from '../model'
 import { ratingDescription, ratingLabel } from '../strings'
-import { Button } from './controls'
+import { Badge, Button } from './controls'
 
 function TitleLink({ title, url, label }: { title: string; url: string; label: string }) {
   const press = useRef({ x: 0, y: 0, dragged: false, controlMenu: false })
@@ -46,21 +46,26 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   const last = problem.attempts.filter(attempt => attempt.scheduled && attempt.date === day).at(-1)
   const platform = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
   const copyTitle = t('Copy title', '复制标题')
+  const copyPrompt = t('Copy practice prompt', '复制练习提示词')
   return <>
     <div className="cp-card-face">
-      <div className="cp-card-source"><CodeXml aria-hidden="true"/>{platform}
-        {problem.number !== null && <span>#{problem.number}</span>}</div>
+      <div className="cp-card-source">
+        <Badge>{platform}</Badge>
+        {problem.number !== null && <Badge>#{problem.number}</Badge>}
+      </div>
       {problem.url ? <div className="cp-linked-title">
         <h2 className="cp-title"><TitleLink url={problem.url} title={problem.title}
           label={problem.title + t(', open problem externally', '，在外部浏览器打开原题')}/></h2>
-        <Button variant="ghost" aria-label={copyTitle} title={copyTitle}
+        <Button variant="ghost" className="cp-card-copy" aria-label={copyTitle}
+          ref={el => { if (el) setTooltip(el, copyTitle) }}
           onClick={() => plugin.run(() => navigator.clipboard.writeText(problem.title))}><Copy aria-hidden="true"/></Button>
       </div> : <h2 className="cp-title">{problem.title}</h2>}
       <div className="cp-toolbar">
         <Button className="cp-card-primary" variant="default"
           onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText/>{t('Open note', '打开笔记')}</Button>
-        <Button variant="ghost" aria-keyshortcuts="C" onClick={() => plugin.run(() => plugin.copy(problem))}>
-          <Copy aria-hidden="true"/>{t('Copy practice prompt', '复制练习提示词')}
+        <Button variant="ghost" className="cp-card-copy" aria-label={copyPrompt} aria-keyshortcuts="C"
+          ref={el => { if (el) setTooltip(el, copyPrompt) }} onClick={() => plugin.run(() => plugin.copy(problem))}>
+          <ClipboardList aria-hidden="true"/>
         </Button>
       </div>
     </div>
@@ -72,7 +77,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
         return <Button key={rating} data-rating={rating} ref={el => { if (el) setTooltip(el, description) }}
           aria-labelledby={labelId} aria-description={description} disabled={busy} className="cp-rate" aria-keyshortcuts={String(i + 1)}
           onClick={e => { if (e.detail <= 1) rate(rating) }}>
-          <span id={labelId}>{ratingLabel(rating, t)}<small>{reviewAfter(problem.attempts, day, rating).interval}{t('d later',' 天后')}</small></span>
+          <span id={labelId}>{ratingLabel(rating, t)}</span>
           <kbd aria-hidden="true">{i + 1}</kbd>
         </Button>
       })}</div>

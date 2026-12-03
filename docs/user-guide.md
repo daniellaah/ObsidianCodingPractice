@@ -34,14 +34,14 @@ Open **Practice**. Your first pending problem appears with today's progress abov
 | 3 | Good | You solved it independently and can explain your approach. | At least 7 days |
 | 4 | Easy | You could implement and explain the solution fluently. | At least 14 days |
 
-The card shows the interval for each choice. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the rated problem, rating and review interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
+Hover over a rating to read its description, or use its numbered shortcut. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the rated problem, rating and review interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
-![Centered practice card with the source link, note and prompt actions, and the next review interval for each rating](screenshots/practice.png)
+![Practice card with the source and number above the title, copy icons, and four rating shortcuts](screenshots/practice.png)
 
 <details>
 <summary>Practice card in a narrow pane with the dark theme</summary>
 
-In a narrow pane the card wraps its actions and hides the number hints. The four rating buttons still show their review intervals.
+At smaller widths the rating buttons wrap into two columns and keep their numbered shortcuts.
 
 ![Practice card in a narrow pane with the dark theme](screenshots/practice-narrow-dark.png)
 
@@ -82,7 +82,7 @@ Open **Library**. Use the selector above the coverage bar to choose **All**, **L
 
 ![Activity calendar and practice records for the selected day](screenshots/activity.png)
 
-Expand **FSRS trial** to compare upcoming review counts and cross-day predictions. The trial uses FSRS-6 with a 90% target retention. The daily queue follows the rating intervals shown on your practice card.
+Expand **FSRS trial** to compare upcoming review counts and cross-day predictions. The trial uses FSRS-6 with a 90% target retention. The daily queue uses the review dates calculated from your practice ratings.
 
 ![FSRS trial with historical predictions and upcoming due counts](screenshots/fsrs.png)
 
