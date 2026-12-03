@@ -30,8 +30,7 @@ export class PracticeView extends ItemView {
   /** The tab this view opens notes in, reused from one problem to the next. */
   private noteLeaf?: WorkspaceLeaf
   private lastReceipt?: RatingReceipt
-  private feedback!: HTMLElement
-  private receiptText!: HTMLElement
+  private ratingStatus!: HTMLElement
   private headerRoot?: Root
   private emptyQueueCard?: HTMLElement
   private wide = false
@@ -63,9 +62,7 @@ export class PracticeView extends ItemView {
     const cardColumn = desk.createDiv({ cls: 'cp-card-column' })
     const pane = cardColumn.createDiv({ cls: 'cp-pane' })
     this.currentEl = pane.createEl('section', { cls: 'cp-detail', attr: { tabindex: '-1' } })
-    this.feedback = cardColumn.createDiv({ cls: 'cp-card-feedback' })
-    setIcon(this.feedback.createSpan(), 'check')
-    this.receiptText = this.feedback.createSpan({attr: {role: 'status'}})
+    this.ratingStatus = cardColumn.createDiv({ cls: 'cp-rating-status', attr: { role: 'status' } })
     this.detailRoot = createRoot(this.currentEl)
     this.registerDomEvent(root, 'keydown', event => this.keys(event))
     const observer = new ResizeObserver(() => this.syncQueueLayout())
@@ -181,7 +178,7 @@ export class PracticeView extends ItemView {
     this.queueExpanded = open
     this.list.hidden = !open
     this.currentEl.inert = this.drawerOpen
-    this.feedback.inert = this.drawerOpen
+    this.ratingStatus.inert = this.drawerOpen
     this.list.tabIndex = this.wide ? -1 : 0
     if (this.wide && open) this.list.setAttribute('aria-labelledby', this.list.id + '-heading')
     else this.list.removeAttribute('aria-labelledby')
@@ -271,7 +268,7 @@ export class PracticeView extends ItemView {
 
   renderCurrent() {
     if (!this.currentEl) return
-    if (this.feedback) this.renderFeedback()
+    this.renderRatingStatus()
     const p = this.currentProblem()
     const emptyTarget = this.drawerOpen && this.emptyQueueCard
     if (p && !emptyTarget) {
@@ -300,17 +297,16 @@ export class PracticeView extends ItemView {
     }
   }
 
-  private renderFeedback() {
+  private renderRatingStatus() {
     const { t } = this.plugin
     const receipt = this.lastReceipt
     if (receipt && (receipt.day !== this.plugin.day() || !receipt.problem.path.startsWith(this.plugin.folder + '/'))) {
       this.lastReceipt = undefined
     }
     const last = this.lastReceipt
-    this.feedback.hidden = !last
     const label = last ? [t('Rated ', '已评 ') + displayTitle(last.problem), ratingLabel(last.rating,t),
       t('review in ' + last.days + 'd', last.days + ' 天后复习')].join(' · ') : ''
-    if (this.receiptText.textContent !== label) this.receiptText.setText(label)
+    if (this.ratingStatus.textContent !== label) this.ratingStatus.setText(label)
   }
 
   private drawProblem(p: Problem) {

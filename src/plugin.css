@@ -486,10 +486,14 @@
   padding: 1px 5px; font-size: var(--font-ui-smaller); color: inherit; background: transparent;
   border: 1px solid; border-color: inherit; border-radius: 4px;
 }
-.cp-card-feedback { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--font-ui-small); }
-.cp-card-feedback[hidden] { display: none; }
-.cp-card-feedback [role="status"] { min-width: 0; overflow-wrap: anywhere; }
-.cp-card-feedback > span:first-child { display: inline-flex; color: var(--interactive-accent); }
+.cp-rating-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .cp-queue-tools {
   position: sticky;
   top: 0;
