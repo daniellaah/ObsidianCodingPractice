@@ -192,6 +192,22 @@
 .cp-done { margin-block-start: 8px; }
 .cp-ui summary { cursor: pointer; color: var(--text-muted); font-weight: var(--font-medium); padding: 5px 0; }
 .cp-done summary, .cp-restorable { padding-inline: 12px; }
+.cp-completed {
+  margin: 10px 6px 6px;
+  border: 1px dashed var(--background-modifier-border-hover);
+  border-radius: 8px;
+  background: var(--cp-soft);
+}
+.cp-completed > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 8px;
+}
+.cp-completed > summary::-webkit-details-marker { display: none; }
+.cp-expand-done, .cp-collapse-done { color: var(--text-accent); font-size: var(--font-ui-smaller); }
+.cp-completed[open] .cp-expand-done, .cp-completed:not([open]) .cp-collapse-done { display: none; }
 .cp-restorable button { font-size: var(--font-ui-smaller); }
 .cp-restorable { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .cp-rate-name kbd { font: inherit; font-variant-numeric: tabular-nums; color: var(--text-muted); }
