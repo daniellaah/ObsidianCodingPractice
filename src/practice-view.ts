@@ -477,12 +477,9 @@ export class PracticeView extends ItemView {
 
     const pick = this.list.createDiv({ cls: 'cp-queue-tools' })
     pick.createEl('h3', { text: t('Practice queue', '练习队列') })
-    if (finished) {
-      const done = this.list.createEl('details', { cls: 'cp-done cp-completed' })
-      done.open = expanded
-      done.createEl('summary', { text: t('Done', '已完成') + ' · ' + finished })
-      for (const p of plan.done) this.queueRow(done, p, undefined, true)
-    }
+    const queue = this.list.createDiv({ cls: 'cp-queue' })
+    for (const p of items) this.queueRow(queue, p, this.reason(p, plan, day))
+    this.emptyQueueCard = items.length ? undefined : queue.createDiv()
     if (remainingDue.length > 0) {
       const group = this.list.createEl('details', { cls: 'cp-backlog' })
       group.open = backlogOpen
@@ -499,9 +496,6 @@ export class PracticeView extends ItemView {
           isSkipped ? this.plugin.undoSkip(problem.id, day, folder) : this.plugin.addToQueue(problem.id))
       }
     }
-    const queue = this.list.createDiv({ cls: 'cp-queue' })
-    for (const p of items) this.queueRow(queue, p, this.reason(p, plan, day))
-    this.emptyQueueCard = items.length ? undefined : queue.createDiv()
     if (skipped.length) {
       const group = this.list.createEl('details', { cls: 'cp-done cp-skipped' })
       group.open = showSkipped
@@ -511,6 +505,15 @@ export class PracticeView extends ItemView {
         row.createSpan({ cls: 'cp-line-name', text: displayTitle(p), attr: { title: displayTitle(p) } })
         this.button(row, t('Restore', '恢复'), () => this.plugin.undoSkip(p.id, day, folder))
       }
+    }
+    if (finished) {
+      const done = this.list.createEl('details', { cls: 'cp-done cp-completed' })
+      done.open = expanded
+      const summary = done.createEl('summary')
+      summary.createSpan({ text: t('Done', '已完成') + ' · ' + finished })
+      summary.createSpan({ cls: 'cp-expand-done', text: t('Expand', '展开') })
+      summary.createSpan({ cls: 'cp-collapse-done', text: t('Collapse', '收起') })
+      for (const p of plan.done) this.queueRow(done, p, undefined, true)
     }
 
     this.renderCurrent()
