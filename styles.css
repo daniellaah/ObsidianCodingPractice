@@ -525,6 +525,13 @@
 .cp-session-end > svg { width: 32px; height: 32px; color: var(--text-accent); }
 .cp-session-end h2 { margin: 14px 0; font-size: clamp(1.35rem, 3cqw, 2rem); }
 .cp-session-end p { margin: 0 0 12px; color: var(--text-muted); }
+.cp-session-complete > svg {
+  box-sizing: border-box; width: 48px; height: 48px; padding: 11px; border-radius: 50%;
+  background: color-mix(in srgb, var(--color-green) 18%, var(--background-primary));
+  color: color-mix(in srgb, var(--color-green) 55%, var(--text-normal));
+}
+.cp-session-complete h2 { margin: 12px 0 4px; font-size: clamp(2.75rem, 7cqw, 4.5rem); line-height: 1.1; }
+.cp-session-complete h2 span { font-size: 0.5em; font-weight: var(--font-medium); }
 .cp-starter-lists { margin: 12px 0; }
 .cp-starter-lists div { display: flex; justify-content: space-between; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--cp-rule); }
 .cp-starter-lists dd { margin: 0; color: var(--text-muted); }

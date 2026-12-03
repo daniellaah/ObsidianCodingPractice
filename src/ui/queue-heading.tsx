@@ -39,12 +39,17 @@ export function SessionEnd({ t, done, skipped, showSkipped, activity, pick, empt
     <BookOpenCheck aria-hidden="true"/><h2>{t('Your problem library is empty', '题库里还没有题目')}</h2>
     <StarterLibrary t={t} folder={folder} add={add} settings={settings}/>
   </section>
-  return <section className="cp-session-end">
+  const complete = done > 0 && skipped === 0
+  return <section className={complete ? 'cp-session-end cp-session-complete' : 'cp-session-end'}>
     <CircleCheck aria-hidden="true"/>
-    <h2>{skipped ? t('No more problems in today’s queue', '今日队列已处理完') : done ? t("Today's queue is complete", '今日队列已完成') : t('No problems scheduled', '今日暂无待练题目')}</h2>
-    {skipped > 0 && <p>{t('Completed ' + done + ' · Skipped ' + skipped, '完成 ' + done + ' 道 · 跳过 ' + skipped + ' 道')}</p>}
-    {skipped > 0 && <Button onClick={showSkipped}>{t('Review skipped problems', '查看并恢复跳过的题')}</Button>}
-    {done > 0 && !skipped && <p>{t('Practiced ' + done + ' today', '今天练了 ' + done + ' 道题')}</p>}
+    {complete ? <>
+      <h2>{done} <span>{t(done === 1 ? 'problem' : 'problems', '道')}</span></h2>
+      <p>{t("Today's queue is complete", '今日队列已完成')}</p>
+    </> : skipped > 0 ? <>
+      <h2>{t('No more problems in today’s queue', '今日队列已处理完')}</h2>
+      <p>{t('Completed ' + done + ' · Skipped ' + skipped, '完成 ' + done + ' 道 · 跳过 ' + skipped + ' 道')}</p>
+      <Button onClick={showSkipped}>{t('Review skipped problems', '查看并恢复跳过的题')}</Button>
+    </> : <h2>{t('No problems scheduled', '今日暂无待练题目')}</h2>}
     <div className="cp-toolbar"><Button variant="default" className="cp-extra-practice" aria-haspopup="dialog" onClick={pick}><Plus aria-hidden="true"/>{t('Add practice problems', '追加练习')}</Button>
     {done > 0 && <Button variant="ghost" onClick={activity}>{t('View activity', '查看活动')}</Button>}</div>
   </section>

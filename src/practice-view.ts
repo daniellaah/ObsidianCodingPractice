@@ -241,10 +241,9 @@ export class PracticeView extends ItemView {
       this.plugin.rememberSelection(this.selectedId)
       this.render()
       if (this.isPracticeTab() && this.contentEl.ownerDocument.hasFocus()) {
-        const target = this.wide && this.queueExpanded
-          ? this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
-            ?? this.currentEl.querySelector<HTMLElement>('.cp-session-end .cp-extra-practice, .cp-session-end [data-variant=default]')
-          : null
+        const target = remaining.length
+          ? this.wide && this.queueExpanded && this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
+          : (this.drawerOpen ? this.list : this.currentEl).querySelector<HTMLElement>('.cp-session-end .cp-extra-practice, .cp-session-end [data-variant=default]')
         if (target) target.focus()
         else this.focusQueue()
       }
