@@ -237,7 +237,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       </details></td>
       <td>{p.patterns.join(' · ') || '—'}</td>
       <td>{p.subpatterns.join(' · ') || '—'}</td>
-      <td><Badge className={'cp-difficulty cp-difficulty-' + p.difficulty.toLowerCase()}>{difficultyLabel(p.difficulty,t)}</Badge></td>
+      <td><Badge className={'cp-difficulty cp-difficulty-' + p.difficulty.toLowerCase()}>{p.difficulty}</Badge></td>
       <td>{lastPracticed(p) || t('New', '未练')}</td><td className="cp-row-action">{rowAction(p)}</td>
     </tr>)}</tbody></table>
     </div> : <div className="cp-empty">

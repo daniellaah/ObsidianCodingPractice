@@ -213,12 +213,6 @@ export default class CodingPlugin extends Plugin {
   private views() {
     return this.app.workspace.getLeavesOfType(PRACTICE_VIEW_TYPE).map(leaf => leaf.view).filter(view => view instanceof PracticeView)
   }
-  get queueColumnHidden() { return this.app.loadLocalStorage('coding-practice.queue-column-hidden') === true }
-  setQueueColumnHidden(hidden: boolean) {
-    if (hidden === this.queueColumnHidden) return
-    this.app.saveLocalStorage('coding-practice.queue-column-hidden', hidden)
-    this.views().forEach(view => view.syncQueueLayout())
-  }
   renderCurrent() { this.views().forEach(view => view.renderCurrent()) }
   private render() {
     if (!this.ready) return

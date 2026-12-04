@@ -24,8 +24,8 @@ Each new note starts with `problem_id`, `title`, `source`, `difficulty` and `pra
 
 Open **Practice**. Your first pending problem appears with today's progress above the card. Open the source link, solve the problem and choose the rating that describes your attempt. The queue, note and rating buttons work without an assistant or a vault rules file.
 
-- **Handwritten notes.** Use **Open note** to work through two versions of a solution. Save both. When you select **Good** once, the plugin records one attempt and sets the next review date.
-- **External assistant.** Use **Copy practice prompt** to copy the problem title and note path. In Settings, you can customize the template to request hints one at a time or ask the assistant to append a recap under `# History` when you say “summarize.” Even if you ask for several revisions, only your rating advances today’s progress.
+- **Handwritten notes.** Use the note icon below the title (**Open note**) to work through two versions of a solution. Save both. When you select **Good** once, the plugin records one attempt and sets the next review date.
+- **External assistant.** Use the sparkles icon (**Copy practice prompt**) or press **C** to copy the problem title and note path. In Settings, you can customize the template to request hints one at a time or ask the assistant to append a recap under `# History` when you say “summarize.” Even if you ask for several revisions, only your rating advances today’s progress.
 
 | Key | Rating | When to use it | Next review |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ Hover over a rating to read its description, or use its numbered shortcut. Savin
 <details>
 <summary>Practice card in a narrow pane with the dark theme</summary>
 
-At smaller widths the rating buttons wrap into two columns and keep their numbered shortcuts.
+Each rating button shows when that rating would bring the problem back, such as **tomorrow** or **in 7d**. At smaller widths the buttons wrap into two columns. **1–4** still rate.
 
 ![Practice card in a narrow pane with the dark theme](screenshots/practice-narrow-dark.png)
 
@@ -49,11 +49,11 @@ At smaller widths the rating buttons wrap into two columns and keep their number
 
 ### Manage today's queue
 
-- In desktop panes at least 600 px wide, the queue appears beside the card. Choose a row to practice that problem. The arrow above the list hides it, and **Practice queue** shows it again. Obsidian remembers this choice on your device. In narrower panes, **Practice queue** opens a full-width drawer. Choose a row or press **Esc** to return to the card.
+- The queue always stays visible below the card, at every pane width. Choose a row to practice that problem; the current problem keeps its place in the list, marked with an accent bar. Each row shows the difficulty in English and why the problem is due today: **New** in purple, **Review** in blue, **overdue** in orange, and **Added** or **Awaiting first schedule** in gray. **Esc** moves focus from the queue to the card.
 - Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day. Reopening the practice tab resumes your selected pending problem or returns to the first pending problem if your selection has left the queue.
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
 - The plugin saves one ordered queue per problem folder and local day, after the library is indexed. If Obsidian is closed at midnight, the next startup creates the new day’s queue. Rating or skipping a problem removes only that row from pending practice. Reopening Obsidian resumes the saved queue.
-- Expand the due count in **Practice queue** to see the remaining reviews in your active scope and add or restore individual problems. The end screen lists completed and skipped counts and links to the restore controls.
+- Below the queue, expand the due count to see the remaining reviews in your active scope and add or restore individual problems. The end screen lists completed and skipped counts and links to the restore controls.
 - After the last problem, select **Add practice problems**. Enter a count, expand **Preview problems**, then confirm. Suggestions use the library and active rules at the time of the request. With equal review and new limits, a batch of ten contains five of each when enough candidates are available. Confirming saves that batch in preview order. A category with a daily limit of zero is excluded.
 
 ![Expanded practice queue with review status and pending problems](screenshots/queue.png)
@@ -62,7 +62,7 @@ At smaller widths the rating buttons wrap into two columns and keep their number
 
 ### Keyboard controls
 
-Focus the active **Practice**, **Library** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. With a queue row focused, **J / K** and the arrows move focus between rows. **Enter** or **Space** selects the row. In the wide layout, **Esc** focuses the card, and rating, copy and open-original shortcuts always act on the card. You can use **Shift + F10** on a focused library title to open its actions.
+Focus the active **Practice**, **Library** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. With a queue row focused, **J / K** and the arrows move focus between rows. **Enter** or **Space** selects the row. **Esc** focuses the card, and rating, copy and open-original shortcuts always act on the card. You can use **Shift + F10** on a focused library title to open its actions.
 
 ## Browse the library and add a problem
 

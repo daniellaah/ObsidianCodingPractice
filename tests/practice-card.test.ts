@@ -1,0 +1,74 @@
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type CodingPlugin from '../src/main'
+import { parseProblem } from '../src/model'
+import { PracticeCard } from '../src/ui/practice-card'
+
+vi.mock('obsidian', () => ({
+  Notice: class {},
+  Keymap: { isModEvent: () => false },
+  setTooltip: (element: HTMLElement, text: string) => element.setAttribute('aria-label', text),
+}))
+
+// Chinese interface text, to show that difficulty stays in English.
+const chinese = (_english: string, chineseText: string) => chineseText
+const plugin = {
+  t: chinese, day: () => '2026-03-01',
+  locks: { subscribe: () => () => {}, busy: () => false },
+} as unknown as CodingPlugin
+let root: Root
+
+async function show(properties: Record<string, unknown>) {
+  const problem = parseProblem('Insert Interval.md', properties)
+  if (typeof problem === 'string') throw Error(problem)
+  await act(() => root.render(createElement(PracticeCard, { key: problem.path, plugin, problem, openNote: vi.fn(), rate: vi.fn() })))
+}
+const leetcode = { problem_id: 'leetcode:57', title: 'Insert Interval', source: 'https://leetcode.com/problems/insert-interval/', difficulty: 'Medium' }
+const rates = () => [...document.querySelectorAll<HTMLButtonElement>('.cp-rate')]
+
+beforeEach(() => {
+  const dom = new Window()
+  vi.stubGlobal('window', dom)
+  vi.stubGlobal('document', dom.document)
+  vi.stubGlobal('navigator', dom.navigator)
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  root = createRoot(document.body.appendChild(document.createElement('div')))
+})
+afterEach(async () => {
+  await act(() => root.unmount())
+  document.body.replaceChildren()
+  vi.unstubAllGlobals()
+})
+
+it('shows the numbered title, source and English difficulty pills and icon-only actions', async () => {
+  await show(leetcode)
+  expect(document.querySelector('.cp-title')?.textContent).toBe('57. Insert Interval')
+  const pills = [...document.querySelectorAll('.cp-card-tags .cp-badge')].map(pill => pill.textContent)
+  expect(pills).toEqual(['LeetCode', 'Medium'])
+  expect(document.querySelector('.cp-card-tags .cp-difficulty-medium')).toBeTruthy()
+  const actions = [...document.querySelectorAll<HTMLButtonElement>('.cp-title-actions .cp-card-icon')]
+  expect(actions.map(button => button.getAttribute('aria-label'))).toEqual(['打开笔记', '复制练习提示词'])
+  expect(actions.every(button => !button.textContent?.trim())).toBe(true)
+})
+
+it('leaves out an unknown difficulty', async () => {
+  await show({ ...leetcode, difficulty: undefined })
+  expect([...document.querySelectorAll('.cp-card-tags .cp-badge')].map(pill => pill.textContent)).toEqual(['LeetCode'])
+})
+
+it('shows when each rating would bring a new problem back, without shortcut numbers', async () => {
+  await show(leetcode)
+  expect(rates().map(button => button.querySelector('.cp-rate-label')?.textContent)).toEqual(['重来', '吃力', '良好', '轻松'])
+  expect(rates().map(button => button.querySelector('.cp-rate-next')?.textContent)).toEqual(['明天', '3 天后', '7 天后', '14 天后'])
+  expect(document.querySelector('.cp-rate kbd')).toBeNull()
+  expect(rates().map(button => button.getAttribute('aria-keyshortcuts'))).toEqual(['1', '2', '3', '4'])
+})
+
+it('bases the review preview on earlier practice', async () => {
+  // Rated good 10 days ago and due after 7: a review 3 days late counts 7 + 1 remembered days,
+  // which good doubles to 16 and easy triples to 24.
+  await show({ ...leetcode, practice_log: ['2026-02-19 good'] })
+  expect(rates().map(button => button.querySelector('.cp-rate-next')?.textContent)).toEqual(['明天', '3 天后', '16 天后', '24 天后'])
+})
