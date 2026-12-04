@@ -1,12 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { ArrowUpRight, Check, Copy, FileText, Sparkles } from 'lucide-react'
 import { Keymap, Notice, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
-import { RATINGS, reviewAfter, type Problem, type Rating } from '../model'
+import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '../model'
 import { ratingDescription, ratingLabel, relativeDay, type Translate } from '../strings'
 import { Badge, Button } from './controls'
 
-function ProblemLink({ children, url, label, className }: { children: ReactNode; url: string; label: string; className?: string }) {
+function ProblemLink({ platform, url, label }: { platform: string; url: string; label: string }) {
   const press = useRef({ x: 0, y: 0, dragged: false, controlMenu: false })
   function open(link: HTMLAnchorElement) {
     link.ownerDocument.defaultView?.open(url, '_blank', 'noopener,noreferrer')
@@ -17,7 +17,7 @@ function ProblemLink({ children, url, label, className }: { children: ReactNode;
     if (event.detail > 1 || (event.detail > 0 && (press.current.dragged || press.current.controlMenu))) return
     open(event.currentTarget)
   }
-  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} className={className}
+  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} className="cp-platform-link"
     onPointerDown={e => { press.current = { x: e.clientX, y: e.clientY, dragged: false, controlMenu: false } }}
     onPointerMove={e => {
       if (e.buttons && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) >= 4) press.current.dragged = true
@@ -33,7 +33,7 @@ function ProblemLink({ children, url, label, className }: { children: ReactNode;
     onMouseUp={e => {
       if (e.button === 0 && press.current.controlMenu && !press.current.dragged && e.detail <= 1) open(e.currentTarget)
     }}
-    onClick={activate} onAuxClick={activate}>{children}</a>
+    onClick={activate} onAuxClick={activate}>{platform}<ArrowUpRight size={13} aria-hidden="true"/></a>
 }
 
 function CopyTitleButton({ title, t }: { title: string; t: Translate }) {
@@ -90,28 +90,18 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   return <>
     <div className="cp-card-face">
       <div className="cp-card-heading">
-        <h2 className="cp-title">
-          {problem.number !== null && <>{problem.number}. </>}
-          {problem.url ? <ProblemLink url={problem.url}
-            label={problem.title + t(', open problem externally', '，在外部浏览器打开原题')}>{problem.title}</ProblemLink> : problem.title}
-        </h2>
+        <div className="cp-card-title-group">
+          <h2 className="cp-title">{displayTitle(problem)}</h2>
+          {problem.url && <CopyTitleButton title={problem.title} t={t}/>}
+        </div>
         {problem.difficulty !== 'Unknown' && <Badge className={'cp-difficulty cp-difficulty-' + problem.difficulty.toLowerCase()}>{problem.difficulty}</Badge>}
       </div>
       <div className="cp-card-tags">
-        {problem.source === 'leetcode' && problem.url
-          ? <ProblemLink url={problem.url} className="cp-leetcode-link"
-            label={t('Open on LeetCode', '在 LeetCode 打开原题') + ' · ' + problem.title}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" strokeWidth="2.7"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m15 2-9 9a5 5 0 0 0 0 7l4 4" stroke="currentColor"/>
-              <path d="M10 7a5 5 0 0 1 7 0l2 2M10 22a5 5 0 0 0 7-1l2-2" stroke="#ffa116"/>
-              <path d="M11 14h10" stroke="currentColor"/>
-            </svg>
-            {platform}<ArrowUpRight size={13} aria-hidden="true"/>
-          </ProblemLink>
+        {problem.url
+          ? <ProblemLink platform={platform} url={problem.url}
+            label={platform + ' · ' + problem.title + t(', open problem externally', '，在外部浏览器打开原题')}/>
           : <Badge>{platform}</Badge>}
         <div className="cp-title-actions">
-          {problem.url && <CopyTitleButton title={problem.title} t={t}/>}
           <Button variant="ghost" className="cp-card-icon" aria-label={openNoteLabel}
             ref={el => { if (el) setTooltip(el, openNoteLabel) }}
             onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText aria-hidden="true"/></Button>

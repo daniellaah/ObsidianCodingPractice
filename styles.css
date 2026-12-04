@@ -385,20 +385,15 @@
 .theme-dark .cp-ui .cp-difficulty:not(.cp-difficulty-unknown) { color: color-mix(in srgb, var(--cp-level-color) 80%, var(--text-normal)); }
 
 .cp-card-face { padding: clamp(22px, 5.5cqw, 48px); }
-.cp-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.cp-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .cp-card-heading .cp-difficulty { flex: none; }
+.cp-card-title-group { display: flex; align-items: flex-end; min-width: 0; gap: 4px; }
 .cp-card-face .cp-title {
   margin: 0; min-width: 0; font-size: clamp(1.5rem, 3.6cqw, 2.125rem); font-weight: var(--font-bold, 700);
   line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; user-select: text;
 }
-.cp-card-face .cp-title a { color: inherit; text-decoration: none; }
-.cp-card-face .cp-title a:is(:hover, :focus-visible) {
-  text-decoration: underline .05em;
-  text-underline-offset: .2em;
-  text-decoration-skip-ink: none;
-}
 .cp-title-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; padding-inline-start: 8px; margin-inline-start: 4px; border-inline-start: 1px solid var(--cp-rule); }
-.cp-card-face .cp-card-copy { flex: none; width: 30px; min-height: 30px; height: 30px; padding: 0; color: var(--text-faint); }
+.cp-card-face .cp-card-copy { flex: none; width: 24px; min-height: 24px; height: 24px; padding: 0; color: var(--text-faint); }
 .cp-card-face .cp-card-copy svg { width: 15px; height: 15px; }
 .cp-card-face .cp-card-icon { flex: none; width: 30px; min-height: 30px; height: 30px; padding: 0; color: var(--text-muted); }
 .cp-card-face .cp-card-icon svg { width: 17px; height: 17px; }
@@ -406,11 +401,11 @@
 .cp-card-face .cp-card-ai:hover { background: color-mix(in srgb, var(--interactive-accent) 20%, transparent); }
 .cp-card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 .cp-ui .cp-card-face .cp-badge { padding: 3px 11px; font-size: var(--font-ui-small); font-weight: var(--font-medium); border-radius: 20px; }
-.cp-card-tags .cp-leetcode-link {
+.cp-card-tags .cp-platform-link {
   display: inline-flex; align-items: center; gap: 4px; min-height: 30px;
   color: var(--text-normal); font-size: var(--font-ui-small); font-weight: var(--font-medium); text-decoration: none;
 }
-.cp-leetcode-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
+.cp-card-tags .cp-platform-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
 .cp-detail .cp-rating-bar {
   margin-inline: 0;
   padding: 4px clamp(22px, 5.5cqw, 48px) clamp(22px, 5.5cqw, 40px);
