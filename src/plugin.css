@@ -385,6 +385,8 @@
 .theme-dark .cp-ui .cp-difficulty:not(.cp-difficulty-unknown) { color: color-mix(in srgb, var(--cp-level-color) 80%, var(--text-normal)); }
 
 .cp-card-face { padding: clamp(22px, 5.5cqw, 48px); }
+.cp-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.cp-card-heading .cp-difficulty { flex: none; }
 .cp-card-face .cp-title {
   margin: 0; min-width: 0; font-size: clamp(1.5rem, 3.6cqw, 2.125rem); font-weight: var(--font-bold, 700);
   line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; user-select: text;
@@ -403,7 +405,12 @@
 .cp-card-face .cp-card-ai { color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }
 .cp-card-face .cp-card-ai:hover { background: color-mix(in srgb, var(--interactive-accent) 20%, transparent); }
 .cp-card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
-.cp-ui .cp-card-tags .cp-badge { padding: 3px 11px; font-size: var(--font-ui-small); font-weight: var(--font-medium); border-radius: 20px; }
+.cp-ui .cp-card-face .cp-badge { padding: 3px 11px; font-size: var(--font-ui-small); font-weight: var(--font-medium); border-radius: 20px; }
+.cp-card-tags .cp-leetcode-link {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 30px;
+  color: var(--text-normal); font-size: var(--font-ui-small); font-weight: var(--font-medium); text-decoration: none;
+}
+.cp-leetcode-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
 .cp-detail .cp-rating-bar {
   margin-inline: 0;
   padding: 4px clamp(22px, 5.5cqw, 48px) clamp(22px, 5.5cqw, 40px);

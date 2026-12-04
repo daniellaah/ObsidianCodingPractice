@@ -42,12 +42,18 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('shows the numbered title, source and English difficulty pills and icon-only actions', async () => {
+it('links the title and LeetCode mark to the saved problem, with difficulty beside the heading', async () => {
   await show(leetcode)
   expect(document.querySelector('.cp-title')?.textContent).toBe('57. Insert Interval')
-  const pills = [...document.querySelectorAll('.cp-card-tags .cp-badge')].map(pill => pill.textContent)
-  expect(pills).toEqual(['LeetCode', 'Medium'])
-  expect(document.querySelector('.cp-card-tags .cp-difficulty-medium')).toBeTruthy()
+  expect(document.querySelector<HTMLAnchorElement>('.cp-title a')?.href).toBe(leetcode.source)
+  const link = document.querySelector<HTMLAnchorElement>('.cp-card-tags a')!
+  expect(link.textContent).toBe('LeetCode')
+  expect(link.href).toBe(leetcode.source)
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  link.click()
+  expect(open.mock.calls).toEqual([[leetcode.source, '_blank', 'noopener,noreferrer']])
+  expect(document.querySelector('.cp-title + .cp-difficulty-medium')?.textContent).toBe('Medium')
+  expect(document.querySelector('.cp-card-tags .cp-difficulty')).toBeNull()
   const actions = [...document.querySelectorAll<HTMLButtonElement>('.cp-title-actions .cp-card-icon')]
   expect(actions.map(button => button.getAttribute('aria-label'))).toEqual(['打开笔记', '复制练习提示词'])
   expect(actions.every(button => !button.textContent?.trim())).toBe(true)
@@ -55,7 +61,16 @@ it('shows the numbered title, source and English difficulty pills and icon-only 
 
 it('leaves out an unknown difficulty', async () => {
   await show({ ...leetcode, difficulty: undefined })
-  expect([...document.querySelectorAll('.cp-card-tags .cp-badge')].map(pill => pill.textContent)).toEqual(['LeetCode'])
+  expect(document.querySelector('.cp-card-face .cp-difficulty')).toBeNull()
+})
+
+it('keeps a plain source badge for a LeetCode note without a URL and for other platforms', async () => {
+  await show({ ...leetcode, source: undefined })
+  expect(document.querySelector('.cp-card-tags .cp-badge')?.textContent).toBe('LeetCode')
+  expect(document.querySelector('.cp-card-face a')).toBeNull()
+  await show({ ...leetcode, problem_id: 'custom:interval', source: 'https://example.org/interval' })
+  expect(document.querySelector('.cp-card-tags .cp-badge')?.textContent).toBe('自建题目')
+  expect(document.querySelector('.cp-card-tags a')).toBeNull()
 })
 
 it('shows when each rating would bring a new problem back, without shortcut numbers', async () => {
