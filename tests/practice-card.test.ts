@@ -42,17 +42,24 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('links the title and LeetCode mark to the saved problem, with difficulty beside the heading', async () => {
+it('keeps the title static, places copy beside it, and opens the problem from the platform name', async () => {
   await show(leetcode)
-  expect(document.querySelector('.cp-title')?.textContent).toBe('57. Insert Interval')
-  expect(document.querySelector<HTMLAnchorElement>('.cp-title a')?.href).toBe(leetcode.source)
+  const title = document.querySelector<HTMLElement>('h2.cp-title')!
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  expect(title.textContent).toBe('57. Insert Interval')
+  title.click()
+  expect(open).not.toHaveBeenCalled()
+  expect(title.children).toHaveLength(0)
+  expect(title.nextElementSibling?.matches('button.cp-card-copy')).toBe(true)
   const link = document.querySelector<HTMLAnchorElement>('.cp-card-tags a')!
   expect(link.textContent).toBe('LeetCode')
+  expect(link.firstChild?.textContent).toBe('LeetCode')
+  expect(link.children).toHaveLength(1)
+  expect(link.lastElementChild?.matches('svg.lucide-arrow-up-right')).toBe(true)
   expect(link.href).toBe(leetcode.source)
-  const open = vi.spyOn(window, 'open').mockReturnValue(null)
   link.click()
   expect(open.mock.calls).toEqual([[leetcode.source, '_blank', 'noopener,noreferrer']])
-  expect(document.querySelector('.cp-title + .cp-difficulty-medium')?.textContent).toBe('Medium')
+  expect(document.querySelector('.cp-card-title-group + .cp-difficulty-medium')?.textContent).toBe('Medium')
   expect(document.querySelector('.cp-card-tags .cp-difficulty')).toBeNull()
   const actions = [...document.querySelectorAll<HTMLButtonElement>('.cp-title-actions .cp-card-icon')]
   expect(actions.map(button => button.getAttribute('aria-label'))).toEqual(['打开笔记', '复制练习提示词'])
@@ -64,13 +71,21 @@ it('leaves out an unknown difficulty', async () => {
   expect(document.querySelector('.cp-card-face .cp-difficulty')).toBeNull()
 })
 
-it('keeps a plain source badge for a LeetCode note without a URL and for other platforms', async () => {
+it('keeps a plain source badge for a LeetCode note without a URL', async () => {
   await show({ ...leetcode, source: undefined })
   expect(document.querySelector('.cp-card-tags .cp-badge')?.textContent).toBe('LeetCode')
   expect(document.querySelector('.cp-card-face a')).toBeNull()
-  await show({ ...leetcode, problem_id: 'custom:interval', source: 'https://example.org/interval' })
-  expect(document.querySelector('.cp-card-tags .cp-badge')?.textContent).toBe('自建题目')
-  expect(document.querySelector('.cp-card-tags a')).toBeNull()
+})
+
+it.each([
+  ['fastprep:interval', 'https://www.fastprep.io/problems/interval', 'FastPrep'],
+  ['custom:interval', 'https://example.org/interval', '自建题目'],
+])('keeps the saved URL reachable for %s', async (id, url, label) => {
+  await show({ ...leetcode, problem_id: id, source: url })
+  const link = document.querySelector<HTMLAnchorElement>('.cp-card-tags a')!
+  expect(link.textContent).toBe(label)
+  expect(link.href).toBe(url)
+  expect(document.querySelector('.cp-title a')).toBeNull()
 })
 
 it('shows when each rating would bring a new problem back, without shortcut numbers', async () => {
