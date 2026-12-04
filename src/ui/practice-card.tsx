@@ -1,9 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
-import { Check, ClipboardList, Copy, FileText } from 'lucide-react'
+import { Check, Copy, FileText, Sparkles } from 'lucide-react'
 import { Keymap, Notice, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
-import { RATINGS, type Problem, type Rating } from '../model'
-import { ratingDescription, ratingLabel, type Translate } from '../strings'
+import { RATINGS, reviewAfter, type Problem, type Rating } from '../model'
+import { ratingDescription, ratingLabel, relativeDay, type Translate } from '../strings'
 import { Badge, Button } from './controls'
 
 function TitleLink({ title, url, label }: { title: string; url: string; label: string }) {
@@ -86,24 +86,27 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   const last = problem.attempts.filter(attempt => attempt.scheduled && attempt.date === day).at(-1)
   const platform = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
   const copyPrompt = t('Copy practice prompt', '复制练习提示词')
+  const openNoteLabel = t('Open note', '打开笔记')
   return <>
     <div className="cp-card-face">
-      <div className="cp-card-source">
+      <h2 className="cp-title">
+        {problem.number !== null && <>{problem.number}. </>}
+        {problem.url ? <TitleLink url={problem.url} title={problem.title}
+          label={problem.title + t(', open problem externally', '，在外部浏览器打开原题')}/> : problem.title}
+      </h2>
+      <div className="cp-card-tags">
         <Badge>{platform}</Badge>
-        {problem.number !== null && <Badge>#{problem.number}</Badge>}
-      </div>
-      {problem.url ? <div className="cp-linked-title">
-        <h2 className="cp-title"><TitleLink url={problem.url} title={problem.title}
-          label={problem.title + t(', open problem externally', '，在外部浏览器打开原题')}/></h2>
-        <CopyTitleButton title={problem.title} t={t}/>
-      </div> : <h2 className="cp-title">{problem.title}</h2>}
-      <div className="cp-toolbar">
-        <Button className="cp-card-primary" variant="default"
-          onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText/>{t('Open note', '打开笔记')}</Button>
-        <Button variant="ghost" className="cp-card-copy" aria-label={copyPrompt} aria-keyshortcuts="C"
-          ref={el => { if (el) setTooltip(el, copyPrompt) }} onClick={() => plugin.run(() => plugin.copy(problem))}>
-          <ClipboardList aria-hidden="true"/>
-        </Button>
+        {problem.difficulty !== 'Unknown' && <Badge className={'cp-difficulty cp-difficulty-' + problem.difficulty.toLowerCase()}>{problem.difficulty}</Badge>}
+        <div className="cp-title-actions">
+          {problem.url && <CopyTitleButton title={problem.title} t={t}/>}
+          <Button variant="ghost" className="cp-card-icon" aria-label={openNoteLabel}
+            ref={el => { if (el) setTooltip(el, openNoteLabel) }}
+            onClick={e => openNote(Keymap.isModEvent(e.nativeEvent) === 'tab')}><FileText aria-hidden="true"/></Button>
+          <Button variant="ghost" className="cp-card-icon cp-card-ai" aria-label={copyPrompt} aria-keyshortcuts="C"
+            ref={el => { if (el) setTooltip(el, copyPrompt) }} onClick={() => plugin.run(() => plugin.copy(problem))}>
+            <Sparkles aria-hidden="true"/>
+          </Button>
+        </div>
       </div>
     </div>
     <div className="cp-rating-bar" aria-busy={busy}>
@@ -111,11 +114,14 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
       <div className="cp-ratings" role="group" aria-label={t('Practice rating', '练习评级')}>{RATINGS.map((rating, i) => {
         const description = ratingDescription(rating, t)
         const labelId = ratingLabelId + '-' + rating
+        // When this rating would bring the problem back, e.g. tomorrow or in 4 days.
+        const due = reviewAfter(problem.attempts, day, rating).nextReview
+        const next = due ? relativeDay(due, day, t) : ''
         return <Button key={rating} data-rating={rating} ref={el => { if (el) setTooltip(el, description) }}
           aria-labelledby={labelId} aria-description={description} disabled={busy} className="cp-rate" aria-keyshortcuts={String(i + 1)}
           onClick={e => { if (e.detail <= 1) rate(rating) }}>
-          <span id={labelId}>{ratingLabel(rating, t)}</span>
-          <kbd aria-hidden="true">{i + 1}</kbd>
+          <span id={labelId} className="cp-rate-label">{ratingLabel(rating, t)}</span>
+          {next && <span className="cp-rate-next">{next}</span>}
         </Button>
       })}</div>
     </div>

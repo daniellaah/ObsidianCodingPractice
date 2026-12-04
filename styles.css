@@ -98,59 +98,9 @@
 .cp-progress { height: 4px; background: var(--cp-rule); margin-top: 12px; }
 .cp-tab-panel:has(> .cp-practice-host) { position: relative; }
 .cp-card-column { min-width: 0; display: grid; align-content: start; gap: inherit; }
-.cp-queue-backdrop { display: none; }
-.cp-queue-expanded .cp-queue-backdrop {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: color-mix(in srgb, var(--background-primary) 24%, transparent);
-}
-.cp-queue-expanded .cp-queue-drawer {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 2;
-  width: 100%;
-  container: cp-queue-drawer / inline-size;
-  display: flex;
-  flex-direction: column;
-  background: var(--background-primary);
-  border-right: 1px solid var(--cp-rule);
-  box-shadow: var(--shadow-s);
-}
-.cp-queue-expanded .cp-queue-header { padding: 10px 12px; }
-.cp-queue-expanded .cp-rail-list { overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--cp-bottom-clearance); }
-.cp-desk.cp-queue-column {
-  --cp-practice-top: clamp(12px, 3cqh, 28px);
-  grid-template-columns: minmax(11rem, 30%) minmax(0, 1fr);
-  align-items: start;
-  max-width: 76rem;
-  gap: clamp(10px, 2cqw, 24px);
-}
-.cp-queue-column .cp-queue-drawer {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100cqh - var(--cp-bottom-clearance) - var(--cp-practice-top) - 4rem);
-  background: var(--background-primary);
-  border: 1px solid var(--cp-rule);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.cp-queue-column .cp-queue-header { padding: 10px 12px; border-bottom: 1px solid var(--cp-rule); }
-.cp-queue-column .cp-rail-head { justify-content: flex-start; }
-.cp-queue-column .cp-rail-head h2 { margin: 0; font-size: var(--font-ui-medium); }
-.cp-queue-column .cp-rail-list { overflow-y: auto; overscroll-behavior: contain; }
-.cp-queue-column .cp-queue-tools { display: none; }
-.cp-queue-column .cp-pane { container: cp-card-pane / inline-size; }
 @container cp-card-pane (max-width: 480px) {
   .cp-detail .cp-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.cp-queue-expanded :is(.cp-line-select, .cp-row-more, summary, .cp-restorable button) {
-  scroll-margin-block-start: calc(2lh + 24px);
-}
-.cp-rail-list[hidden] { display: none; }
 .cp-ui .cp-rail-list:focus-visible { outline-offset: -2px; }
 .cp-ui .cp-rail-list:focus-visible:has([aria-current="true"]) { outline: none; }
 .cp-rail-list:focus-visible .cp-line:has([aria-current="true"]) { outline: 2px solid var(--cp-focus); outline-offset: -2px; }
@@ -209,7 +159,6 @@
 .cp-completed[open] .cp-expand-done, .cp-completed:not([open]) .cp-collapse-done { display: none; }
 .cp-restorable button { font-size: var(--font-ui-smaller); }
 .cp-restorable { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.cp-rate-name kbd { font: inherit; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 
 .cp-pane { min-width: 0; min-height: 0; overflow: auto; }
 .cp-detail { display: flex; flex-direction: column; }
@@ -227,8 +176,6 @@
 .cp-rating-bar .cp-input { margin-block: 0 8px; }
 .cp-ratings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .cp-ui .cp-rate { flex-direction: column; gap: 2px; min-width: 0; padding: 6px 3px; }
-.cp-rate-name { display: inline-flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px; }
-.cp-rate-name kbd { font-size: 0.75em; }
 .cp-ui .cp-rate.is-rated { border-color: var(--interactive-accent); }
 
 @container cp-practice-view (max-width: 570px) {
@@ -425,38 +372,42 @@
 .cp-library .cp-table td { color: var(--text-muted); }
 .cp-library .cp-table td:is(:nth-child(2),:nth-child(3)) { white-space: normal; overflow-wrap: anywhere; }
 .cp-library .cp-table .cp-note-link { font-weight: var(--font-semibold); }
-.cp-ui .cp-badge.cp-difficulty { border: none; border-radius: 5px; padding: 2px 7px; font-weight: var(--font-medium); }
-.cp-ui .cp-difficulty-easy { --cp-level-color: var(--color-green); }
-.cp-ui .cp-difficulty-medium { --cp-level-color: var(--color-orange); }
-.cp-ui .cp-difficulty-hard { --cp-level-color: var(--color-red); }
+/* Difficulty is always shown in English, as a tinted pill in LeetCode's colors. */
+.cp-ui .cp-badge.cp-difficulty { border: none; border-radius: 20px; padding: 2px 9px; font-weight: var(--font-medium); }
+.cp-ui .cp-difficulty-easy { --cp-level-color: #00af9b; }
+.cp-ui .cp-difficulty-medium { --cp-level-color: #ffb800; }
+.cp-ui .cp-difficulty-hard { --cp-level-color: #ff2d55; }
 .cp-ui .cp-difficulty:not(.cp-difficulty-unknown) {
-  background: color-mix(in srgb, var(--cp-level-color) 12%, var(--background-primary));
-  color: color-mix(in srgb, var(--cp-level-color) 65%, var(--text-normal));
+  background: color-mix(in srgb, var(--cp-level-color) 14%, var(--background-primary));
+  /* Darkened toward the body text so the small label keeps at least 4.5:1 contrast. */
+  color: color-mix(in srgb, var(--cp-level-color) 45%, var(--text-normal));
 }
+.theme-dark .cp-ui .cp-difficulty:not(.cp-difficulty-unknown) { color: color-mix(in srgb, var(--cp-level-color) 80%, var(--text-normal)); }
 
 .cp-card-face { padding: clamp(22px, 5.5cqw, 48px); }
-.cp-card-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: var(--font-medium); }
-.cp-card-source .cp-badge + .cp-badge { font-family: var(--font-monospace); font-variant-numeric: tabular-nums; }
 .cp-card-face .cp-title {
-  margin: 12px 0 24px; font-size: clamp(2.125rem, 6cqw, 3.5rem); font-weight: var(--font-extrabold, 800);
-  line-height: 1.12; letter-spacing: -.035em; text-wrap: balance;
+  margin: 0; min-width: 0; font-size: clamp(1.5rem, 3.6cqw, 2.125rem); font-weight: var(--font-bold, 700);
+  line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; user-select: text;
 }
-.cp-card-face > .cp-title { user-select: text; }
-.cp-linked-title { display: flex; align-items: baseline; gap: 6px; }
-.cp-linked-title .cp-title { min-width: 0; }
-.cp-linked-title a { color: inherit; text-decoration: none; }
-.cp-linked-title a:is(:hover, :focus-visible) {
+.cp-card-face .cp-title a { color: inherit; text-decoration: none; }
+.cp-card-face .cp-title a:is(:hover, :focus-visible) {
   text-decoration: underline .05em;
   text-underline-offset: .2em;
   text-decoration-skip-ink: none;
 }
-.cp-card-face .cp-toolbar { gap: 8px; }
-.cp-card-face .cp-button { min-height: 38px; padding-inline: 14px; }
-.cp-card-face .cp-card-copy { flex: none; width: 38px; padding: 0; color: var(--text-muted); }
-.cp-ui .cp-card-primary { text-decoration: none; }
+.cp-title-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; padding-inline-start: 8px; margin-inline-start: 4px; border-inline-start: 1px solid var(--cp-rule); }
+.cp-card-face .cp-card-copy { flex: none; width: 30px; min-height: 30px; height: 30px; padding: 0; color: var(--text-faint); }
+.cp-card-face .cp-card-copy svg { width: 15px; height: 15px; }
+.cp-card-face .cp-card-icon { flex: none; width: 30px; min-height: 30px; height: 30px; padding: 0; color: var(--text-muted); }
+.cp-card-face .cp-card-icon svg { width: 17px; height: 17px; }
+.cp-card-face .cp-card-ai { color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }
+.cp-card-face .cp-card-ai:hover { background: color-mix(in srgb, var(--interactive-accent) 20%, transparent); }
+.cp-card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.cp-ui .cp-card-tags .cp-badge { padding: 3px 11px; font-size: var(--font-ui-small); font-weight: var(--font-medium); border-radius: 20px; }
 .cp-detail .cp-rating-bar {
-  margin-inline: clamp(12px, 2.4cqw, 28px);
-  padding: 18px clamp(10px, 2cqw, 24px) 24px;
+  margin-inline: 0;
+  padding: 4px clamp(22px, 5.5cqw, 48px) clamp(22px, 5.5cqw, 40px);
+  border-top: none;
 }
 .cp-detail .cp-ratings { gap: 8px; color-scheme: light; }
 .theme-dark .cp-detail .cp-ratings { color-scheme: dark; }
@@ -477,10 +428,12 @@
   --cp-rate-ink: light-dark(#385f94, #adcaf2);
 }
 .cp-detail .cp-button.cp-rate {
-  min-height: 44px; padding: 7px 12px; flex-direction: row; justify-content: space-between;
-  background: var(--cp-rate-bg); color: var(--cp-rate-ink);
-  border-color: color-mix(in srgb, currentColor 28%, var(--cp-rate-bg));
+  min-height: 56px; height: auto; padding: 8px 6px; flex-direction: column; justify-content: center; align-items: center; gap: 2px;
+  background: var(--cp-rate-bg); color: var(--cp-rate-ink); text-align: center;
+  border: none; border-radius: 10px; box-shadow: none;
 }
+.cp-detail .cp-rate-label { font-size: var(--font-ui-medium); font-weight: var(--font-semibold, 600); line-height: 1.3; }
+.cp-detail .cp-rate-next { font-size: var(--font-ui-smaller); line-height: 1.3; opacity: .75; font-variant-numeric: tabular-nums; }
 .cp-detail .cp-ratings .cp-button.cp-rate:hover:not(:disabled) {
   background: color-mix(in srgb, var(--cp-rate-ink) 9%, var(--cp-rate-bg)); color: var(--cp-rate-ink);
 }
@@ -514,7 +467,7 @@
 @container cp-queue-drawer (min-width: 570px) {
   .cp-line .cp-line-select { grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; padding: 12px 8px 12px 16px; }
   .cp-line-meta {
-    grid-column: auto; display: grid; grid-template-columns: 4.75em 7em; justify-items: start;
+    grid-column: auto; display: grid; grid-template-columns: 6.25em 7em; justify-items: start;
   }
   .cp-reason { grid-column: 2; }
 }
@@ -538,11 +491,9 @@
 .cp-starter-lists dd { margin: 0; color: var(--text-muted); }
 .cp-starter-folder code { display: block; margin-top: 4px; padding: 6px 10px; border: 1px solid var(--cp-rule); border-radius: 6px; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
-  .cp-queue-expanded .cp-queue-drawer { animation: cp-drawer-enter 160ms ease-out; }
   .cp-detail > .cp-card-face, .cp-session-end { animation: cp-card-enter 160ms ease-out; }
   .cp-queue-header .cp-progress-value { transition: width 180ms ease-out; }
 }
-@keyframes cp-drawer-enter { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 @keyframes cp-card-enter { from { opacity: 0.6; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
 .cp-shadow summary { cursor: pointer; font-weight: var(--font-semibold); }
@@ -566,7 +517,6 @@
   .cp-library .cp-row-details { color: var(--text-muted); font-weight: normal; }
   .cp-library .cp-row-details summary { padding: 0; font-size: var(--font-ui-smaller); }
 }
-.cp-ui .cp-difficulty:not(.cp-difficulty-unknown) { color: color-mix(in srgb, var(--cp-level-color) 40%, var(--text-normal)); }
 @container cp-practice-view (min-width: 741px) {
   .cp-library-search { display: flex; width: 100%; gap: 8px; }
   .cp-library-facets { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
@@ -609,7 +559,7 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
  .cp-practice-host { --cp-practice-top: 8px; }
  .cp-desk { gap: 8px; }
  .cp-card-face { padding: 12px 16px; }
- .cp-card-face .cp-title { font-size: clamp(1.75rem, 4.5cqw, 2.5rem); margin: 7px 0 10px; }
+ .cp-card-face .cp-title { font-size: clamp(1.375rem, 4.5cqw, 1.75rem); }
  .cp-detail .cp-rating-bar { padding: 4px 12px 8px; }
 }
 .cp-practice-host {
@@ -621,3 +571,46 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 .cp-backlog { padding: 8px 12px; font-size: var(--font-ui-small); }
 .cp-backlog[open] { max-height: 12rem; overflow-y: auto; }
 .cp-backlog summary { cursor: pointer; }
+
+/* Single column: today's progress, the current problem, then the rest of the queue. */
+.cp-desk.cp-stack { --cp-practice-top: clamp(14px, 4cqh, 40px); max-width: 48rem; gap: 14px; }
+.cp-stack .cp-queue-header { padding: 0 4px; }
+.cp-stack .cp-rail-head { justify-content: flex-start; gap: 10px; }
+.cp-stack .cp-rail-head h2 { margin: 0; font-size: var(--font-ui-large); }
+.cp-stack .cp-rail-head .cp-count { color: var(--text-muted); }
+.cp-stack .cp-queue-add { margin-inline-start: auto; color: var(--text-muted); }
+.cp-stack .cp-progress { margin-top: 10px; border-radius: 2px; overflow: hidden; }
+.cp-stack .cp-pane { container: cp-card-pane / inline-size; }
+.cp-stack .cp-rating-status:empty { display: none; }
+.cp-stack .cp-queue-drawer {
+  container: cp-queue-drawer / inline-size;
+  background: var(--background-primary);
+  border: 1px solid var(--cp-rule);
+  border-radius: 12px;
+  overflow: hidden;
+}
+/* The list always holds its tools row; hide the box when there are no rows or groups to show. */
+.cp-stack .cp-queue-drawer:not(:has(.cp-line, details)) { display: none; }
+.cp-stack .cp-queue-tools { position: static; padding: 10px 16px; }
+.cp-stack .cp-queue-tools h3 { font-size: var(--font-ui-small); font-weight: var(--font-medium); color: var(--text-muted); }
+.cp-stack .cp-queue-tools.cp-hidden { display: none; }
+/* Rows stay in place. Hover tints the title; the current problem gets an accent bar and accent title. */
+.cp-stack .cp-line:hover, .cp-stack .cp-line:focus-within { background: transparent; }
+.cp-stack .cp-line .cp-line-name { transition: color 120ms ease-out; }
+.cp-stack .cp-line:hover .cp-line-name { color: var(--text-accent); }
+.cp-stack .cp-line:has(.cp-line-select:focus-visible) { outline: 2px solid var(--cp-focus); outline-offset: -2px; }
+.cp-stack .cp-line .cp-line-select:focus-visible { outline: none; box-shadow: none; }
+.cp-stack .cp-line:has(.is-on) { background: transparent; box-shadow: inset 3px 0 var(--interactive-accent); }
+.cp-stack .cp-line-select.is-on .cp-line-name { color: var(--text-accent); font-weight: var(--font-semibold); }
+.cp-stack .cp-queue .cp-line:last-child { border-bottom: none; }
+
+/* Queue status text: new purple, review blue, overdue orange; manual and awaiting stay muted.
+   The hues stay clear of the green, yellow and red used for difficulty. */
+.cp-ui .cp-reason-new, .cp-ui .cp-reason-review, .cp-ui .cp-reason-overdue { font-weight: var(--font-medium); }
+.cp-ui .cp-reason-new { color: #7c5cd6; }
+/* Light-theme values keep at least 4.5:1 contrast on the page background. */
+.cp-ui .cp-reason-review { color: #1f66b8; }
+.cp-ui .cp-reason-overdue { color: #b8501c; }
+.theme-dark .cp-ui .cp-reason-new { color: #b09cf0; }
+.theme-dark .cp-ui .cp-reason-review { color: #7fb4f0; }
+.theme-dark .cp-ui .cp-reason-overdue { color: #f29a6e; }

@@ -18,7 +18,7 @@ const plugin = {
   locks: { subscribe: () => () => {}, busy: () => false },
 } as unknown as CodingPlugin
 let root: Root
-const button = () => document.querySelector<HTMLButtonElement>('.cp-linked-title button')!
+const button = () => document.querySelector<HTMLButtonElement>('.cp-card-face .cp-card-copy')!
 const status = () => document.querySelector<HTMLElement>('[role="status"]')!
 
 async function show(title: string) {
