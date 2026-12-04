@@ -183,10 +183,10 @@ export class PracticeView extends ItemView {
       this.plugin.rememberSelection(this.selectedId)
       this.render()
       if (this.isPracticeTab() && this.contentEl.ownerDocument.hasFocus()) {
-        const target = remaining.length
-          ? this.list.querySelector<HTMLElement>('.cp-queue [aria-current=true]')
+        // Keep focus on the card: the queue sits below it, and focusing a row would scroll the next problem away.
+        const target = remaining.length ? undefined
           : this.currentEl.querySelector<HTMLElement>('.cp-session-end .cp-extra-practice, .cp-session-end [data-variant=default]')
-        if (target) target.focus()
+        if (target) target.focus({ preventScroll: true })
         else this.focusQueue()
       }
       return true
@@ -201,7 +201,7 @@ export class PracticeView extends ItemView {
     this.app.workspace.requestSaveLayout()
     this.plugin.renderCurrent()
     const row = this.list.querySelector<HTMLElement>('[aria-current="true"]')
-    if (fromRow && row) row.focus()
+    if (fromRow && row) row.focus({ preventScroll: true })
     else this.focusQueue()
     // The card sits above the queue: bring it into view so the change is visible.
     this.currentEl.closest('.cp-pane')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })

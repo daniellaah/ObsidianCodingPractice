@@ -379,8 +379,10 @@
 .cp-ui .cp-difficulty-hard { --cp-level-color: #ff2d55; }
 .cp-ui .cp-difficulty:not(.cp-difficulty-unknown) {
   background: color-mix(in srgb, var(--cp-level-color) 14%, var(--background-primary));
-  color: color-mix(in srgb, var(--cp-level-color) 80%, var(--text-normal));
+  /* Darkened toward the body text so the small label keeps at least 4.5:1 contrast. */
+  color: color-mix(in srgb, var(--cp-level-color) 45%, var(--text-normal));
 }
+.theme-dark .cp-ui .cp-difficulty:not(.cp-difficulty-unknown) { color: color-mix(in srgb, var(--cp-level-color) 80%, var(--text-normal)); }
 
 .cp-card-face { padding: clamp(22px, 5.5cqw, 48px); }
 .cp-card-face .cp-title {
@@ -587,7 +589,8 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
   border-radius: 12px;
   overflow: hidden;
 }
-.cp-stack .cp-queue-drawer:has(.cp-rail-list:empty) { display: none; }
+/* The list always holds its tools row; hide the box when there are no rows or groups to show. */
+.cp-stack .cp-queue-drawer:not(:has(.cp-line, details)) { display: none; }
 .cp-stack .cp-queue-tools { position: static; padding: 10px 16px; }
 .cp-stack .cp-queue-tools h3 { font-size: var(--font-ui-small); font-weight: var(--font-medium); color: var(--text-muted); }
 .cp-stack .cp-queue-tools.cp-hidden { display: none; }
@@ -605,8 +608,9 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
    The hues stay clear of the green, yellow and red used for difficulty. */
 .cp-ui .cp-reason-new, .cp-ui .cp-reason-review, .cp-ui .cp-reason-overdue { font-weight: var(--font-medium); }
 .cp-ui .cp-reason-new { color: #7c5cd6; }
-.cp-ui .cp-reason-review { color: #2f7fd8; }
-.cp-ui .cp-reason-overdue { color: #e0662b; }
+/* Light-theme values keep at least 4.5:1 contrast on the page background. */
+.cp-ui .cp-reason-review { color: #1f66b8; }
+.cp-ui .cp-reason-overdue { color: #b8501c; }
 .theme-dark .cp-ui .cp-reason-new { color: #b09cf0; }
 .theme-dark .cp-ui .cp-reason-review { color: #7fb4f0; }
 .theme-dark .cp-ui .cp-reason-overdue { color: #f29a6e; }
