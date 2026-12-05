@@ -31,7 +31,7 @@ export function PracticeTabs({ plugin, desk, tab, change }: {
     </TabsList></div>
     {!plugin.ready && <p className="cp-empty" role="status">{t('Reading problem notes…','正在读取题目笔记…')}</p>}
     <TabsContent keepMounted value="practice" className="cp-tab-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
-    <TabsContent keepMounted value="library" className="cp-tab-panel">{plugin.ready && (tab === 'library' || visitedLibrary) && <Library plugin={plugin}/>}</TabsContent>
+    <TabsContent keepMounted value="library" className="cp-tab-panel cp-library-panel">{plugin.ready && (tab === 'library' || visitedLibrary) && <Library plugin={plugin}/>}</TabsContent>
     <TabsContent keepMounted value="activity" className="cp-tab-panel">{plugin.ready && (tab === 'activity') && <ActivityPage plugin={plugin} picked={activityDate} pick={setActivityDate}/>}</TabsContent>
   </Tabs>
 }
@@ -82,7 +82,12 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
   const results = useRef<HTMLDivElement>(null)
   const lastRow = useRef<HTMLTableRowElement>(null)
   useLayoutEffect(() => {
-    if (results.current) results.current.scrollTop = 0
+    const table = results.current
+    const panel = table?.closest('.cp-library-panel')
+    if (!table || !panel) return
+    // A sticky column heading can be activated from deep in the results.
+    const offset = table.getBoundingClientRect().top - panel.getBoundingClientRect().top
+    if (offset < 0) panel.scrollTop += offset
   }, [list, set, filters, scope, sort])
   const problems = plugin.problems()
   const { day, unavailable } = plugin.today()
@@ -104,7 +109,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
     return !p.suspended && !!due && due <= day
   }), [members, filters, scope, day, sort])
   useLayoutEffect(() => {
-    const root = results.current
+    const root = results.current?.closest('.cp-library-panel')
     const row = lastRow.current
     if (!root || !row || limit >= matches.length) return
     const observer = new IntersectionObserver(([entry]) => {
@@ -167,7 +172,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
           {t('Confirm ID ', '确认修复为 ') + issue.expected}</Button>}
       </li>)}</ul>
     </section>}
-    <header className="cp-library-controls">
+    <header>
       <div className="cp-page-heading"><h2>{t('Library','题库')}</h2>
         <Button variant="default" onClick={() => new AddProblemModal(plugin).open()}><Plus/>{t('Add problem', '新增题目')}</Button>
       </div>
