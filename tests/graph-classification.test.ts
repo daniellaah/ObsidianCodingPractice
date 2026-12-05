@@ -46,3 +46,8 @@ it('keeps a new Graph parent on Trees and matches old defaults under their origi
   expect(read('leetcode:210', ['Advanced Graphs'], ['Topological sort']).goals)
     .toEqual([{ pattern: 'Graph', name: 'Topological sort' }])
 })
+
+it('includes a personal Graph goal in the library filter after a legacy Trees move', () => {
+  const note = read('leetcode:310', ['Graphs'], ['Tree diameter distance sweeps', wiki('Graph/Leaf peeling', 'Leaf peeling')])
+  expect(libraryRows([note], 'all', { ...noLibraryFilters(), pattern: 'Graph', subpattern: 'Leaf peeling' })).toEqual([note])
+})

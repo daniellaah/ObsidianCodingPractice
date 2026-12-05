@@ -56,7 +56,7 @@ function SubpatternFilter({ label, value, names, disabled, change }: {
     </Select.Trigger>
     <Select.Portal container={trigger?.ownerDocument.body}>
       <Select.Positioner className="cp-menu-positioner" align="start" alignItemWithTrigger={false}>
-        <Select.Popup className="cp-ui cp-menu"><Select.List>
+        <Select.Popup className="cp-ui cp-menu"><Select.List aria-label={label}>
           {['', ...names].map(name => <Select.Item key={name} value={name} className="cp-menu-item">
             <Select.ItemText>{name ? <Badge>{name}</Badge> : label}</Select.ItemText>
           </Select.Item>)}

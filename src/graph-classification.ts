@@ -41,7 +41,7 @@ export function graphClassification(id: string, notePatterns: string[], noteGoal
     matched && name === legacy.parent ? entry.patterns[0] : canonicalParent(name)))
   if (matched) {
     // A personal goal on the old graph parent stays discoverable even if the problem moved to Trees.
-    if (retained.some(goal => goal.pattern === legacy.parent)) patterns.add(canonicalParent(legacy.parent))
+    if (goals.some(goal => goal.pattern === 'Graph')) patterns.add('Graph')
     const reviewed = entry.subpatterns
       .filter(name => !goals.some(goal => goal.pattern === entry.patterns[0] && goal.name === name))
       .map(name => ({ pattern: entry.patterns[0], name }))
