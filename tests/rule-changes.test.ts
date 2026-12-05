@@ -43,6 +43,52 @@ it('uses the generic folder in a new vault and preserves legacy or explicit dest
   expect((await load(day, { settings: { folder: 'Custom' } }, [legacyFolder])).plugin.folder).toBe('Custom')
 })
 
+it('clears only pending rows and permits a fresh manual selection after reopening', async () => {
+  const { plugin, data } = await load()
+  const [done, skipped, manual] = problems
+  const rated = { ...done, attempts: [{ date: day, rating: 'good' as const, scheduled: true }] }
+  await plugin.skipToday(skipped.id)
+  await plugin.addToQueue(manual.id)
+  const reopened = await load(day, data())
+  const library = [rated, ...problems.slice(1)]
+  reopened.plugin.problems = () => library
+  expect(reopened.plugin.pending()).toEqual([manual])
+  expect(await reopened.plugin.clearQueue(tomorrow, plugin.folder)).toBe(false)
+  expect(await reopened.plugin.clearQueue(day, 'Other')).toBe(false)
+  expect(await reopened.plugin.clearQueue(day, plugin.folder)).toBe(true)
+  const restored = (await load(day, reopened.data())).plugin
+  restored.problems = () => library
+  expect(restored.pending()).toEqual([])
+  expect(restored.today().plan.done).toEqual([rated])
+  expect(restored.today().skipped).toEqual([skipped])
+  expect(await restored.clearQueue(day, restored.folder)).toBe(false)
+  expect(await restored.addToQueue(manual.id)).toBe(1)
+  expect(restored.pending()).toEqual([manual])
+})
+
+it('reserves pending problems until the clear is saved and releases them after a write failure', async () => {
+  const { plugin } = await load()
+  const [problem] = plugin.pending()
+  await plugin.moveToTop(plugin.pending()[1].id)
+  let rejectSave!: (error: Error) => void
+  const saving = new Promise<void>((_, reject) => { rejectSave = reject })
+  let startSave!: () => void
+  const started = new Promise<void>(resolve => { startSave = resolve })
+  vi.spyOn(plugin, 'saveData').mockImplementationOnce(() => {
+    startSave()
+    return saving
+  })
+  const clear = plugin.clearQueue(day, plugin.folder)
+  await started
+  expect(await plugin.rate(problem, 'good')).toBe(false)
+  rejectSave(new Error('disk full'))
+  await expect(clear).rejects.toThrow('disk full')
+  expect(plugin.pending()).toContain(problem)
+  expect(plugin.locks.busy(problem.id)).toBe(false)
+  expect(await plugin.clearQueue(day, plugin.folder)).toBe(true)
+  expect(plugin.pending()).toEqual([])
+})
+
 describe('requesting extra practice', () => {
   it('only allows adding to an empty queue, revalidates the preview and persists the batch', async () => {
     const { plugin, data } = await load()

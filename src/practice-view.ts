@@ -72,8 +72,10 @@ export class PracticeView extends ItemView {
     this.headerRoot = this.detailRoot = this.shellRoot = undefined
   }
 
-  private button(parent: HTMLElement, label: string, action: (event: MouseEvent) => Promise<unknown>) {
-    const button = parent.createEl('button', { text: label, cls: 'cp-button', attr: { 'data-variant': 'outline' } })
+  private button(parent: HTMLElement, label: string, action: (event: MouseEvent) => Promise<unknown>, icon?: string) {
+    const button = parent.createEl('button', { cls: 'cp-button', attr: { 'data-variant': 'outline' } })
+    if (icon) setIcon(button, icon)
+    button.appendText(label)
     button.addEventListener('click', event => this.plugin.run(() => action(event)))
     return button
   }
@@ -415,6 +417,7 @@ export class PracticeView extends ItemView {
 
     const pick = this.list.createDiv({ cls: 'cp-queue-tools' })
     this.queueLabel = pick.createEl('h3')
+    if (items.length) this.button(pick, t('Clear queue', '清空队列'), () => this.plugin.clearQueue(day, folder), 'list-x')
     const queue = this.list.createDiv({ cls: 'cp-queue' })
     for (const p of items) this.queueRow(queue, p, this.reason(p, plan, day))
     if (remainingDue.length > 0) {

@@ -642,6 +642,22 @@ export default class CodingPlugin extends Plugin {
     this.run(() => this.persist())
   }
 
+  async clearQueue(day: string, folder: string) {
+    if (day !== this.day() || folder !== this.folder) return false
+    const ids = this.pending().map(problem => problem.id)
+    if (!ids.length) return false
+    let changed = false
+    const reserved = await this.locks.run(ids, async () => {
+      changed = await this.editQueue(queue => {
+        const removed = new Set(ids.filter(id => this.today().unavailable.get(id) === 'queued'))
+        if (!removed.size) return
+        return queue.rows.filter(row => !removed.has(row.id))
+      })
+    })
+    if (!reserved) throw new Error(this.t('A practice change is being saved. Try again.', '练习记录正在保存，请稍后重试。'))
+    return changed
+  }
+
   async skipToday(id: string) {
     return this.editQueue(queue => {
       if (!this.pending().some(p => p.id === id)) return
