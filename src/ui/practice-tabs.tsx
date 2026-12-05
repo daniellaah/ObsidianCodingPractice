@@ -261,6 +261,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       }}>
       <td><NoteLink plugin={plugin} problem={p}/><details className="cp-row-details">
         <summary>{t('Details','详情')}</summary>
+        <div className="cp-row-difficulty">{t('Difficulty','难度')} · {difficultyLabel(p.difficulty,t)}</div>
         <div>Pattern · {p.patterns.join(' · ') || '—'}</div>
         <div>Sub-pattern · <SubpatternPills goals={p.goals}/></div>
         <div>{t('Last practiced','上次练习')} · {lastPracticed(p) || t('New','未练')}</div>
