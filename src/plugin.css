@@ -530,6 +530,11 @@
   .cp-library .cp-table :is(th,td):nth-child(4) { display: none; }
   .cp-row-difficulty { display: block; }
 }
+@container cp-practice-view (max-width: 250px) {
+  .cp-library .cp-table th:last-child { width: 46%; }
+  .cp-library .cp-table td { padding-inline: 4px; }
+  .cp-library .cp-row-action button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
 @container cp-practice-view (min-width: 741px) {
   .cp-library-search { display: flex; width: 100%; gap: 8px; }
   .cp-library-facets { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
