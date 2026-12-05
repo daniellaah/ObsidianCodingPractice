@@ -642,6 +642,18 @@ export default class CodingPlugin extends Plugin {
     this.run(() => this.persist())
   }
 
+  clearQueue(day: string, folder: string) {
+    return this.editQueue(queue => {
+      if (queue.day !== day || queue.folder !== folder) return
+      const pending = new Set(this.pending().map(problem => problem.id))
+      if (!pending.size) return
+      for (const id of pending) {
+        if (this.locks.busy(id)) throw new Error(this.t('Finish saving the rating before clearing the queue.', '请等待评级保存后再清空队列。'))
+      }
+      return queue.rows.filter(row => !pending.has(row.id))
+    })
+  }
+
   async skipToday(id: string) {
     return this.editQueue(queue => {
       if (!this.pending().some(p => p.id === id)) return
