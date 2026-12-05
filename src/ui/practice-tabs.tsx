@@ -42,6 +42,10 @@ function NoteLink({ plugin, problem }: { plugin: CodingPlugin; problem: Problem 
   }}>{displayTitle(problem)}</a>
 }
 
+function DifficultyBadge({ difficulty }: { difficulty: Problem['difficulty'] }) {
+  return <Badge className={'cp-difficulty cp-difficulty-' + difficulty.toLowerCase()}>{difficulty}</Badge>
+}
+
 function SubpatternFilter({ label, pattern, value, names, change }: {
   label: string; pattern: string; value: string; names: string[]; change: (name: string) => void
 }) {
@@ -261,14 +265,14 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       }}>
       <td><NoteLink plugin={plugin} problem={p}/><details className="cp-row-details">
         <summary>{t('Details','详情')}</summary>
-        <div className="cp-row-difficulty">{t('Difficulty','难度')} · {difficultyLabel(p.difficulty,t)}</div>
+        <div className="cp-row-difficulty">{t('Difficulty','难度')} · <DifficultyBadge difficulty={p.difficulty}/></div>
         <div>Pattern · {p.patterns.join(' · ') || '—'}</div>
         <div>Sub-pattern · <SubpatternPills goals={p.goals}/></div>
         <div>{t('Last practiced','上次练习')} · {lastPracticed(p) || t('New','未练')}</div>
       </details></td>
       <td>{p.patterns.join(' · ') || '—'}</td>
       <td><SubpatternPills goals={p.goals}/></td>
-      <td><Badge className={'cp-difficulty cp-difficulty-' + p.difficulty.toLowerCase()}>{p.difficulty}</Badge></td>
+      <td><DifficultyBadge difficulty={p.difficulty}/></td>
       <td>{lastPracticed(p) || t('New', '未练')}</td><td className="cp-row-action">{rowAction(p)}</td>
     </tr>)}</tbody></table>
     </div> : <div className="cp-empty">

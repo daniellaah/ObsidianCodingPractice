@@ -359,7 +359,7 @@
 .cp-sort svg { flex: none; color: var(--text-muted); }
 .cp-library .cp-sort:hover { background: var(--background-modifier-hover); }
 .cp-library th[aria-sort] svg { color: var(--interactive-accent); }
-.cp-library .cp-table th:last-child { width: max(9%, 7rem); }
+.cp-library .cp-table th:last-child { width: 7rem; }
 .cp-library .cp-table th:nth-child(2) { width: 17%; }
 .cp-library .cp-table th:nth-child(3) { width: 20%; }
 .cp-library .cp-table td { color: var(--text-muted); }
@@ -528,7 +528,6 @@
 }
 @container cp-practice-view (max-width: 360px) {
   .cp-library .cp-table :is(th,td):nth-child(4) { display: none; }
-  .cp-library .cp-table th:last-child { width: min(7rem, 48%); }
   .cp-row-difficulty { display: block; }
 }
 @container cp-practice-view (min-width: 741px) {
