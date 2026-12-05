@@ -359,7 +359,7 @@
 .cp-sort svg { flex: none; color: var(--text-muted); }
 .cp-library .cp-sort:hover { background: var(--background-modifier-hover); }
 .cp-library th[aria-sort] svg { color: var(--interactive-accent); }
-.cp-library .cp-table th:first-child { width: 40%; }
+.cp-library .cp-table th:last-child { width: max(9%, 7rem); }
 .cp-library .cp-table th:nth-child(2) { width: 17%; }
 .cp-library .cp-table th:nth-child(3) { width: 20%; }
 .cp-library .cp-table td { color: var(--text-muted); }
@@ -521,7 +521,6 @@
   .cp-library .cp-library-facets:not([data-open=true]) { display: none; }
   .cp-library .cp-search { flex: 1 1 8rem; }
   .cp-library .cp-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(5)) { display: none; }
-  .cp-library .cp-table th:first-child { width: auto; }
   .cp-library .cp-table th:nth-child(4) { width: 7rem; }
   .cp-library .cp-library-progress { margin: 6px 0 0; }
   .cp-library .cp-row-details { color: var(--text-muted); font-weight: normal; }
@@ -530,14 +529,13 @@
 @container cp-practice-view (min-width: 741px) {
   .cp-library-search { display: flex; width: 100%; gap: 8px; }
   .cp-library-facets { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
-  .cp-library .cp-table th:first-child { width: 28%; }
   .cp-library .cp-table th:nth-child(2) { width: 16%; }
   .cp-library .cp-table th:nth-child(3) { width: 18%; }
   .cp-library .cp-table th:nth-child(4) { width: 13%; }
   .cp-library .cp-table th:nth-child(5) { width: 16%; }
 }
 .cp-library th:last-child { padding: 8px; }
-.cp-library .cp-row-action { white-space: normal; }
+.cp-library td.cp-row-action { white-space: normal; }
 .cp-rated-today { margin: 0 0 6px; }
 .cp-pick-preview { margin-top: 12px; max-height: 28vh; overflow: auto; }
 .cp-calendar-grid { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px; --day-size: 18px; }
@@ -546,8 +544,6 @@
 .cp-weekdays { display: grid; grid-template-rows: repeat(7,var(--day-size)); gap: 3px; margin-top: 30px; color: var(--text-muted); font-size: 11px; align-items: center; }
 .cp-weeks[data-compact=true] { min-width: 0; }
 @container cp-practice-view (max-width: 740px) {
- .cp-library .cp-table th:first-child { width: auto; }
- .cp-library .cp-table th:last-child { width: 5rem; }
  .cp-calendar-grid { --day-size: 24px; }
  .cp-calendar-grid .cp-weeks { grid-auto-columns: minmax(24px,1fr); }
 }
