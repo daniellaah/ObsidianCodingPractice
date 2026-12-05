@@ -9,6 +9,7 @@ import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../st
 import { AddProblemModal } from '../add'
 import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigger } from './controls'
 
+import { SubpatternPills } from './subpattern-pills'
 import { StarterLibrary } from './queue-heading'
 import { ShadowReport } from './shadow-report'
 
@@ -41,24 +42,19 @@ function NoteLink({ plugin, problem }: { plugin: CodingPlugin; problem: Problem 
   }}>{displayTitle(problem)}</a>
 }
 
-function SubpatternPills({ names }: { names: string[] }) {
-  if (!names.length) return <>—</>
-  return <span className="cp-subpatterns">{names.map(name => <Badge key={name}>{name}</Badge>)}</span>
-}
-
 function SubpatternFilter({ label, value, names, disabled, change }: {
   label: string; value: string; names: string[]; disabled: boolean; change: (name: string) => void
 }) {
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
   return <Select.Root value={value} disabled={disabled} onValueChange={name => change(name ?? '')} modal={false}>
     <Select.Trigger ref={setTrigger} className="cp-subpattern-select" aria-label={value ? label + ' · ' + value : label}>
-      {value ? <Badge>{value}</Badge> : label}<ChevronDown size={14} aria-hidden="true"/>
+      {value ? <SubpatternPills names={[value]}/> : label}<ChevronDown size={14} aria-hidden="true"/>
     </Select.Trigger>
     <Select.Portal container={trigger?.ownerDocument.body}>
       <Select.Positioner className="cp-menu-positioner" align="start" alignItemWithTrigger={false}>
         <Select.Popup className="cp-ui cp-menu"><Select.List aria-label={label}>
-          {['', ...names].map(name => <Select.Item key={name} value={name} className="cp-menu-item">
-            <Select.ItemText>{name ? <Badge>{name}</Badge> : label}</Select.ItemText>
+          {['', ...names].map(name => <Select.Item key={name} value={name} label={name || label} aria-label={name || label} className="cp-menu-item">
+            <Select.ItemText>{name ? <SubpatternPills names={[name]}/> : label}</Select.ItemText>
           </Select.Item>)}
         </Select.List></Select.Popup>
       </Select.Positioner>
@@ -223,7 +219,9 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       {filtered && <div className="cp-filter-chips" aria-label={t('Active filters','已用筛选')}>
         {Object.entries(filters).filter(([,v]) => v).map(([key,value]) => {
           const label = facetLabels[key as keyof LibraryFilters] + ' · ' + (key === 'difficulty' ? difficultyLabel(value as Problem['difficulty'],t) : value)
-          return <Button key={key} className={key === 'subpattern' ? 'cp-subpattern-filter' : undefined} aria-label={t('Remove ','移除 ') + label} onClick={() => change(key as keyof LibraryFilters,'')}>{label} ×</Button>
+          return <Button key={key} className={key === 'subpattern' ? 'cp-subpattern-filter' : undefined} aria-label={t('Remove ','移除 ') + label} onClick={() => change(key as keyof LibraryFilters,'')}>
+            {key === 'subpattern' ? <>{facetLabels.subpattern} · <SubpatternPills names={[value]}/></> : label} ×
+          </Button>
         })}
         {scope && <Button onClick={() => chooseScope('')}>{{unscheduled:t('Awaiting first schedule','待首次排期'),due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
         {set && <Button onClick={() => switchPool(list)}>{set} ×</Button>}
