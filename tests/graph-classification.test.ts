@@ -36,3 +36,13 @@ it('combines legacy parents on other notes while respecting custom or intentiona
   expect(read('leetcode:261', ['Graphs'], ['My method']).subpatterns).toEqual(['My method'])
   expect(read('leetcode:261', ['Graph'], []).subpatterns).toEqual([])
 })
+
+it('keeps a new Graph parent on Trees and matches old defaults under their original parent only', () => {
+  const custom = read('leetcode:310', ['Trees', 'Graph'], [wiki('Graph/Leaf peeling', 'Leaf peeling')])
+  expect(custom).toMatchObject({ patterns: ['Trees', 'Graph'], goals: [{ pattern: 'Graph', name: 'Leaf peeling' }] })
+  const moved = read('leetcode:310', ['Graphs'], ['Tree diameter distance sweeps', 'Leaf peeling'])
+  expect(moved.patterns).toEqual(['Trees', 'Graph'])
+  expect(moved.goals).toEqual(custom.goals)
+  expect(read('leetcode:210', ['Advanced Graphs'], ['Topological sort']).goals)
+    .toEqual([{ pattern: 'Graph', name: 'Topological sort' }])
+})
