@@ -7,12 +7,17 @@ import { SubpatternPills } from '../src/ui/subpattern-pills'
 it('renders each technique as a separate sub-pattern pill, preserving literal custom names', () => {
   const root = new Window().document.createElement('div')
   root.innerHTML = renderToStaticMarkup(createElement(SubpatternPills, {
-    names: ['Linked-list merge & updates', 'DFS', 'DSU', 'Divide & Conquer'],
+    goals: [
+      { pattern: 'Linked List', name: 'Linked-list merge & updates' },
+      { pattern: 'Graph', name: 'DFS' }, { pattern: 'Graph', name: 'DSU' },
+      { pattern: 'Personal', name: 'Divide & Conquer' },
+      { pattern: 'Personal', name: 'Sorting & selection' },
+    ],
   }))
   expect([...root.querySelectorAll('.cp-subpattern-pill')].map(el => el.textContent))
-    .toEqual(['Linked-list merge', 'updates', 'DFS', 'DSU', 'Divide & Conquer'])
+    .toEqual(['Linked-list merge', 'updates', 'DFS', 'DSU', 'Divide & Conquer', 'Sorting & selection'])
 })
 
 it('shows the empty placeholder without a pill', () => {
-  expect(renderToStaticMarkup(createElement(SubpatternPills, { names: [] }))).toBe('—')
+  expect(renderToStaticMarkup(createElement(SubpatternPills, { goals: [] }))).toBe('—')
 })

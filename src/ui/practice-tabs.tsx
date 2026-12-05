@@ -42,19 +42,19 @@ function NoteLink({ plugin, problem }: { plugin: CodingPlugin; problem: Problem 
   }}>{displayTitle(problem)}</a>
 }
 
-function SubpatternFilter({ label, value, names, disabled, change }: {
-  label: string; value: string; names: string[]; disabled: boolean; change: (name: string) => void
+function SubpatternFilter({ label, pattern, value, names, change }: {
+  label: string; pattern: string; value: string; names: string[]; change: (name: string) => void
 }) {
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
-  return <Select.Root value={value} disabled={disabled} onValueChange={name => change(name ?? '')} modal={false}>
+  return <Select.Root value={value} disabled={!pattern} onValueChange={name => change(name ?? '')} modal={false}>
     <Select.Trigger ref={setTrigger} className="cp-subpattern-select" aria-label={value ? label + ' · ' + value : label}>
-      {value ? <SubpatternPills names={[value]}/> : label}<ChevronDown size={14} aria-hidden="true"/>
+      {value ? <SubpatternPills goals={[{ pattern, name: value }]}/> : label}<ChevronDown size={14} aria-hidden="true"/>
     </Select.Trigger>
     <Select.Portal container={trigger?.ownerDocument.body}>
       <Select.Positioner className="cp-menu-positioner" align="start" alignItemWithTrigger={false}>
         <Select.Popup className="cp-ui cp-menu"><Select.List aria-label={label}>
           {['', ...names].map(name => <Select.Item key={name} value={name} label={name || label} aria-label={name || label} className="cp-menu-item">
-            <Select.ItemText>{name ? <SubpatternPills names={[name]}/> : label}</Select.ItemText>
+            <Select.ItemText>{name ? <SubpatternPills goals={[{ pattern, name }]}/> : label}</Select.ItemText>
           </Select.Item>)}
         </Select.List></Select.Popup>
       </Select.Positioner>
@@ -207,7 +207,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
           </select>
           {dropdown('pattern', t('All patterns','全部 Pattern'), patterns)}
           <SubpatternFilter label={t('All sub-patterns','全部 Sub-pattern')} value={filters.subpattern}
-            names={subpatterns} disabled={!filters.pattern} change={value => change('subpattern', value)}/>
+            names={subpatterns} pattern={filters.pattern} change={value => change('subpattern', value)}/>
           {dropdown('company', t('All companies','全部公司'), companies)}
           {dropdown('difficulty', t('All difficulties','全部难度'), DIFFICULTIES)}
           <select aria-label={t('Review status', '复习状态')} value={scope} onChange={e => { chooseScope(e.target.value); setLimit(libraryPageSize) }}>
@@ -220,7 +220,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
         {Object.entries(filters).filter(([,v]) => v).map(([key,value]) => {
           const label = facetLabels[key as keyof LibraryFilters] + ' · ' + (key === 'difficulty' ? difficultyLabel(value as Problem['difficulty'],t) : value)
           return <Button key={key} className={key === 'subpattern' ? 'cp-subpattern-filter' : undefined} aria-label={t('Remove ','移除 ') + label} onClick={() => change(key as keyof LibraryFilters,'')}>
-            {key === 'subpattern' ? <>{facetLabels.subpattern} · <SubpatternPills names={[value]}/></> : label} ×
+            {key === 'subpattern' ? <>{facetLabels.subpattern} · <SubpatternPills goals={[{ pattern: filters.pattern, name: value }]}/></> : label} ×
           </Button>
         })}
         {scope && <Button onClick={() => chooseScope('')}>{{unscheduled:t('Awaiting first schedule','待首次排期'),due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
@@ -257,11 +257,11 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       <td><NoteLink plugin={plugin} problem={p}/><details className="cp-row-details">
         <summary>{t('Details','详情')}</summary>
         <div>Pattern · {p.patterns.join(' · ') || '—'}</div>
-        <div>Sub-pattern · <SubpatternPills names={p.subpatterns}/></div>
+        <div>Sub-pattern · <SubpatternPills goals={p.goals}/></div>
         <div>{t('Last practiced','上次练习')} · {lastPracticed(p) || t('New','未练')}</div>
       </details></td>
       <td>{p.patterns.join(' · ') || '—'}</td>
-      <td><SubpatternPills names={p.subpatterns}/></td>
+      <td><SubpatternPills goals={p.goals}/></td>
       <td><Badge className={'cp-difficulty cp-difficulty-' + p.difficulty.toLowerCase()}>{p.difficulty}</Badge></td>
       <td>{lastPracticed(p) || t('New', '未练')}</td><td className="cp-row-action">{rowAction(p)}</td>
     </tr>)}</tbody></table>
