@@ -70,16 +70,18 @@ it('reserves pending problems until the clear is saved and releases them after a
   const { plugin } = await load()
   const [problem] = plugin.pending()
   await plugin.moveToTop(plugin.pending()[1].id)
-  const saving = Promise.withResolvers<void>()
-  const started = Promise.withResolvers<void>()
+  let rejectSave!: (error: Error) => void
+  const saving = new Promise<void>((_, reject) => { rejectSave = reject })
+  let startSave!: () => void
+  const started = new Promise<void>(resolve => { startSave = resolve })
   vi.spyOn(plugin, 'saveData').mockImplementationOnce(() => {
-    started.resolve()
-    return saving.promise
+    startSave()
+    return saving
   })
   const clear = plugin.clearQueue(day, plugin.folder)
-  await started.promise
+  await started
   expect(await plugin.rate(problem, 'good')).toBe(false)
-  saving.reject(new Error('disk full'))
+  rejectSave(new Error('disk full'))
   await expect(clear).rejects.toThrow('disk full')
   expect(plugin.pending()).toContain(problem)
   expect(plugin.locks.busy(problem.id)).toBe(false)
