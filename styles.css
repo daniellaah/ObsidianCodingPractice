@@ -372,13 +372,20 @@
 .cp-library .cp-table td { color: var(--text-muted); }
 .cp-library .cp-table td:is(:nth-child(2),:nth-child(3)) { white-space: normal; overflow-wrap: anywhere; }
 .cp-ui button.cp-subpattern-select {
-  display: flex; justify-content: space-between; align-items: center; gap: 4px; height: 34px;
+  display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 34px; height: auto;
   padding-inline: 8px; border: 1px solid var(--cp-rule); border-radius: 6px; background: var(--background-primary);
 }
-.cp-subpattern-select .cp-badge { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-subpattern-select .cp-subpatterns { min-width: 0; }
 .cp-subpattern-select svg { flex-shrink: 0; }
 .cp-subpatterns { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; vertical-align: middle; }
-.cp-subpatterns .cp-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* A shared blue palette keeps study techniques distinct from every difficulty. */
+.cp-ui .cp-badge.cp-subpattern-pill {
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  color: #194c85; background: #e9f2ff; border-color: #b9d2f2;
+}
+.theme-dark .cp-ui .cp-badge.cp-subpattern-pill {
+  color: #c2ddff; background: #213a59; border-color: #496b94;
+}
 .cp-ui .cp-filter-chips button.cp-subpattern-filter { border-radius: 999px; }
 .cp-library .cp-table .cp-note-link { font-weight: var(--font-semibold); }
 /* Difficulty is always shown in English, as a tinted pill in LeetCode's colors. */
