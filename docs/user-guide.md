@@ -50,7 +50,7 @@ Each rating button shows when that rating would bring the problem back, such as 
 ### Manage today's queue
 
 - The queue always stays visible below the card, at every pane width. Choose a row to practice that problem; the current problem keeps its place in the list, marked with an accent bar. Each row shows the difficulty in English and why the problem is due today: **New** in purple, **Review** in blue, **overdue** in orange, and **Added** or **Awaiting first schedule** in gray. **Esc** moves focus from the queue to the card.
-- Select **Clear queue** on the right of the queue heading to remove today’s pending problems. Completed and skipped entries stay in place. To choose your next problem, open **Library** and use **Add to today**.
+- Select **Clear queue** on the right of the queue heading to remove today’s pending problems. Completed and skipped entries stay in place. To choose your next problem, open **Library** and select **Add** beside it.
 - Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day. Reopening the practice tab resumes your selected pending problem or returns to the first pending problem if your selection has left the queue.
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
 - The plugin saves one ordered queue per problem folder and local day, after the library is indexed. If Obsidian is closed at midnight, the next startup creates the new day’s queue. Rating or skipping a problem removes only that row from pending practice. Reopening Obsidian resumes the saved queue.

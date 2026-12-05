@@ -66,6 +66,27 @@ it('clears only pending rows and permits a fresh manual selection after reopenin
   expect(restored.pending()).toEqual([manual])
 })
 
+it('reserves pending problems until the clear is saved and releases them after a write failure', async () => {
+  const { plugin } = await load()
+  const [problem] = plugin.pending()
+  await plugin.moveToTop(plugin.pending()[1].id)
+  const saving = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  vi.spyOn(plugin, 'saveData').mockImplementationOnce(() => {
+    started.resolve()
+    return saving.promise
+  })
+  const clear = plugin.clearQueue(day, plugin.folder)
+  await started.promise
+  expect(await plugin.rate(problem, 'good')).toBe(false)
+  saving.reject(new Error('disk full'))
+  await expect(clear).rejects.toThrow('disk full')
+  expect(plugin.pending()).toContain(problem)
+  expect(plugin.locks.busy(problem.id)).toBe(false)
+  expect(await plugin.clearQueue(day, plugin.folder)).toBe(true)
+  expect(plugin.pending()).toEqual([])
+})
+
 describe('requesting extra practice', () => {
   it('only allows adding to an empty queue, revalidates the preview and persists the batch', async () => {
     const { plugin, data } = await load()

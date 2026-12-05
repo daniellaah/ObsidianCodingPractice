@@ -642,16 +642,20 @@ export default class CodingPlugin extends Plugin {
     this.run(() => this.persist())
   }
 
-  clearQueue(day: string, folder: string) {
-    return this.editQueue(queue => {
-      if (queue.day !== day || queue.folder !== folder) return
-      const pending = new Set(this.pending().map(problem => problem.id))
-      if (!pending.size) return
-      for (const id of pending) {
-        if (this.locks.busy(id)) throw new Error(this.t('Finish saving the rating before clearing the queue.', '请等待评级保存后再清空队列。'))
-      }
-      return queue.rows.filter(row => !pending.has(row.id))
+  async clearQueue(day: string, folder: string) {
+    if (day !== this.day() || folder !== this.folder) return false
+    const ids = this.pending().map(problem => problem.id)
+    if (!ids.length) return false
+    let changed = false
+    const reserved = await this.locks.run(ids, async () => {
+      changed = await this.editQueue(queue => {
+        const removed = new Set(ids.filter(id => this.today().unavailable.get(id) === 'queued'))
+        if (!removed.size) return
+        return queue.rows.filter(row => !removed.has(row.id))
+      })
     })
+    if (!reserved) throw new Error(this.t('A practice change is being saved. Try again.', '练习记录正在保存，请稍后重试。'))
+    return changed
   }
 
   async skipToday(id: string) {
