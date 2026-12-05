@@ -1,0 +1,38 @@
+import { expect, it } from 'vitest'
+import { parseProblem } from '../src/model'
+import { libraryRows, noLibraryFilters } from '../src/library'
+
+const wiki = (path: string, alias: string) => '[[Coding/Patterns/' + path + '/README|' + alias + ']]'
+
+function read(id: string, patterns: string[], subpatterns: string[]) {
+  const note = parseProblem('problem.md', { problem_id: id, title: 'Problem', patterns, subpatterns, practice_log: ['2026-12-02 good'] })
+  if (typeof note === 'string') throw Error(note)
+  return note
+}
+
+it('upgrades graph defaults from wiki links and keeps personal goals and rating history', () => {
+  const old = ['DFS reachability & components', 'Disjoint set union (DSU)']
+  const note = read('leetcode:261', [wiki('Graphs', 'Graphs'), 'Personal'], [
+    ...old.map(name => wiki('Graphs/' + name, name)), wiki('Personal/My goal', 'My goal'),
+  ])
+  expect(note.patterns).toEqual(['Graph', 'Personal'])
+  expect(note.subpatterns).toEqual(['DFS', 'DSU', 'My goal'])
+  expect(note.attempts).toHaveLength(1)
+  expect(libraryRows([note], 'all', { ...noLibraryFilters(), pattern: 'Graph', subpattern: 'DSU' })).toEqual([note])
+  expect(libraryRows([note], 'all', { ...noLibraryFilters(), pattern: 'Graph', subpattern: 'My goal' })).toEqual([])
+})
+
+it.each([
+  ['leetcode:310', 'Tree diameter distance sweeps', 'Trees'],
+  ['leetcode:953', 'Ordering & degree checks', 'Graph'],
+  ['leetcode:997', 'Ordering & degree checks', 'Graph'],
+])('removes retired default goals for %s', (id, old, pattern) => {
+  expect(read(id, ['Graphs'], [old])).toMatchObject({ patterns: [pattern], subpatterns: [], goals: [] })
+})
+
+it('combines legacy parents on other notes while respecting custom or intentionally empty goals', () => {
+  expect(read('custom:mine', ['Graphs', 'Advanced Graphs'], [wiki('Advanced Graphs/SCC', 'SCC')]))
+    .toMatchObject({ patterns: ['Graph'], goals: [{ pattern: 'Graph', name: 'SCC' }] })
+  expect(read('leetcode:261', ['Graphs'], ['My method']).subpatterns).toEqual(['My method'])
+  expect(read('leetcode:261', ['Graph'], []).subpatterns).toEqual([])
+})

@@ -1,5 +1,6 @@
 /** What a problem note says, and what follows from it. Nothing here touches Obsidian, so it runs in tests. */
 
+import { graphClassification } from './graph-classification'
 import { inList, type PracticeScope } from './problem-lists'
 
 export const RATINGS = ['again', 'hard', 'good', 'easy'] as const
@@ -165,13 +166,14 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
   const [source, rest] = [id.slice(0, id.indexOf(':')) as Source, id.slice(id.indexOf(':') + 1)]
   const url = typeof properties.source === 'string' && /^https?:\/\//.test(properties.source) ? properties.source : null
   const difficulty = DIFFICULTIES.includes(properties.difficulty as Difficulty) ? properties.difficulty as Difficulty : 'Unknown'
-  const patterns = strings(properties.patterns).map(linkName)
+  const notePatterns = strings(properties.patterns).map(linkName)
+  const noteGoals = strings(properties.subpatterns).map(link => linkGoal(link, notePatterns[0] ?? ''))
+  const { patterns, goals } = graphClassification(id, notePatterns, noteGoals)
   return {
     id, path, title: title.trim(), source, url, difficulty,
     number: source === 'leetcode' && /^[1-9]\d*$/.test(rest) ? Number(rest) : null,
     problemSets: strings(properties.problem_sets), companies: strings(properties.companies),
-    patterns, subpatterns: strings(properties.subpatterns).map(linkName),
-    goals: strings(properties.subpatterns).map(link => linkGoal(link, patterns[0] ?? '')),
+    patterns, goals, subpatterns: [...new Set(goals.map(goal => goal.name))],
     attempts: parseLog(properties.practice_log),
     suspended: properties.suspended === true,
   }

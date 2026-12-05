@@ -325,7 +325,7 @@
 .cp-library-percent { margin-inline-start: auto; }
 .cp-library-progress .cp-progress { display: block; margin-block: 7px; }
 .cp-library-search, .cp-library-facets { display: contents; }
-.cp-library-facets select { flex: 1 1 8.5rem; min-width: 0; text-overflow: ellipsis; }
+.cp-library-facets :is(select, .cp-subpattern-select) { flex: 1 1 8.5rem; min-width: 0; text-overflow: ellipsis; }
 .cp-page.cp-library {
   box-sizing: border-box;
   display: flex;
@@ -371,6 +371,15 @@
 .cp-library .cp-table th:nth-child(3) { width: 20%; }
 .cp-library .cp-table td { color: var(--text-muted); }
 .cp-library .cp-table td:is(:nth-child(2),:nth-child(3)) { white-space: normal; overflow-wrap: anywhere; }
+.cp-ui button.cp-subpattern-select {
+  display: flex; justify-content: space-between; align-items: center; gap: 4px; height: 34px;
+  padding-inline: 8px; border: 1px solid var(--cp-rule); border-radius: 6px; background: var(--background-primary);
+}
+.cp-subpattern-select .cp-badge { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-subpattern-select svg { flex-shrink: 0; }
+.cp-subpatterns { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; vertical-align: middle; }
+.cp-subpatterns .cp-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cp-ui .cp-filter-chips button.cp-subpattern-filter { border-radius: 999px; }
 .cp-library .cp-table .cp-note-link { font-weight: var(--font-semibold); }
 /* Difficulty is always shown in English, as a tinted pill in LeetCode's colors. */
 .cp-ui .cp-badge.cp-difficulty { border: none; border-radius: 20px; padding: 2px 9px; font-weight: var(--font-medium); }
