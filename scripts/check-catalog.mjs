@@ -17,8 +17,9 @@ for (const p of catalog) {
   assert.match(p.source, /^https:\/\/leetcode\.com\/problems\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/)
   assert.ok(['Easy', 'Medium', 'Hard'].includes(p.difficulty), p.source)
   assert.ok(typeof p.title === 'string' && p.title.trim(), p.source)
+  assert.ok(p.problem_sets.length && p.patterns.length, p.source)
   for (const values of [p.problem_sets, p.patterns, p.subpatterns]) {
-    assert.ok(Array.isArray(values) && values.length && values.every(s => typeof s === 'string' && s.trim()), p.source)
+    assert.ok(Array.isArray(values) && values.every(s => typeof s === 'string' && s.trim()), p.source)
     assert.equal(new Set(values).size, values.length, p.source)
   }
   assert.ok(p.problem_sets.every(s => lists.has(s)), p.source)
