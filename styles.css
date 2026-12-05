@@ -533,7 +533,8 @@
 @container cp-practice-view (max-width: 250px) {
   .cp-library .cp-table th:last-child { width: 46%; }
   .cp-library .cp-table td { padding-inline: 4px; }
-  .cp-library .cp-row-action button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .cp-library .cp-row-action { overflow-wrap: anywhere; }
+  .cp-library .cp-row-action button { max-width: 100%; white-space: normal; }
 }
 @container cp-practice-view (min-width: 741px) {
   .cp-library-search { display: flex; width: 100%; gap: 8px; }
