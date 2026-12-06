@@ -100,6 +100,8 @@ Blind 75 由 Yangshun Tay 创建，插件收录 NeetCode 整理的版本。NeetC
 
 复习题优先选到期日最早的。新题先选最久没练的 Pattern，平均分配名额，再在每个 Pattern 内按最久没练的 sub-pattern 轮换。两层都优先选从未练过的分组。最近练习日期取自整个题库的评级记录，每道题按自身的标签计入对应分组。Tree 下的 DFS 和 Graph 下的 DFS 分别统计。
 
+NeetCode 250 的题目按可复用的解法标记，例如 DFS、BST 和 Traversal。一道题可以有多个标签；父 Pattern 足以描述解法时，sub-pattern 留空。使用旧版默认标签的笔记会自动在题库和队列里显示新分类，无需重新导入。原笔记、自定义标签和评级记录均保留。
+
 **每日新题最多覆盖几个 Pattern** 留空表示不限。例如，20 道新题分给 3 个 Pattern，候选题充足时各分 7、7、6 道。某组题量不足时，其余已选组补足。跨多个 Pattern 的题须符合覆盖上限，只入队一次。没有 Pattern 的题可填补剩余名额。
 
 升级后，题库、筛选和轮换使用统一名称。两个 DP 分类共用 Dynamic Programming 的练习历史，堆的两种写法归入 Heap / Priority Queue。其余更名为 Tree、Trie、Interval 和 Array & Hash。插件直接读取已有笔记属性和评级，无需重新导入。

@@ -1,4 +1,5 @@
 import catalog from '../catalog/problems.json'
+import previousSubpatterns from '../catalog/legacy-subpatterns.json'
 import type { Goal } from './model'
 
 // Only replace previously shipped graph labels on their original problems.
@@ -25,6 +26,15 @@ previous('Advanced Graphs', ['Minimum spanning trees'], [1489, 1584])
 previous('Advanced Graphs', ["Dijkstra's algorithm", "Disjoint set union (DSU)"], [1631])
 previous('Advanced Graphs', ['Disjoint set union (DSU)'], [2709])
 
+// The same catalog default could be stored as a plain label or as a parent-scoped wikilink.
+const legacyById = new Map<string, Legacy[]>()
+for (const rule of previousSubpatterns) for (const number of rule.numbers) {
+  const id = 'leetcode:' + number
+  const rules = legacyById.get(id) ?? []
+  rules.push(rule)
+  legacyById.set(id, rules)
+}
+
 const catalogById = new Map(catalog.map(row => [row.problem_id, row]))
 const parentAliases = new Map([
   ['Graphs', 'Graph'],
@@ -39,7 +49,7 @@ const parentAliases = new Map([
 ])
 const canonicalParent = (name: string) => parentAliases.get(name) ?? name
 
-export function graphClassification(id: string, notePatterns: string[], noteGoals: Goal[]) {
+export function classifyProblem(id: string, notePatterns: string[], noteGoals: Goal[]) {
   const legacy = oldDefaults.get(id)
   const entry = catalogById.get(id)
   const matched = legacy && entry && notePatterns.includes(legacy.parent) &&
@@ -54,13 +64,15 @@ export function graphClassification(id: string, notePatterns: string[], noteGoal
   }
   const patterns = new Set(notePatterns.map(name =>
     matched && name === legacy.parent ? entry.patterns[0] : canonicalParent(name)))
-  if (matched) {
-    // A personal goal on the old graph parent stays discoverable even if the problem moved to Trees.
-    if (goals.some(goal => goal.pattern === 'Graph')) patterns.add('Graph')
-    const reviewed = entry.subpatterns
-      .filter(name => !goals.some(goal => goal.pattern === entry.patterns[0] && goal.name === name))
-      .map(name => ({ pattern: entry.patterns[0], name }))
-    return { patterns: [...patterns], goals: [...reviewed, ...goals] }
-  }
-  return { patterns: [...patterns], goals }
+  if (matched && goals.some(goal => goal.pattern === 'Graph')) patterns.add('Graph')
+  const rule = legacyById.get(id)?.find(({ parent, names }) => patterns.has(parent) &&
+    names.every(name => goals.some(goal => goal.pattern === parent && goal.name === name)))
+  if (!entry || (!matched && !rule)) return { patterns: [...patterns], goals }
+
+  const personal = rule ? goals.filter(goal => goal.pattern !== rule.parent || !rule.names.includes(goal.name)) : goals
+  const parent = entry.patterns[0]
+  const reviewed = entry.subpatterns
+    .filter(name => !personal.some(goal => goal.pattern === parent && goal.name === name))
+    .map(name => ({ pattern: parent, name }))
+  return { patterns: [...patterns], goals: [...reviewed, ...personal] }
 }

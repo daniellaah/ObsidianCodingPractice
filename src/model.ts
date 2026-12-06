@@ -1,6 +1,6 @@
 /** What a problem note says, and what follows from it. Nothing here touches Obsidian, so it runs in tests. */
 
-import { graphClassification } from './graph-classification'
+import { classifyProblem } from './classification'
 import { inList, type PracticeScope } from './problem-lists'
 
 export const RATINGS = ['again', 'hard', 'good', 'easy'] as const
@@ -168,7 +168,7 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
   const difficulty = DIFFICULTIES.includes(properties.difficulty as Difficulty) ? properties.difficulty as Difficulty : 'Unknown'
   const notePatterns = strings(properties.patterns).map(linkName)
   const noteGoals = strings(properties.subpatterns).map(link => linkGoal(link, notePatterns[0] ?? ''))
-  const { patterns, goals } = graphClassification(id, notePatterns, noteGoals)
+  const { patterns, goals } = classifyProblem(id, notePatterns, noteGoals)
   return {
     id, path, title: title.trim(), source, url, difficulty,
     number: source === 'leetcode' && /^[1-9]\d*$/.test(rest) ? Number(rest) : null,
