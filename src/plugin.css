@@ -411,9 +411,11 @@
 .cp-card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 .cp-ui .cp-card-face .cp-badge { padding: 3px 11px; font-size: var(--font-ui-small); font-weight: var(--font-medium); border-radius: 20px; }
 .cp-card-tags .cp-platform-link {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 30px;
-  color: var(--text-normal); font-size: var(--font-ui-small); font-weight: var(--font-medium); text-decoration: none;
+  display: inline-flex; align-self: flex-end; align-items: flex-end; gap: 4px; min-height: 30px;
+  box-sizing: border-box; padding-block-end: 5px;
+  color: var(--text-normal); font-size: 1.0625rem; line-height: 1; font-weight: var(--font-medium); text-decoration: none;
 }
+.cp-platform-link svg { width: 1em; height: 1em; }
 .cp-card-tags .cp-platform-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
 .cp-detail .cp-rating-bar {
   margin-inline: 0;
