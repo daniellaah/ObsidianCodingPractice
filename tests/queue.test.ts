@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '../src/config'
 import { orderedPending, parseLog, parseProblem, practiceStatus, review, type Problem } from '../src/model'
-import { planQueue, queueOverview, readQueue, unavailableProblems, type Skip } from '../src/queue'
+import { planQueue, queueOverview, readQueue, replanQueue, unavailableProblems, type Skip } from '../src/queue'
 
 function note(n: number, parent: string, names: string[], date = '', suspended = false) {
   const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: 'Problem ' + n,
@@ -162,4 +162,21 @@ describe('completed queue order', () => {
     const reopened = structuredClone(library).reverse()
     expect(readQueue(reopened, structuredClone(queue)).plan.done.map(p => p.id)).toEqual(expected)
   })
+})
+
+it('reserves only automatic fresh rows on replan, including a restorable suspended skip', () => {
+  const day = '2026-11-28'
+  const rated = note(1, 'Tree', [], day), fresh = note(2, 'Graph', [])
+  const rules = { ...defaultSettings, newLimit: 3, patternLimit: 1 }
+  const queue = { day, folder: 'Problems', rows: [{ id: fresh.id, kind: 'fresh' as const }] }
+  const plan = (kind?: 'fresh' | 'manual') => replanQueue([rated, fresh], {
+    ...queue, rows: kind ? [...queue.rows, { id: rated.id, kind }] : queue.rows,
+  }, rules)
+  expect(plan()).toEqual(queue.rows)
+  expect(plan('manual')).toContainEqual(queue.rows[0])
+  expect(plan('fresh')).not.toContainEqual(queue.rows[0])
+
+  const skipped = { id: rated.id, kind: 'fresh' as const, skipped: true }
+  expect(replanQueue([{ ...rated, attempts: [], suspended: true }, fresh], { ...queue, rows: [skipped] }, rules))
+    .toEqual([skipped])
 })

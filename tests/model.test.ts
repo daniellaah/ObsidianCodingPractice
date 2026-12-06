@@ -441,6 +441,15 @@ describe('scoped daily practice', () => {
     expect(dailyPlan([finish(a), finish(b), ab], [], day, { ...limits, newLimit: 3, patternLimit: 1 }, new Map(), 'replan').fresh).toEqual([])
   })
 
+  it('keeps room for the oldest feasible groups when a parent has multiple possible companions', () => {
+    const shared = (id: string, patterns: string[]) => ({ ...note(id, patterns[0]), patterns })
+    const ac = shared('ac', ['A', 'C']), ad = shared('ad', ['A', 'D'])
+    const bd = [1, 2, 3].map(i => shared('bd' + i, ['B', 'D']))
+    const history = ['A', 'B', 'C', 'D'].map((key, i) => note('h' + key, key, '2026-11-0' + (i + 1)))
+    const picks = dailyPlan([ac, ad, ...bd, ...history], [], day, { ...rules, newLimit: 4, patternLimit: 3 }).fresh
+    expect(picks).toEqual([ad, ...bd])
+  })
+
   it('balances the full day on replan even when the pattern limit is unlimited', () => {
     const completed = [1, 2, 3].map(i => finish(note('done' + i, 'A')))
     const more = ['A', 'B'].flatMap(key => [1, 2, 3].map(i => note(key + i, key)))

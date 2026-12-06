@@ -329,34 +329,55 @@ function* rotate(groups: RotationGroup[], picked: Set<Problem>, spent: Map<strin
   }
 }
 
-function olderCombination(a: number[], b: number[]) {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i] !== b[i]) return a[i] < b[i]
-  }
-  return a.length < b.length
-}
-
-/** Prefer the oldest feasible parent, and its oldest feasible companion parents. */
+/** An accepted parent must have at least one problem whose other parents fit, too. */
 function selectParents(parents: string[], pools: Map<string, Problem[]>, spent: Map<string, number>, limit: number) {
-  const ranks = new Map(parents.map((key, i) => [key, i]))
-  // A lower limit cannot undo earlier completions. Pick remaining groups from those already covered.
+  const all = new Set([...parents, ...spent.keys()])
+  if (all.size <= limit) return all
   const narrowed = spent.size > limit
-  const allowed = new Set(narrowed ? [] : spent.keys())
+  const selected = new Set(narrowed ? [] : spent.keys())
+  if (selected.size === limit) return selected
+
+  // Singleton candidates need no companions. Only multi-parent-only groups require a feasibility check.
+  const companions = new Map<string, string[][]>()
   for (const parent of parents) {
-    if (allowed.size >= limit) break
-    if (allowed.has(parent) || (narrowed && !spent.has(parent))) continue
-    let best: number[] | undefined
+    const combinations = new Map<string, string[]>()
+    let singleton = false
     for (const p of pools.get(parent)!) {
-      const missing = parentPatterns(p).filter(key => !allowed.has(key))
-      if (missing.length > limit - allowed.size || (narrowed && missing.some(key => !spent.has(key)))) continue
-      const ranksNeeded = missing.map(key => ranks.get(key)!).sort((a, b) => b - a)
-      // Compare the newest required companion first. A shorter matching prefix wins.
-      if (!best || olderCombination(ranksNeeded, best)) best = ranksNeeded
-      if (missing.length === 1) break
+      const keys = parentPatterns(p)
+      if (keys.length > limit || (narrowed && keys.some(key => !spent.has(key)))) continue
+      if (keys.length === 1) { singleton = true; break }
+      const others = keys.filter(key => key !== parent).sort()
+      combinations.set(JSON.stringify(others), others)
     }
-    for (const rank of best ?? []) allowed.add(parents[rank])
+    if (!singleton) companions.set(parent, [...combinations.values()])
   }
-  return allowed
+
+  const needsCompanions: string[] = []
+  function feasible(included: Set<string>): boolean {
+    for (const parent of needsCompanions) {
+      const choices = companions.get(parent)!
+      if (choices.some(keys => keys.every(key => included.has(key)))) continue
+      for (const keys of choices) {
+        const withCompanions = new Set([...included, ...keys])
+        if (withCompanions.size <= limit && feasible(withCompanions)) return true
+      }
+      return false
+    }
+    return true
+  }
+
+  // Commit parents in recency order, deferring the choice of companion until older groups have had a turn.
+  for (const parent of parents) {
+    if (selected.has(parent) || (narrowed && !spent.has(parent))) continue
+    selected.add(parent)
+    if (companions.has(parent)) needsCompanions.push(parent)
+    if (!feasible(selected)) {
+      selected.delete(parent)
+      if (companions.has(parent)) needsCompanions.pop()
+    }
+    if (selected.size === limit) break
+  }
+  return selected
 }
 
 function selectNewProblems(fresh: Problem[], count: number, recency: Map<string, string>,
@@ -425,7 +446,7 @@ function shuffleKey(day: string, id: string) {
 /** The daily budgets count distinct completed questions, including after reload.
  * Explicit replanning counts all completed reviews, including early reviews. */
 export function dailyPlan(problems: Problem[], added: Added[], today: string, options: Limits,
-  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', manualRows: ReadonlySet<string> = new Set()): Today {
+  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', automaticFresh?: ReadonlySet<string>): Today {
   const plan: Today = { due: [], fresh: [], manual: [], done: [] }
   const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
   const manualById = new Map<string, Problem>()
@@ -450,7 +471,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       if (manual.has(problem.id)) continue
       if (!attempts.slice(0, firstToday).some(a => a.scheduled)) {
         doneNew++
-        if (typeof batch !== 'number' && !manualRows.has(problem.id)) reserved.push(problem)
+        if (typeof batch !== 'number' && (!automaticFresh || automaticFresh.has(problem.id))) reserved.push(problem)
       }
       else if (batch === 'replan') doneDue++
       else {
@@ -459,11 +480,11 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       }
       continue
     }
-    if (problem.suspended) continue
     if (skips.has(problem.id)) {
       if (typeof batch !== 'number' && skips.get(problem.id) === 'fresh') reserved.push(problem)
       continue
     }
+    if (problem.suspended) continue
     if (manual.has(problem.id)) {
       manualById.set(problem.id, problem)
       continue
