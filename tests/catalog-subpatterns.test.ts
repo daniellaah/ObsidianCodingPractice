@@ -4,8 +4,8 @@ import previousSubpatterns from '../catalog/legacy-subpatterns.json'
 import { libraryRows, noLibraryFilters } from '../src/library'
 import { parseProblem } from '../src/model'
 
-function read(id: string, patterns: string[], subpatterns: string[]) {
-  const p = parseProblem('note.md', { problem_id: id, title: id, patterns, subpatterns, practice_log: ['2026-12-01 good'] })
+function read(id: string, patterns: string[], subpatterns: string[], path = 'note.md') {
+  const p = parseProblem(path, { problem_id: id, title: id, patterns, subpatterns, practice_log: ['2026-12-01 good'] })
   if (typeof p === 'string') throw Error(p)
   return p
 }
@@ -69,9 +69,13 @@ it('distinguishes a shipped wikilink target from a personal alias with the same 
 it('upgrades short-form default links while keeping unrelated targets with a matching alias', () => {
   const parent = ['Array & Hash'], old = 'Hash lookup & grouping'
   for (const link of ['[[' + old + ']]', '[[Array & Hash/' + old + '/README|' + old + ']]',
-    '[[../Array & Hash/' + old + '/README]]', '[[./' + old + ']]']) {
+    '[[./' + old + ']]']) {
     expect(read('leetcode:1', parent, [link]).subpatterns).toEqual(['Hash Map'])
   }
+  expect(read('leetcode:1', parent, ['[[../Array & Hash/' + old + '/README]]'], 'Coding/Problems/note.md').subpatterns)
+    .toEqual(['Hash Map'])
+  expect(read('leetcode:1', parent, ['[[../' + old + '/README]]'], 'Personal/Problems/note.md').subpatterns).toEqual([old])
+  expect(read('leetcode:1', parent, ['[[Patterns/Personal/Array & Hash/' + old + '/README]]']).subpatterns).toEqual([old])
   expect(read('leetcode:1', parent, ['[[../Personal/' + old + '/README]]']).subpatterns).toEqual([old])
   expect(read('leetcode:1', parent, ['[[Personal|' + old + ']]']).subpatterns).toEqual([old])
 })

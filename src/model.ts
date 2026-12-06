@@ -44,7 +44,7 @@ export function linkName(value: string): string {
 }
 
 /** `[[…/Patterns/<Pattern>/<Sub-pattern>/README.md|Name]]` names its pattern; anything else falls back to the note's first pattern. */
-export function linkGoal(value: string, fallback: string) {
+export function linkGoal(value: string, fallback: string, notePath: string) {
   const link = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(value.trim())
   const path = link?.[1].replace(/\/README(?:\.md)?$/, '').split('/') ?? []
   const at = path.lastIndexOf('Patterns')
@@ -52,12 +52,18 @@ export function linkGoal(value: string, fallback: string) {
   const pattern = scoped ? path[at + 1] : fallback
   const name = linkName(value)
   // Preserve the normal display name and parent. Use the original link separately for catalog matching.
-  const folders: string[] = []
+  const relative = path[0] === '..' || path[0] === '.'
+  const folders = relative ? notePath.split('/').slice(0, -1) : []
+  let aboveRoot = false
   for (const part of path.slice(0, -1)) {
-    if (part === '..') folders.pop()
-    else if (part && part !== '.') folders.push(part)
+    if (part === '..') {
+      if (folders.length) folders.pop()
+      else aboveRoot = true
+    } else if (part && part !== '.') folders.push(part)
   }
-  const sourceParent = folders.at(-1) ?? pattern
+  const scope = folders.lastIndexOf('Patterns')
+  const knownScope = scope < 0 || scope === folders.length - 2
+  const sourceParent = !aboveRoot && knownScope ? folders.at(-1) ?? pattern : undefined
   return { pattern, name, sourceParent, target: path.at(-1)?.replace(/\.md$/, ''), aliased: link?.[2] !== undefined }
 }
 
@@ -178,7 +184,7 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
   const url = typeof properties.source === 'string' && /^https?:\/\//.test(properties.source) ? properties.source : null
   const difficulty = DIFFICULTIES.includes(properties.difficulty as Difficulty) ? properties.difficulty as Difficulty : 'Unknown'
   const notePatterns = strings(properties.patterns).map(linkName)
-  const noteGoals = strings(properties.subpatterns).map(link => linkGoal(link, notePatterns[0] ?? ''))
+  const noteGoals = strings(properties.subpatterns).map(link => linkGoal(link, notePatterns[0] ?? '', path))
   const { patterns, goals } = classifyProblem(id, notePatterns, noteGoals)
   return {
     id, path, title: title.trim(), source, url, difficulty,
