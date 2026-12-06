@@ -4,7 +4,7 @@ import type { Goal } from './model'
 
 // Only replace previously shipped graph labels on their original problems.
 // Keep user-defined goals, including identically named ones under other parents.
-type Legacy = { parent: string; names: readonly string[] }
+type Legacy = { parent: string; names: readonly string[]; originalParent?: string }
 const oldDefaults = new Map<string, Legacy>()
 function previous(parent: string, names: string[], numbers: number[]) {
   for (const number of numbers) oldDefaults.set('leetcode:' + number, { parent, names })
@@ -54,9 +54,18 @@ export function classifyProblem(id: string, notePatterns: string[], noteGoals: G
   const entry = catalogById.get(id)
   const matched = legacy && entry && notePatterns.includes(legacy.parent) &&
     legacy.names.every(name => noteGoals.some(goal => goal.pattern === legacy.parent && goal.name === name))
-  const retained = matched
-    ? noteGoals.filter(goal => goal.pattern !== legacy.parent || !legacy.names.includes(goal.name))
-    : noteGoals
+  // Keep the source parent until after matching: the two former DP categories now share one display name.
+  const matchesParent = (parent: string, rule: Legacy) => rule.originalParent
+    ? parent === rule.originalParent || parent === rule.parent
+    : canonicalParent(parent) === rule.parent
+  const candidates = legacyById.get(id)?.filter(rule =>
+    notePatterns.some(parent => matchesParent(parent, rule)) &&
+    rule.names.every(name => noteGoals.some(goal => matchesParent(goal.pattern, rule) && goal.name === name)))
+  // Plain frontmatter uses the first catalog parent. A scoped wikilink can use an alternate parent.
+  const rule = candidates?.find(rule => rule.parent === entry?.patterns[0]) ?? candidates?.[0]
+  const retained = noteGoals.filter(goal =>
+    !(matched && goal.pattern === legacy.parent && legacy.names.includes(goal.name)) &&
+    !(rule && matchesParent(goal.pattern, rule) && rule.names.includes(goal.name)))
   const goals: Goal[] = []
   for (const { pattern, name } of retained) {
     const parent = canonicalParent(pattern)
@@ -65,14 +74,11 @@ export function classifyProblem(id: string, notePatterns: string[], noteGoals: G
   const patterns = new Set(notePatterns.map(name =>
     matched && name === legacy.parent ? entry.patterns[0] : canonicalParent(name)))
   if (matched && goals.some(goal => goal.pattern === 'Graph')) patterns.add('Graph')
-  const rule = legacyById.get(id)?.find(({ parent, names }) => patterns.has(parent) &&
-    names.every(name => goals.some(goal => goal.pattern === parent && goal.name === name)))
   if (!entry || (!matched && !rule)) return { patterns: [...patterns], goals }
 
-  const personal = rule ? goals.filter(goal => goal.pattern !== rule.parent || !rule.names.includes(goal.name)) : goals
   const parent = entry.patterns[0]
   const reviewed = entry.subpatterns
-    .filter(name => !personal.some(goal => goal.pattern === parent && goal.name === name))
+    .filter(name => !goals.some(goal => goal.pattern === parent && goal.name === name))
     .map(name => ({ pattern: parent, name }))
-  return { patterns: [...patterns], goals: [...reviewed, ...personal] }
+  return { patterns: [...patterns], goals: [...reviewed, ...goals] }
 }

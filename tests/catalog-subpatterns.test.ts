@@ -39,3 +39,18 @@ it('preserves personal and deliberately empty goals while migrating old tree def
   expect(read('leetcode:999999', ['Trees'], [old]).subpatterns).toEqual([old])
   expect(read('leetcode:208', ['Tries'], ['Prefix indexing & operations']).goals).toEqual([])
 })
+
+it('preserves same-named goals under the other former DP parent', () => {
+  const old = 'String partitions & palindromes'
+  expect(read('leetcode:5', ['2-D Dynamic Programming'], [old]).subpatterns).toEqual([old])
+  const note = read('leetcode:5', ['1-D Dynamic Programming', '2-D Dynamic Programming'], [
+    old, '[[Patterns/2-D Dynamic Programming/Personal|' + old + ']]',
+  ])
+  expect(note.subpatterns).toEqual(['Expand Around Center', 'Interval DP', old])
+})
+
+it('prefers the primary legacy goal when both plain and alternate-parent labels exist', () => {
+  const old = 'Constraint & path search'
+  const note = read('leetcode:22', ['Stack', 'Backtracking'], [old, '[[Patterns/Backtracking/Personal|' + old + ']]'])
+  expect(note.goals).toEqual([{ pattern: 'Backtracking', name: old }])
+})
