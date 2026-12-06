@@ -82,7 +82,7 @@ export class PracticeSettings extends PluginSettingTab {
 
   override getSettingDefinitions(): SettingsSection[] {
     const { config: s, t } = this.plugin
-    const save = (index = false, rebuild = false) => this.plugin.run(() => this.plugin.settingsChanged(index, rebuild))
+    const save = (index = false) => this.plugin.run(() => this.plugin.settingsChanged(index, false))
     const sections: SettingsSection[] = []
     const section = (en: string, zh: string) => {
       const items: SettingRow[] = []
@@ -162,29 +162,25 @@ export class PracticeSettings extends PluginSettingTab {
       this.draft = draft
       saveButton?.setDisabled(invalid.size > 0 || (!scheduled && sameRules(draft, baseline)))
     }
-    const numeric = (key: 'reviewLimit' | 'newLimit' | 'stableDays', en: string, zh: string, min: number, max: number, desc?: string) =>
+    const numeric = (key: 'reviewLimit' | 'newLimit', en: string, zh: string, min: number, max: number, desc?: string) =>
       row(en, zh, setting => setting.addText(input => {
         input.inputEl.type = 'number'
         input.inputEl.min = String(min)
         input.inputEl.max = String(max)
-        const initial = key === 'stableDays' ? s.stableDays : draft[key]
-        input.setValue(String(initial))
+        input.setValue(String(draft[key]))
         const edit = () => {
           const raw = input.getValue().trim(), n = Number(raw)
           if (!raw || !Number.isInteger(n) || n < min || n > max) {
-            if (key !== 'stableDays') invalid.add(key)
+            invalid.add(key)
             issue(input.inputEl, t(`Enter a whole number from ${min} to ${max}.`, `请输入 ${min} 至 ${max} 的整数。`),
-              String(key === 'stableDays' ? s.stableDays : baseline[key]))
-          } else if (key === 'stableDays') {
-            if (s.stableDays !== n) { s.stableDays = n; save(false, true) }
+              String(baseline[key]))
           } else {
             invalid.delete(key)
             draft[key] = n
           }
           updateSave()
         }
-        if (key === 'stableDays') input.inputEl.onblur = edit
-        else input.inputEl.oninput = edit
+        input.inputEl.oninput = edit
       }), desc)
     const policy = <K extends 'practiceScope' | 'mixPolicy'>(key: K, en: string, zh: string,
       desc: string, options: Record<Limits[K], string>) =>
@@ -242,8 +238,6 @@ export class PracticeSettings extends PluginSettingTab {
       }))
       updateSave()
     }), saveDescription)
-    rows = section('Review status', '复习状态')
-    numeric('stableDays', 'Stable after this review interval (days)', '达到稳固的复习间隔（天）', 1, 180)
     rows = section('Template', '模板')
     row('Practice prompt', '练习提示词', setting => {
       setting.settingEl.addClass('cp-template')

@@ -2,7 +2,7 @@ import { PRACTICE_SCOPES } from './problem-lists'
 import { MIX_POLICIES, type Limits } from './model'
 
 export const fieldNames = ['problem_id', 'title', 'source', 'difficulty', 'patterns', 'subpatterns', 'companies', 'problem_sets',
-  'practice_log', 'last_practiced', 'next_review', 'review_interval', 'practice_count', 'practice_status', 'suspended'] as const
+  'practice_log', 'next_review', 'suspended'] as const
 export type Field = typeof fieldNames[number]
 export type Fields = Record<Field, string>
 export const yamlKey = (name: string) => /^[a-z_][a-z_0-9]*$/i.test(name) && !/^(true|false|null)$/i.test(name) ? name : JSON.stringify(name)
@@ -57,7 +57,7 @@ export const defaultSettings = {
   folder: 'Coding/Problems', fields: defaultFields, reviewLimit: 10, newLimit: 2, patternLimit: 0,
   practiceScope: 'all' as Limits['practiceScope'],
   mixPolicy: 'reviews-first' as Limits['mixPolicy'],
-  stableDays: 30, language: 'auto' as 'auto' | 'zh' | 'en',
+  language: 'auto' as 'auto' | 'zh' | 'en',
   practiceOverride: '',
 }
 export type Settings = typeof defaultSettings

@@ -5,7 +5,7 @@ import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate,
 import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
-import { mirrors, ratingConflict, ratingFields, removeRating, splitNote, trackReviewAliases, updateNote, writeProperties, type NoteChange, type RatingMappings } from './storage'
+import { nextReviewProperty, ratingConflict, ratingFields, removeRating, splitNote, trackReviewAliases, updateNote, writeProperties, type NoteChange, type RatingMappings } from './storage'
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
@@ -258,7 +258,7 @@ export default class CodingPlugin extends Plugin {
       return
     }
     if (identityChanged || JSON.stringify(this.byPath.get(file.path)) !== JSON.stringify(p)) { this.byPath.set(file.path, p); this.invalidate() }
-    const stale = Object.entries(mirrors(p, this.config, properties)).some(([key, value]) => properties?.[key] !== value)
+    const stale = nextReviewProperty(p, properties).next_review !== properties?.next_review
     if (stale) this.stale.add(file.path)
     else this.stale.delete(file.path)
     if (sync && this.stale.size) this.run(() => this.syncMirrors())
