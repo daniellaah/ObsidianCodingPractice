@@ -64,9 +64,9 @@ export function classifyProblem(id: string, notePatterns: string[], noteGoals: N
   const matched = legacy && entry && notePatterns.includes(legacy.parent) &&
     legacy.names.every(name => noteGoals.some(goal => goal.sourceParent === legacy.parent && matchesName(goal, name)))
   // Keep the source parent until after matching: the two former DP categories now share one display name.
-  const matchesParent = (parent: string | null, rule: Legacy) => parent !== null && (rule.originalParent
+  const matchesParent = (parent: string, rule: Legacy) => rule.originalParent
     ? parent === rule.originalParent || parent === rule.parent
-    : canonicalParent(parent) === rule.parent)
+    : canonicalParent(parent) === rule.parent
   const rules = (legacyById.get(id) ?? []).filter(rule =>
     notePatterns.some(parent => matchesParent(parent, rule)) &&
     rule.names.every(name => noteGoals.some(goal => matchesParent(goal.sourceParent, rule) && matchesName(goal, name))))

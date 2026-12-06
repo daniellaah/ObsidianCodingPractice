@@ -52,7 +52,12 @@ export function linkGoal(value: string, fallback: string) {
   const pattern = scoped ? path[at + 1] : fallback
   const name = linkName(value)
   // Preserve the normal display name and parent. Use the original link separately for catalog matching.
-  const sourceParent = scoped || path.length < 2 ? pattern : path.length === 2 && at < 0 ? path[0] : null
+  const folders: string[] = []
+  for (const part of path.slice(0, -1)) {
+    if (part === '..') folders.pop()
+    else if (part && part !== '.') folders.push(part)
+  }
+  const sourceParent = folders.at(-1) ?? pattern
   return { pattern, name, sourceParent, target: path.at(-1)?.replace(/\.md$/, ''), aliased: link?.[2] !== undefined }
 }
 
