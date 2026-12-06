@@ -464,6 +464,18 @@ describe('scoped daily practice', () => {
     expect(new Set(picks.flatMap(p => p.patterns)).size).toBeLessThanOrEqual(59)
   })
 
+  it('ignores an infeasible note when prioritizing companion parents', () => {
+    const pool: Problem[] = []
+    for (let i = 0; i < 8; i++) for (const side of ['L', 'R']) {
+      const companion = side + i
+      pool.push({ ...note('p' + companion, 'A' + i), patterns: ['A' + i, companion] })
+      pool.push(note('h' + companion, companion, side === 'R' ? '2026-11-01' : '2026-11-02'))
+    }
+    const picks = (notes: Problem[]) => dailyPlan(notes, [], day, { ...rules, newLimit: 20, patternLimit: 16 }).fresh
+    const impossible = { ...note('impossible', ''), patterns: Array.from({ length: 17 }, (_, i) => 'X' + i) }
+    expect(picks([...pool, impossible])).toEqual(picks(pool))
+  })
+
   it('balances the full day on replan even when the pattern limit is unlimited', () => {
     const completed = [1, 2, 3].map(i => finish(note('done' + i, 'A')))
     const more = ['A', 'B'].flatMap(key => [1, 2, 3].map(i => note(key + i, key)))

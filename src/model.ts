@@ -373,8 +373,9 @@ function selectParents(parents: string[], pools: Map<string, Problem[]>, spent: 
 
   for (const parent of parents) {
     if (selected.has(parent) || (narrowed && !spent.has(parent))) continue
-    selected.add(parent)
     const choices = companions.get(parent)
+    if (choices?.length === 0) continue
+    selected.add(parent)
     if (choices) needsCompanions.push(parent)
     // Extend the existing plan cheaply. Reconsider earlier companions only when they block this parent.
     let next: Set<string> | undefined
@@ -466,7 +467,7 @@ function shuffleKey(day: string, id: string) {
 /** The daily budgets count distinct completed questions, including after reload.
  * Explicit replanning counts all completed reviews, including early reviews. */
 export function dailyPlan(problems: Problem[], added: Added[], today: string, options: Limits,
-  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', automaticFresh: ReadonlySet<string> = new Set()): Today {
+  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', retainedFresh: ReadonlySet<string> = new Set()): Today {
   const plan: Today = { due: [], fresh: [], manual: [], done: [] }
   const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
   const manualById = new Map<string, Problem>()
@@ -485,14 +486,12 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       }
       if (lastDay > (recency.get(key) ?? '')) recency.set(key, lastDay)
     }
+    if (typeof batch !== 'number' && (retainedFresh.has(problem.id) || skips.get(problem.id) === 'fresh')) reserved.push(problem)
     const firstToday = attempts.findIndex(attempt => attempt.scheduled && attempt.date === today)
     if (firstToday !== -1) {
       plan.done.push(problem)
       if (manual.has(problem.id)) continue
-      if (!attempts.slice(0, firstToday).some(a => a.scheduled)) {
-        doneNew++
-        if (typeof batch !== 'number' && automaticFresh.has(problem.id)) reserved.push(problem)
-      }
+      if (!attempts.slice(0, firstToday).some(a => a.scheduled)) doneNew++
       else if (batch === 'replan') doneDue++
       else {
         const prior = review(attempts.slice(0, firstToday)).nextReview
@@ -500,11 +499,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       }
       continue
     }
-    if (skips.has(problem.id)) {
-      if (typeof batch !== 'number' && skips.get(problem.id) === 'fresh') reserved.push(problem)
-      continue
-    }
-    if (problem.suspended) continue
+    if (skips.has(problem.id) || problem.suspended) continue
     if (manual.has(problem.id)) {
       manualById.set(problem.id, problem)
       continue

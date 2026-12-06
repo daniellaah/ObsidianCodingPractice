@@ -177,6 +177,10 @@ it('reserves only automatic fresh rows on replan, including a restorable suspend
   expect(plan('manual')).toContainEqual(queue.rows[0])
   expect(plan('fresh')).not.toContainEqual(queue.rows[0])
 
+  const oldSkip = { on: day, id: rated.id, kind: 'fresh' as const }
+  const migrated = startQueue([rated, fresh], [], day, queue.folder, rules, [oldSkip], [])
+  expect(migrated.rows).toEqual([{ id: rated.id, kind: 'fresh', skipped: true }])
+  expect(replanQueue([rated, fresh], migrated, rules)).toEqual(migrated.rows)
   const skipped = { id: rated.id, kind: 'fresh' as const, skipped: true }
   expect(replanQueue([{ ...rated, attempts: [], suspended: true }, fresh], { ...queue, rows: [skipped] }, rules))
     .toEqual([skipped])

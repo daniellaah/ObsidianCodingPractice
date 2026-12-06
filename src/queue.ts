@@ -15,7 +15,9 @@ export function planQueue(library: Problem[], added: Added[], day: string, optio
     skipped.push(problem)
     kinds.set(entry.id, entry.kind)
   }
-  return { plan: dailyPlan(library, added, day, options, kinds, extraCount), skipped }
+  // Legacy fresh skips remain automatic rows even when a later rating or suspension hides them.
+  const retainedFresh = new Set(skips.filter(entry => entry.on === day && entry.kind === 'fresh').map(entry => entry.id))
+  return { plan: dailyPlan(library, added, day, options, kinds, extraCount, retainedFresh), skipped }
 }
 
 export type QueueRow = { id: string; kind: SkipKind; skipped?: boolean }
@@ -32,8 +34,10 @@ function pendingRowsById(plan: Today) {
 /** Replace pending rows only. Keep completed rows for rating undo and skipped rows for restoration. */
 export function replanQueue(library: Problem[], queue: DayQueue, rules: Limits): QueueRow[] {
   const skips = new Map(queue.rows.filter(row => row.skipped).map(row => [row.id, row.kind]))
-  const automaticFresh = new Set(queue.rows.filter(row => row.kind === 'fresh').map(row => row.id))
-  const plan = dailyPlan(library, [], queue.day, rules, skips, 'replan', automaticFresh)
+  const freshIds = new Set(queue.rows.filter(row => row.kind === 'fresh').map(row => row.id))
+  const retainedFresh = new Set(library.filter(p => freshIds.has(p.id) &&
+    p.attempts.some(attempt => attempt.scheduled && attempt.date === queue.day)).map(p => p.id))
+  const plan = dailyPlan(library, [], queue.day, rules, skips, 'replan', retainedFresh)
   const done = new Set(plan.done.map(p => p.id))
   const retained = queue.rows.filter(row => row.skipped || done.has(row.id))
   const rows = pendingRowsById(plan)
