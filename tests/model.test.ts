@@ -424,7 +424,7 @@ describe('scoped daily practice', () => {
     const pool = [shared, tree, other, note('heap', 'Heap')]
     const limited = { ...rules, patternLimit: 1, newLimit: 5 }
     expect(dailyPlan(pool, [], day, limited).fresh).toEqual([tree, other])
-    expect(dailyPlan([finish(tree), ...pool.filter(p => p !== tree)], [], day, limited, new Map(), 'replan').fresh).toEqual([other])
+    expect(dailyPlan([finish(tree), ...pool.filter(p => p !== tree)], [], day, limited, new Map(), 'replan', new Set([tree.id])).fresh).toEqual([other])
     expect(dailyPlan(pool, [], day, limited, new Map([[tree.id, 'fresh']]), 'replan').fresh).toEqual([other])
     expect(dailyPlan([shared], [], day, { ...limited, patternLimit: 2 }).fresh).toEqual([shared])
   })
@@ -438,7 +438,7 @@ describe('scoped daily practice', () => {
     const by = note('by', 'B', '', ['Blind75'], 'Y')
     const shared = { ...ab, goals: [{ pattern: 'A', name: 'X' }, ...bx.goals] }
     expect(dailyPlan([shared, bx, by], [], day, limits).fresh).toEqual([shared, by])
-    expect(dailyPlan([finish(a), finish(b), ab], [], day, { ...limits, newLimit: 3, patternLimit: 1 }, new Map(), 'replan').fresh).toEqual([])
+    expect(dailyPlan([finish(a), finish(b), ab], [], day, { ...limits, newLimit: 3, patternLimit: 1 }, new Map(), 'replan', new Set([a.id, b.id])).fresh).toEqual([])
   })
 
   it('keeps room for the oldest feasible groups when a parent has multiple possible companions', () => {
@@ -450,10 +450,24 @@ describe('scoped daily practice', () => {
     expect(picks).toEqual([ad, ...bd])
   })
 
+  it('keeps a feasible capped plan with many independent companion choices', () => {
+    const pool: Problem[] = []
+    for (let i = 0; i < 30; i++) {
+      for (const side of ['left', 'right']) {
+        const companion = side + i
+        pool.push({ ...note('p' + companion, 'A' + i), patterns: ['A' + i, companion] })
+        pool.push(note('h' + companion, companion, '2026-11-01'))
+      }
+    }
+    const picks = dailyPlan(pool, [], day, { ...rules, newLimit: 30, patternLimit: 59 }).fresh
+    expect(picks.length).toBeGreaterThanOrEqual(29)
+    expect(new Set(picks.flatMap(p => p.patterns)).size).toBeLessThanOrEqual(59)
+  })
+
   it('balances the full day on replan even when the pattern limit is unlimited', () => {
     const completed = [1, 2, 3].map(i => finish(note('done' + i, 'A')))
     const more = ['A', 'B'].flatMap(key => [1, 2, 3].map(i => note(key + i, key)))
-    const picks = dailyPlan([...completed, ...more], [], day, { ...rules, newLimit: 6 }, new Map(), 'replan').fresh
+    const picks = dailyPlan([...completed, ...more], [], day, { ...rules, newLimit: 6 }, new Map(), 'replan', new Set(completed.map(p => p.id))).fresh
     expect(picks.map(p => p.patterns[0])).toEqual(['B', 'B', 'B'])
   })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '../src/config'
 import { orderedPending, parseLog, parseProblem, practiceStatus, review, type Problem } from '../src/model'
-import { planQueue, queueOverview, readQueue, replanQueue, unavailableProblems, type Skip } from '../src/queue'
+import { planQueue, queueOverview, readQueue, replanQueue, startQueue, unavailableProblems, type Skip } from '../src/queue'
 
 function note(n: number, parent: string, names: string[], date = '', suspended = false) {
   const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: 'Problem ' + n,
@@ -172,6 +172,7 @@ it('reserves only automatic fresh rows on replan, including a restorable suspend
   const plan = (kind?: 'fresh' | 'manual') => replanQueue([rated, fresh], {
     ...queue, rows: kind ? [...queue.rows, { id: rated.id, kind }] : queue.rows,
   }, rules)
+  expect(startQueue([rated, fresh], [], day, queue.folder, rules, [], []).rows).toEqual(queue.rows)
   expect(plan()).toEqual(queue.rows)
   expect(plan('manual')).toContainEqual(queue.rows[0])
   expect(plan('fresh')).not.toContainEqual(queue.rows[0])

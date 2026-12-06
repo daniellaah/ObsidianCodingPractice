@@ -353,31 +353,51 @@ function selectParents(parents: string[], pools: Map<string, Problem[]>, spent: 
   }
 
   const needsCompanions: string[] = []
-  function feasible(included: Set<string>): boolean {
-    for (const parent of needsCompanions) {
-      const choices = companions.get(parent)!
-      if (choices.some(keys => keys.every(key => included.has(key)))) continue
-      for (const keys of choices) {
-        const withCompanions = new Set([...included, ...keys])
-        if (withCompanions.size <= limit && feasible(withCompanions)) return true
-      }
-      return false
+  let witness = new Set(selected)
+  // Resolving overlapping multi-parent-only groups is a combinatorial search on the UI thread.
+  // Keep a feasible plan throughout, and cap speculative alternatives across the whole queue.
+  let alternativesLeft = 256
+  function cover(included: Set<string>): Set<string> | undefined {
+    const missing = needsCompanions.find(parent =>
+      !companions.get(parent)!.some(keys => keys.every(key => included.has(key))))
+    if (missing === undefined) return included
+    for (const keys of companions.get(missing)!) {
+      if (!alternativesLeft) return
+      alternativesLeft--
+      const next = new Set([...included, ...keys])
+      if (next.size > limit) continue
+      const result = cover(next)
+      if (result) return result
     }
-    return true
   }
 
-  // Commit parents in recency order, deferring the choice of companion until older groups have had a turn.
   for (const parent of parents) {
     if (selected.has(parent) || (narrowed && !spent.has(parent))) continue
     selected.add(parent)
-    if (companions.has(parent)) needsCompanions.push(parent)
-    if (!feasible(selected)) {
+    const choices = companions.get(parent)
+    if (choices) needsCompanions.push(parent)
+    // Extend the existing plan cheaply. Reconsider earlier companions only when they block this parent.
+    let next: Set<string> | undefined
+    if (witness.has(parent)) next = witness
+    else if (witness.size < limit) {
+      for (const keys of choices ?? [[]]) {
+        const missing = keys.filter(key => !witness.has(key))
+        if (witness.size + 1 + missing.length > limit) continue
+        witness.add(parent)
+        for (const key of missing) witness.add(key)
+        next = witness
+        break
+      }
+    }
+    next ??= cover(selected)
+    if (next) witness = next === selected ? new Set(selected) : next
+    else {
       selected.delete(parent)
-      if (companions.has(parent)) needsCompanions.pop()
+      if (choices) needsCompanions.pop()
     }
     if (selected.size === limit) break
   }
-  return selected
+  return witness
 }
 
 function selectNewProblems(fresh: Problem[], count: number, recency: Map<string, string>,
@@ -446,7 +466,7 @@ function shuffleKey(day: string, id: string) {
 /** The daily budgets count distinct completed questions, including after reload.
  * Explicit replanning counts all completed reviews, including early reviews. */
 export function dailyPlan(problems: Problem[], added: Added[], today: string, options: Limits,
-  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', automaticFresh?: ReadonlySet<string>): Today {
+  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', automaticFresh: ReadonlySet<string> = new Set()): Today {
   const plan: Today = { due: [], fresh: [], manual: [], done: [] }
   const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
   const manualById = new Map<string, Problem>()
@@ -471,7 +491,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       if (manual.has(problem.id)) continue
       if (!attempts.slice(0, firstToday).some(a => a.scheduled)) {
         doneNew++
-        if (typeof batch !== 'number' && (!automaticFresh || automaticFresh.has(problem.id))) reserved.push(problem)
+        if (typeof batch !== 'number' && automaticFresh.has(problem.id)) reserved.push(problem)
       }
       else if (batch === 'replan') doneDue++
       else {
