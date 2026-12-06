@@ -1,14 +1,13 @@
-import catalog from '../../catalog/problems.json'
+import previousSubpatterns from '../../catalog/legacy-subpatterns.json'
 import type { Goal } from '../model'
 import { Badge } from './controls'
 
-// Bundled compound labels are still one saved goal and one filter option.
+// Older compound labels can still appear on notes outside the reviewed list.
 // Keep user-defined names such as "Divide & Conquer" intact.
 const compoundLabels = new Map<string, Set<string>>()
-for (const entry of catalog) {
-  const parent = entry.patterns[0]
+for (const { parent, names: previousNames } of previousSubpatterns) {
   const names = compoundLabels.get(parent) ?? new Set<string>()
-  for (const name of entry.subpatterns) if (name.includes(' & ')) names.add(name)
+  for (const name of previousNames) if (name.includes(' & ')) names.add(name)
   compoundLabels.set(parent, names)
 }
 

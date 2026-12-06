@@ -69,6 +69,8 @@ Focus the active **Practice**, **Library** or **Activity** tab and use **← / �
 
 Open **Library**. Use the selector above the coverage bar to choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to put it first in today’s pending queue.
 
+NeetCode 250 problems use individual technique labels such as DFS, BST and Traversal. A problem can have several labels or an empty list when the pattern is sufficient. Existing notes with their shipped labels use the revised classification in the library and queue automatically. You can keep your Markdown, custom goals and rating history in place.
+
 ![Library showing list coverage, search, filters and the queue action](screenshots/library.png)
 
 1. Select **Library → Add problem** or run **Coding Practice: Add a problem by link**.
