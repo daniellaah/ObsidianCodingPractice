@@ -49,23 +49,21 @@ const parentAliases = new Map([
 ])
 const canonicalParent = (name: string) => parentAliases.get(name) ?? name
 
-export function classifyProblem(id: string, notePatterns: string[], noteGoals: Goal[]) {
+export function classifyProblem(id: string, notePatterns: string[], noteGoals: (Goal & { defaultLabel: boolean })[]) {
   const legacy = oldDefaults.get(id)
   const entry = catalogById.get(id)
   const matched = legacy && entry && notePatterns.includes(legacy.parent) &&
-    legacy.names.every(name => noteGoals.some(goal => goal.pattern === legacy.parent && goal.name === name))
+    legacy.names.every(name => noteGoals.some(goal => goal.defaultLabel && goal.pattern === legacy.parent && goal.name === name))
   // Keep the source parent until after matching: the two former DP categories now share one display name.
   const matchesParent = (parent: string, rule: Legacy) => rule.originalParent
     ? parent === rule.originalParent || parent === rule.parent
     : canonicalParent(parent) === rule.parent
-  const candidates = legacyById.get(id)?.filter(rule =>
+  const rules = (legacyById.get(id) ?? []).filter(rule =>
     notePatterns.some(parent => matchesParent(parent, rule)) &&
-    rule.names.every(name => noteGoals.some(goal => matchesParent(goal.pattern, rule) && goal.name === name)))
-  // Plain frontmatter uses the first catalog parent. A scoped wikilink can use an alternate parent.
-  const rule = candidates?.find(rule => rule.parent === entry?.patterns[0]) ?? candidates?.[0]
-  const retained = noteGoals.filter(goal =>
+    rule.names.every(name => noteGoals.some(goal => goal.defaultLabel && matchesParent(goal.pattern, rule) && goal.name === name)))
+  const retained = noteGoals.filter(goal => !goal.defaultLabel || (
     !(matched && goal.pattern === legacy.parent && legacy.names.includes(goal.name)) &&
-    !(rule && matchesParent(goal.pattern, rule) && rule.names.includes(goal.name)))
+    !rules.some(rule => matchesParent(goal.pattern, rule) && rule.names.includes(goal.name))))
   const goals: Goal[] = []
   for (const { pattern, name } of retained) {
     const parent = canonicalParent(pattern)
@@ -74,7 +72,7 @@ export function classifyProblem(id: string, notePatterns: string[], noteGoals: G
   const patterns = new Set(notePatterns.map(name =>
     matched && name === legacy.parent ? entry.patterns[0] : canonicalParent(name)))
   if (matched && goals.some(goal => goal.pattern === 'Graph')) patterns.add('Graph')
-  if (!entry || (!matched && !rule)) return { patterns: [...patterns], goals }
+  if (!entry || (!matched && !rules.length)) return { patterns: [...patterns], goals }
 
   const parent = entry.patterns[0]
   const reviewed = entry.subpatterns

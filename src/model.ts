@@ -44,10 +44,15 @@ export function linkName(value: string): string {
 }
 
 /** `[[…/Patterns/<Pattern>/<Sub-pattern>/README.md|Name]]` names its pattern; anything else falls back to the note's first pattern. */
-export function linkGoal(value: string, fallback: string): Goal {
+export function linkGoal(value: string, fallback: string) {
   const path = /^\[\[([^\]|]+)/.exec(value.trim())?.[1].replace(/\/README(?:\.md)?$/, '').split('/') ?? []
   const at = path.lastIndexOf('Patterns')
-  return { pattern: at >= 0 && path.length === at + 3 ? path[at + 1] : fallback, name: linkName(value) }
+  const scoped = at >= 0 && path.length === at + 3
+  const name = linkName(value)
+  // Older vaults used a spaced hyphen for slashes in folder names (e.g. Fast/slow pointers).
+  const target = scoped ? path[at + 2].replace(/\.md$/, '') : undefined
+  const defaultLabel = !path.length || target === name || target === name.replace(/\s*\/\s*/g, ' - ')
+  return { pattern: scoped ? path[at + 1] : fallback, name, defaultLabel }
 }
 
 const strings = (value: unknown): string[] =>

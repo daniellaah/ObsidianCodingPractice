@@ -15,7 +15,7 @@ it('resolves every previously shipped label set to the same goals as a new impor
   for (const { parent, names, numbers } of previousSubpatterns) for (const number of numbers) {
     const id = 'leetcode:' + number
     const entry = byId.get(id)!
-    const links = names.map(name => '[[Patterns/' + parent.replace(' / ', ' - ') + '/' + name + '/README|' + name + ']]')
+    const links = names.map(name => '[[Patterns/' + parent.replace(' / ', ' - ') + '/' + name.replaceAll('/', ' - ') + '/README|' + name + ']]')
     const old = read(id, entry.patterns, links)
     const fresh = read(id, entry.patterns, entry.subpatterns)
     expect(old.goals, id).toEqual(fresh.goals)
@@ -53,4 +53,15 @@ it('prefers the primary legacy goal when both plain and alternate-parent labels 
   const old = 'Constraint & path search'
   const note = read('leetcode:22', ['Stack', 'Backtracking'], [old, '[[Patterns/Backtracking/Personal|' + old + ']]'])
   expect(note.goals).toEqual([{ pattern: 'Backtracking', name: old }])
+})
+
+it('distinguishes a shipped wikilink target from a personal alias with the same displayed name', () => {
+  const old = 'Constraint & path search'
+  const note = read('leetcode:22', ['Stack', 'Backtracking'], [
+    '[[Patterns/Backtracking/' + old + '/README|' + old + ']]', '[[Patterns/Stack/Personal|' + old + ']]',
+  ])
+  expect(note.goals).toEqual([{ pattern: 'Stack', name: old }])
+  expect(read('leetcode:22', ['Stack', 'Backtracking'], [old, '[[Patterns/Backtracking/' + old + ']]']).goals).toEqual([])
+  expect(read('leetcode:141', ['Linked List'], ['[[Patterns/Linked List/Fast - slow pointers/README|Fast/slow pointers]]'])
+    .subpatterns).toEqual(["Floyd's Cycle Detection"])
 })
