@@ -429,6 +429,25 @@ describe('scoped daily practice', () => {
     expect(dailyPlan([shared], [], day, { ...limited, patternLimit: 2 }).fresh).toEqual([shared])
   })
 
+  it('selects the oldest feasible companion and credits all scoped labels of a shared problem', () => {
+    const a = note('a', 'A'), b = note('b', 'B'), c = note('c', 'C')
+    const ab = { ...note('ab', 'A'), patterns: ['A', 'B'] }, ac = { ...note('ac', 'A'), patterns: ['A', 'C'] }
+    const limits = { ...rules, newLimit: 2, patternLimit: 2 }
+    expect(dailyPlan([ab, ac, c, note('old-b', 'B', '2026-10-01')], [], day, limits).fresh).toEqual([ac, c])
+    const bx = { ...b, goals: [{ pattern: 'B', name: 'X' }] }
+    const by = note('by', 'B', '', ['Blind75'], 'Y')
+    const shared = { ...ab, goals: [{ pattern: 'A', name: 'X' }, ...bx.goals] }
+    expect(dailyPlan([shared, bx, by], [], day, limits).fresh).toEqual([shared, by])
+    expect(dailyPlan([finish(a), finish(b), ab], [], day, { ...limits, newLimit: 3, patternLimit: 1 }, new Map(), 'replan').fresh).toEqual([])
+  })
+
+  it('balances the full day on replan even when the pattern limit is unlimited', () => {
+    const completed = [1, 2, 3].map(i => finish(note('done' + i, 'A')))
+    const more = ['A', 'B'].flatMap(key => [1, 2, 3].map(i => note(key + i, key)))
+    const picks = dailyPlan([...completed, ...more], [], day, { ...rules, newLimit: 6 }, new Map(), 'replan').fresh
+    expect(picks.map(p => p.patterns[0])).toEqual(['B', 'B', 'B'])
+  })
+
   it('uses the latest rated practice across the library, including outside the selected list', () => {
     const next = '2026-11-28'
     const recent = { ...note('recent-graph', 'Graphs', '2026-11-26'), suspended: true }

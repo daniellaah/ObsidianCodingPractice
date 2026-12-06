@@ -102,6 +102,8 @@ Reviews start with the earliest due date. For new problems, the queue selects th
 
 Leave **Maximum patterns for daily new problems** blank for unlimited coverage. For example, 20 slots across three patterns split 7/7/6 when all three have enough candidates. If one runs short, its slots go to the other selected patterns. A problem with multiple patterns must fit within the cap and is picked once. Problems without a pattern can fill remaining slots.
 
+On upgrade, existing notes appear under the canonical names in the library, filters and rotation. Both DP categories share Dynamic Programming history, both heap spellings share Heap / Priority Queue, and the remaining renamed patterns appear as Tree, Trie, Interval and Array & Hash. The plugin reads existing note properties and ratings in place. No reimport is needed.
+
 On upgrade, existing study lists, limits and queue order carry over. Interleaving now alternates one review and one new problem. The same rules apply to settings scheduled for tomorrow.
 
 The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. **Preview sample** fills the template with a sample problem. **Copy practice prompt** fills the same template with the selected problem. Both preserve your wording, spacing and line breaks. Each mapped field must use a distinct property name.

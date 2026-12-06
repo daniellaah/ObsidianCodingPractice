@@ -311,7 +311,7 @@ function poolsBy(problems: Problem[], keys: (p: Problem) => string[]) {
 type RotationGroup = { key: string; candidates: Iterator<Problem> }
 
 /** One turn per group, including every label on a shared pick. Earlier groups win ties. */
-function* rotate(groups: RotationGroup[], keys: (p: Problem) => string[], picked: Set<Problem>, spent: Map<string, number>) {
+function* rotate(groups: RotationGroup[], picked: Set<Problem>, spent: Map<string, number>) {
   while (groups.length) {
     let fewest = Infinity
     for (const { key } of groups) fewest = Math.min(fewest, spent.get(key) ?? 0)
@@ -321,13 +321,42 @@ function* rotate(groups: RotationGroup[], keys: (p: Problem) => string[], picked
         let next = group.candidates.next()
         while (!next.done && picked.has(next.value)) next = group.candidates.next()
         if (next.done) continue
-        for (const key of keys(next.value)) spent.set(key, (spent.get(key) ?? 0) + 1)
         yield next.value
       }
       remaining.push(group)
     }
     groups = remaining
   }
+}
+
+function olderCombination(a: number[], b: number[]) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return a[i] < b[i]
+  }
+  return a.length < b.length
+}
+
+/** Prefer the oldest feasible parent, and its oldest feasible companion parents. */
+function selectParents(parents: string[], pools: Map<string, Problem[]>, spent: Map<string, number>, limit: number) {
+  const ranks = new Map(parents.map((key, i) => [key, i]))
+  // A lower limit cannot undo earlier completions. Pick remaining groups from those already covered.
+  const narrowed = spent.size > limit
+  const allowed = new Set(narrowed ? [] : spent.keys())
+  for (const parent of parents) {
+    if (allowed.size >= limit) break
+    if (allowed.has(parent) || (narrowed && !spent.has(parent))) continue
+    let best: number[] | undefined
+    for (const p of pools.get(parent)!) {
+      const missing = parentPatterns(p).filter(key => !allowed.has(key))
+      if (missing.length > limit - allowed.size || (narrowed && missing.some(key => !spent.has(key)))) continue
+      const ranksNeeded = missing.map(key => ranks.get(key)!).sort((a, b) => b - a)
+      // Compare the newest required companion first. A shorter matching prefix wins.
+      if (!best || olderCombination(ranksNeeded, best)) best = ranksNeeded
+      if (missing.length === 1) break
+    }
+    for (const rank of best ?? []) allowed.add(parents[rank])
+  }
+  return allowed
 }
 
 function selectNewProblems(fresh: Problem[], count: number, recency: Map<string, string>,
@@ -338,36 +367,30 @@ function selectNewProblems(fresh: Problem[], count: number, recency: Map<string,
     [...keys].sort((a, b) => (history.get(a) ?? '').localeCompare(history.get(b) ?? ''))
   const parents = oldest(pools.keys(), recency)
   const spent = new Map<string, number>()
-  for (const problem of reserved) for (const key of parentPatterns(problem)) spent.set(key, (spent.get(key) ?? 0) + 1)
-  const allowed = new Set(spent.keys())
-  if (limit) {
-    // A multi-parent problem needs room for every parent it would bring into the day.
-    for (const parent of parents) {
-      if (allowed.size >= limit) break
-      if (allowed.has(parent)) continue
-      let needed: string[] | undefined
-      for (const p of pools.get(parent)!) {
-        const missing = parentPatterns(p).filter(key => !allowed.has(key))
-        if (!needed || missing.length < needed.length) needed = missing
-        if (needed.length === 1) break
-      }
-      if (needed && allowed.size + needed.length <= limit) for (const key of needed) allowed.add(key)
+  const subSpent = new Map<string, number>()
+  const credit = (problem: Problem) => {
+    for (const parent of parentPatterns(problem)) {
+      spent.set(parent, (spent.get(parent) ?? 0) + 1)
+      for (const key of subpatternKeys(problem, parent)) subSpent.set(key, (subSpent.get(key) ?? 0) + 1)
     }
   }
+  reserved.forEach(credit)
+  const allowed = limit ? selectParents(parents, pools, spent, limit) : undefined
 
   const picked = new Set<Problem>()
   const groups: RotationGroup[] = []
   for (const parent of parents) {
-    if (limit && !allowed.has(parent)) continue
+    if (allowed && !allowed.has(parent)) continue
     const candidates = pools.get(parent)!
-    const eligible = limit ? candidates.filter(p => parentPatterns(p).every(key => allowed.has(key))) : candidates
+    const eligible = allowed ? candidates.filter(p => parentPatterns(p).every(key => allowed.has(key))) : candidates
     const keys = (p: Problem) => subpatternKeys(p, parent)
     const subs = poolsBy(eligible, keys)
     const subgroups = oldest(subs.keys(), subRecency).map(key => ({ key, candidates: subs.get(key)!.values() }))
-    groups.push({ key: parent, candidates: rotate(subgroups, keys, picked, new Map()) })
+    groups.push({ key: parent, candidates: rotate(subgroups, picked, subSpent) })
   }
-  for (const problem of rotate(groups, parentPatterns, picked, spent)) {
+  for (const problem of rotate(groups, picked, spent)) {
     picked.add(problem)
+    credit(problem)
     if (picked.size === count) break
   }
   if (picked.size < count) for (const p of fresh) {
@@ -427,7 +450,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       if (manual.has(problem.id)) continue
       if (!attempts.slice(0, firstToday).some(a => a.scheduled)) {
         doneNew++
-        if (options.patternLimit && typeof batch !== 'number' && !manualRows.has(problem.id)) reserved.push(problem)
+        if (typeof batch !== 'number' && !manualRows.has(problem.id)) reserved.push(problem)
       }
       else if (batch === 'replan') doneDue++
       else {
@@ -438,7 +461,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     }
     if (problem.suspended) continue
     if (skips.has(problem.id)) {
-      if (options.patternLimit && typeof batch !== 'number' && skips.get(problem.id) === 'fresh') reserved.push(problem)
+      if (typeof batch !== 'number' && skips.get(problem.id) === 'fresh') reserved.push(problem)
       continue
     }
     if (manual.has(problem.id)) {
