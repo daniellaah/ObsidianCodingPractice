@@ -65,3 +65,11 @@ it('distinguishes a shipped wikilink target from a personal alias with the same 
   expect(read('leetcode:141', ['Linked List'], ['[[Patterns/Linked List/Fast - slow pointers/README|Fast/slow pointers]]'])
     .subpatterns).toEqual(["Floyd's Cycle Detection"])
 })
+
+it('upgrades short-form default links while keeping unrelated targets with a matching alias', () => {
+  const parent = ['Array & Hash'], old = 'Hash lookup & grouping'
+  for (const link of ['[[' + old + ']]', '[[Array & Hash/' + old + '/README|' + old + ']]']) {
+    expect(read('leetcode:1', parent, [link]).subpatterns).toEqual(['Hash Map'])
+  }
+  expect(read('leetcode:1', parent, ['[[Personal|' + old + ']]']).subpatterns).toEqual([old])
+})

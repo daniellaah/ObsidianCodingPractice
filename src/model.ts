@@ -50,7 +50,7 @@ export function linkGoal(value: string, fallback: string) {
   const scoped = at >= 0 && path.length === at + 3
   const name = linkName(value)
   // Older vaults used a spaced hyphen for slashes in folder names (e.g. Fast/slow pointers).
-  const target = scoped ? path[at + 2].replace(/\.md$/, '') : undefined
+  const target = path.at(-1)?.replace(/\.md$/, '')
   const defaultLabel = !path.length || target === name || target === name.replace(/\s*\/\s*/g, ' - ')
   return { pattern: scoped ? path[at + 1] : fallback, name, defaultLabel }
 }
