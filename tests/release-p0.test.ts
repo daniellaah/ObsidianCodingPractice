@@ -89,8 +89,7 @@ it('keeps a new linked note sparse through restart, rebuild, first rating and un
 
   let receipt!: RatingReceipt
   await restarted.rate(restarted.problems()[0], 'hard', r => { receipt = r })
-  expect(props(v.read(path))).toMatchObject({ practice_count: 1, practice_status: 'learning',
-    last_practiced: receipt.day, review_interval: 3, next_review: expect.any(String) })
+  expect(props(v.read(path))).toEqual({ ...props(fresh), ratings: [expect.stringContaining(receipt.day)], next_review: addDays(receipt.day, 3) })
   const recap = '\nI missed the empty input.\n'
   v.put(path, v.read(path) + recap)
   await receipt.undo()
@@ -116,7 +115,7 @@ it('counts off-queue ratings in activity and only assigned problems in queue pro
   const outside = plugin.problems().find(p => p.id === c)!
   await plugin.rate(outside, 'hard', () => {})
   expect(props(v.read(outside.path))).toMatchObject({
-    ratings: [expect.stringContaining(day + ' ')], practice_count: 1, next_review: addDays(day, 3),
+    ratings: [expect.stringContaining(day + ' ')], next_review: addDays(day, 3),
   })
   checkQueue([a, b], [], 1)
   expect(await plugin.addToQueue(c)).toBe(0)
@@ -247,7 +246,7 @@ it('refuses a rating while a mapping write is pending and saves the next edit ag
   })
   const mapping = plugin.saveFieldMapping('practice_log', 'new_log')
   await writing.promise
-  const otherMapping = plugin.saveFieldMapping('practice_count', 'count')
+  const otherMapping = plugin.saveFieldMapping('next_review', 'due')
   try {
     const recorded = vi.fn()
     await expect(plugin.rate(problem, 'hard', recorded)).rejects.toThrow('Wait for the property mapping update')
@@ -258,9 +257,9 @@ it('refuses a rating while a mapping write is pending and saves the next edit ag
   await expect(mapping).rejects.toThrow('disk full')
   expect(await otherMapping).toBe(true)
   await plugin.rate(plugin.pending()[0], 'good', () => {})
-  expect(props(v.read(path))).toMatchObject({ ratings: [expect.stringContaining('good')], count: 1 })
+  expect(props(v.read(path))).toMatchObject({ ratings: [expect.stringContaining('good')], due: expect.any(String) })
   const reopened = await v.start()
-  expect(reopened.config.fields).toMatchObject({ practice_log: 'ratings', practice_count: 'count' })
+  expect(reopened.config.fields).toMatchObject({ practice_log: 'ratings', next_review: 'due' })
   expect(reopened.today().plan.done.map(p => p.id)).toEqual([problem.id])
 })
 
@@ -552,7 +551,7 @@ it('undoes a rating after body and property edits, preserving independent histor
   v.put(path, edited)
   await receipt.undo()
   expect(props(v.read(path))).toMatchObject({ ratings: ['2026-01-01 hard backfill', '2026-11-01 easy'],
-    next_review: '2026-11-15', practice_count: 2, title: 'My title' })
+    next_review: '2026-11-15', title: 'My title' })
   expect(v.read(path)).toContain('other: "007" # keep')
   expect(v.read(path)).toContain('My solution\nMy retrospective\n')
 })
@@ -576,31 +575,29 @@ it('refuses to undo against a remapped log, even after rebuilding the note', asy
   expect(props(v.read(path))).toMatchObject({ practice_log: [], ratings: ['2026-01-01 hard backfill'] })
 })
 
-it.each(['practice_count', 'last_practiced', 'next_review', 'review_interval', 'practice_status'] as const)(
-  'restores the complete first-rating note after remapping %s, rebuilding and retrying undo', async field => {
-    const v = fixture(), path = 'Empty/remapped.md'
-    v.put(path, note('problem_id: custom:x\nratings: []\n'))
-    const plugin = await v.start()
-    const initial = props(v.read(path))
-    let receipt!: RatingReceipt
-    await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
-    plugin.config.fields[field] = 'renamed_' + field
-    await plugin.settingsChanged(true, true)
-    const remapped = v.read(path)
-    expect(props(remapped)['renamed_' + field]).toEqual(props(remapped)[field])
-    await expect(receipt.undo()).rejects.toThrow('property mappings')
-    expect(v.read(path)).toBe(remapped)
-    expect(receipt.canUndo()).toBe(true)
-    plugin.config.fields[field] = field
-    await plugin.settingsChanged(true, true)
-    v.put(path, v.read(path) + 'Retrospective after restoring mappings.\n')
-    await receipt.undo()
-    expect(props(v.read(path))).toEqual(initial)
-    await plugin.rebuild()
-    expect(props(v.read(path))).toEqual(initial)
-    expect(v.read(path)).toContain('Retrospective after restoring mappings.')
-  },
-)
+it('restores the complete first-rating note after remapping the due date, rebuilding and retrying undo', async () => {
+  const v = fixture(), path = 'Empty/remapped.md'
+  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  const plugin = await v.start()
+  const initial = props(v.read(path))
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
+  plugin.config.fields.next_review = 'due'
+  await plugin.settingsChanged(true, true)
+  const remapped = v.read(path)
+  expect(props(remapped).due).toEqual(props(remapped).next_review)
+  await expect(receipt.undo()).rejects.toThrow('property mappings')
+  expect(v.read(path)).toBe(remapped)
+  expect(receipt.canUndo()).toBe(true)
+  plugin.config.fields.next_review = 'next_review'
+  await plugin.settingsChanged(true, true)
+  v.put(path, v.read(path) + 'Retrospective after restoring mappings.\n')
+  await receipt.undo()
+  expect(props(v.read(path))).toEqual(initial)
+  await plugin.rebuild()
+  expect(props(v.read(path))).toEqual(initial)
+  expect(v.read(path)).toContain('Retrospective after restoring mappings.')
+})
 
 it('cleans up successive aliases while keeping existing properties and independent edits', async () => {
   const v = fixture(), path = 'Empty/multiple.md'
@@ -608,19 +605,19 @@ it('cleans up successive aliases while keeping existing properties and independe
   const plugin = await v.start(), initial = props(v.read(path))
   let receipt!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
-  // The user adds a property before choosing it as the count mapping.
-  v.put(path, v.read(path).replace('title: Test', 'title: Test\nmanual_count: 1'))
-  for (const alias of ['manual_count', 'times_practiced', 'edited_count', 'practice_count']) {
-    plugin.config.fields.practice_count = alias
+  // The user adds a property before choosing it as the date mapping.
+  v.put(path, v.read(path).replace('title: Test', 'title: Test\nmanual_due: 1'))
+  for (const alias of ['manual_due', 'temporary_due', 'edited_due', 'next_review']) {
+    plugin.config.fields.next_review = alias
     await plugin.settingsChanged(true, true)
   }
-  v.put(path, v.read(path).replace('edited_count: 1', 'edited_count: 17'))
+  v.put(path, v.read(path).replace(/^edited_due: .*$/m, 'edited_due: 17'))
   await receipt.undo()
   await plugin.rebuild()
-  expect(props(v.read(path))).toEqual({ ...initial, manual_count: 1, edited_count: 17 })
+  expect(props(v.read(path))).toEqual({ ...initial, manual_due: addDays(plugin.day(), 7), edited_due: 17 })
 })
 
-it('removes a temporary count created after two ratings when undo leaves one rating', async () => {
+it('removes a temporary due date created after two ratings when undo leaves one rating', async () => {
   const v = fixture(), path = 'Empty/later-alias.md'
   v.put(path, note('problem_id: custom:x\nratings: []\n'))
   const plugin = await v.start(), initial = props(v.read(path))
@@ -629,11 +626,11 @@ it('removes a temporary count created after two ratings when undo leaves one rat
   const afterFirst = props(v.read(path))
   await plugin.rate(plugin.problems()[0], 'easy', r => { second = r })
 
-  plugin.config.fields.practice_count = 'times_practiced'
+  plugin.config.fields.next_review = 'temporary_due'
   await plugin.settingsChanged(true, true)
-  expect(props(v.read(path)).times_practiced).toBe(2)
+  expect(props(v.read(path)).temporary_due).toBe(props(v.read(path)).next_review)
   await expect(second.undo()).rejects.toThrow('property mappings')
-  plugin.config.fields.practice_count = 'practice_count'
+  plugin.config.fields.next_review = 'next_review'
   await plugin.settingsChanged(true, true)
   await second.undo()
   expect(props(v.read(path))).toEqual(afterFirst)
@@ -641,24 +638,24 @@ it('removes a temporary count created after two ratings when undo leaves one rat
   expect(props(v.read(path))).toEqual(afterFirst)
 
   // Reusing the former name for a personal property must survive the earlier undo.
-  v.put(path, v.read(path).replace('title: Test', 'title: Test\ntimes_practiced: 2'))
+  v.put(path, v.read(path).replace('title: Test', 'title: Test\ntemporary_due: 2'))
   await first.undo()
-  expect(props(v.read(path))).toEqual({ ...initial, times_practiced: 2 })
+  expect(props(v.read(path))).toEqual({ ...initial, temporary_due: 2 })
 })
 
-it('tracks writes to the temporary count mapping across a second rating and its undo', async () => {
+it('tracks writes to the temporary date mapping across a second rating and its undo', async () => {
   const v = fixture(), path = 'Empty/stacked.md'
   v.put(path, note('problem_id: custom:x\nratings: []\n'))
   const plugin = await v.start(), initial = props(v.read(path))
   let first!: RatingReceipt, second!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'good', r => { first = r })
-  plugin.config.fields.practice_count = 'times_practiced'
+  plugin.config.fields.next_review = 'temporary_due'
   await plugin.settingsChanged(true, true)
   await plugin.rate(plugin.problems()[0], 'easy', r => { second = r })
-  expect(props(v.read(path)).times_practiced).toBe(2)
+  expect(props(v.read(path)).temporary_due).toBe(addDays(plugin.day(), 14))
   await second.undo()
-  expect(props(v.read(path)).times_practiced).toBe(1)
-  plugin.config.fields.practice_count = 'practice_count'
+  expect(props(v.read(path)).temporary_due).toBe(addDays(plugin.day(), 7))
+  plugin.config.fields.next_review = 'next_review'
   await plugin.settingsChanged(true, true)
   await first.undo()
   expect(props(v.read(path))).toEqual(initial)

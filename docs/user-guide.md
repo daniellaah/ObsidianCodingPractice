@@ -98,7 +98,6 @@ Open **Settings → Coding Practice** and select **Save rules**. The new rules t
 | Daily practice scope | All | Limit automatic picks and extra-practice suggestions to one of the three study lists. |
 | Daily limits | 10 reviews and 2 new problems | Set either limit to zero to disable automatic picks in that category. |
 | Queue order | Reviews first | Start with reviews, start with new problems, alternate one of each starting with a review, or shuffle for the day. Each order presents the same picks. |
-| Stable threshold | 30 days | A review interval at or above the threshold qualifies for stable status. |
 
 Reviews start with the earliest due date. For new problems, the queue selects the least recently practiced patterns and shares slots evenly among them. Within each pattern it rotates sub-patterns the same way. Never-practiced groups come first. Ratings anywhere in the library count toward each label on the problem, so Tree / DFS and Graph / DFS have separate histories.
 
@@ -110,13 +109,13 @@ On upgrade, existing study lists, limits and queue order carry over. Interleavin
 
 The same page contains the interface language, the practice prompt template, and advanced note property mappings. The default follows the interface language. Editing the template saves its text across languages. **Restore default** resumes following the interface language. **Preview sample** fills the template with a sample problem. **Copy practice prompt** fills the same template with the selected problem. Both preserve your wording, spacing and line breaks. Each mapped field must use a distinct property name.
 
-![Full plugin settings, including daily rules, the stable threshold, the practice template and advanced mappings](screenshots/settings.png)
+![Full plugin settings, including daily rules, the practice template and advanced mappings](screenshots/settings.png)
 
 ## Back up, update and troubleshoot
 
 - **Back up the vault.** Include the problem folder and `.obsidian/plugins/coding-practice/data.json`. Notes contain your solutions, ratings, list memberships and suspension state. The data file contains settings and the ordered IDs of each folder’s daily queue, including additions and skips. If your vault uses a custom configuration folder, substitute its name for `.obsidian` in these paths. Restore both from the same backup when recovering the vault.
 - **Update in Obsidian.** Open **Settings → Community plugins**, check for updates and update Coding Practice. Reopen a previously rated problem to inspect its history. For manual installation, copy `main.js`, `manifest.json` and `styles.css` from the same release into `.obsidian/plugins/coding-practice/`, restart Obsidian and enable the plugin. [Release downloads](https://github.com/daniellaah/ObsidianCodingPractice/releases)
 - **Start scheduling an old problem.** Problems with only historical `backfill` entries appear under **Awaiting first schedule** in the library. The daily queue uses a new-problem slot for their first scheduled attempt.
-- **Rebuild review properties.** The plugin derives `last_practiced`, `next_review`, `review_interval`, `practice_count` and `practice_status` from `practice_log`. After correcting the history, run **Coding Practice: Rebuild properties from history** if a value needs refreshing.
+- **Rebuild review properties.** Each rating appends to `practice_log` and updates `next_review`. After correcting the log, you can refresh the due date with **Coding Practice: Rebuild properties from history**. Existing `last_practiced`, `review_interval`, `practice_count` and `practice_status` values stay at their pre-upgrade values. You can remove those four properties if you no longer use them in other views.
 - **Import old ratings for one note.** Open the note and check the dates and ratings under `# Practice History`. Run **Coding Practice: Import legacy ratings from current note** to copy recognized entries if the mapped log property is missing. The command keeps the body and skips any existing log, including an empty list. You can retry after a failed write. For a mixed history, compare the body and log and add only missing entries. Earlier imports carry no reliable source marker. If you find an accidental entry, correct it in the log and rebuild the review properties.
 - **Resolve a missing or duplicate ID.** Open the affected note from the library's diagnostics section. If its source URL uniquely identifies the problem, review and confirm the suggested repair. When two notes describe the same problem, keep the working copy in the problem folder and move the archive copy outside it.

@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml'
 import { canonical, yamlKey, type Fields, type Settings } from './config'
-import { formatLogEntry, legacyHistory, parseLog, parseProblem, practiceStatus, review, type Problem, type Rating } from './model'
+import { formatLogEntry, legacyHistory, parseLog, parseProblem, review, type Problem, type Rating } from './model'
 import { forecastBeforeRating } from './shadow'
 
 export function splitNote(text: string) {
@@ -9,43 +9,34 @@ export function splitNote(text: string) {
   return { header: match[1], yaml: match[2], closing: match[3], body: text.slice(match[0].length) }
 }
 
-const reviewFields = ['last_practiced', 'next_review', 'review_interval', 'practice_count', 'practice_status'] as const
-
-export const ratingFields = ['practice_log', ...reviewFields] as const
+export const ratingFields = ['practice_log', 'next_review'] as const
 
 /** A receipt owns only aliases created by plugin writes since the rating. */
 export type RatingMappings = { fields: Fields; createdAliases: Map<string, unknown> }
 
 export function trackReviewAliases(receipts: RatingMappings[], fields: Fields, before: string, after: string) {
   if (before === after) return
-  const tracked = receipts.filter(receipt => receipt.createdAliases.size || reviewFields.some(key => fields[key] !== receipt.fields[key]))
+  const tracked = receipts.filter(receipt => receipt.createdAliases.size || fields.next_review !== receipt.fields.next_review)
   if (!tracked.length) return
   const previous = parseDocument(splitNote(before)!.yaml)
   const written = parseDocument(splitNote(after)!.yaml)
   for (const { fields: original, createdAliases } of tracked) {
     // A later undo can remove an alias also tracked by an earlier rating.
     for (const name of createdAliases.keys()) if (!written.has(name)) createdAliases.delete(name)
-    for (const key of reviewFields) {
-      const name = fields[key]
-      if (name === original[key] || !written.has(name)) continue
-      const value = written.get(name)
-      if (previous.has(name) && previous.get(name) === value) continue
-      if (!previous.has(name) || (createdAliases.has(name) && createdAliases.get(name) === previous.get(name)))
-        createdAliases.set(name, value)
-      else createdAliases.delete(name)
-    }
+    const name = fields.next_review
+    if (name === original.next_review || !written.has(name)) continue
+    const value = written.get(name)
+    if (previous.has(name) && previous.get(name) === value) continue
+    if (!previous.has(name) || (createdAliases.has(name) && createdAliases.get(name) === previous.get(name)))
+      createdAliases.set(name, value)
+    else createdAliases.delete(name)
   }
 }
 
-/** Unrated notes only need to refresh review fields they already have. */
-export function mirrors(problem: Problem, settings: Settings, properties: Record<string, unknown> | undefined) {
-  const result = review(problem.attempts)
-  const values = {
-    last_practiced: problem.attempts.at(-1)?.date ?? null, next_review: result.nextReview,
-    review_interval: result.interval, practice_count: problem.attempts.length, practice_status: practiceStatus(result, settings.stableDays),
-  }
-  return Object.fromEntries(reviewFields.filter(key => problem.attempts.length || properties?.[key] !== undefined)
-    .map(key => [key, values[key]]))
+/** A fresh, unrated note has no due-date property. */
+export function nextReviewProperty(problem: Problem, properties: Record<string, unknown> | undefined): { next_review?: string | null } {
+  if (!problem.attempts.length && properties?.next_review === undefined) return {}
+  return { next_review: review(problem.attempts).nextReview }
 }
 
 export type NoteChange = { kind: 'rate'; day: string; time: string; rating: Rating } |
@@ -103,7 +94,7 @@ export function updateNote(text: string, path: string, expectedId: string, setti
       yaml = doc.toString({ lineWidth: 0 }).replace(/\n/g, eol)
     }
   }
-  const values = { ...mirrors(problem, settings, props), ...(change.kind === 'suspend' ? { suspended: change.value } : {}) }
+  const values = { ...nextReviewProperty(problem, props), ...(change.kind === 'suspend' ? { suspended: change.value } : {}) }
   return writeProperties(parts, yaml, settings.fields, values, eol)
 }
 
@@ -139,7 +130,7 @@ export function removeRating(current: string, before: string, after: string, pat
     const prior = parseDocument(previous.yaml)
     const remaining = values.filter((_, i) => i !== index)
     const unrated = !parseLog(remaining).length
-    const addedFields = !unrated ? [] : reviewFields.map(key => settings.fields[key])
+    const addedFields = !unrated ? [] : [settings.fields.next_review]
       .filter(name => !prior.has(name) && rated.has(name) && doc.has(name))
     if (createdAliases?.size) {
       const mapped = new Set(Object.values(settings.fields))

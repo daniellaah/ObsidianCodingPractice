@@ -14,15 +14,28 @@ const apply = (text: string, change: Parameters<typeof updateNote>[4] = rate) =>
 const props = (text: string) => parse(splitNote(text)!.yaml)
 
 describe('writing a practice note', () => {
-  it('appends one practice_log entry, mirrors every rating in the same revision and leaves the body alone', () => {
+  it('appends one practice_log entry, updates the due date in the same revision and leaves the body alone', () => {
     const text = apply(header + body), parts = splitNote(text)!
     expect(parts.body).toBe(body)
     expect(parts.yaml).toContain('other: "007" # preserve\npractice_log:\n  - 2026-11-20 again\n  - 2026-11-27 09:00 good\n  - 2026-11-27 10:35 hard\n')
-    expect(props(text)).toEqual({ problem_id: 'custom:x', title: 'X', other: '007', practice_status: 'learning',
+    expect(props(text)).toEqual({ problem_id: 'custom:x', title: 'X', other: '007',
       practice_log: ['2026-11-20 again', '2026-11-27 09:00 good', '2026-11-27 10:35 hard'],
-      last_practiced: day, review_interval: 3, next_review: '2026-11-30', practice_count: 3 })
+      next_review: '2026-11-30' })
     expect(apply(text, { kind: 'sync' })).toBe(text)
-    expect(props(apply(text)).practice_count).toBe(4)
+    expect(props(apply(text)).practice_log).toHaveLength(4)
+  })
+
+  it('leaves legacy review properties alone across rating, rebuild and undo', () => {
+    const legacy = 'last_practiced: "2026-11-20" # keep\nreview_interval: 1\npractice_count: 7\npractice_status: learning\n'
+    const before = header.replace('practice_log:', legacy + 'practice_log:') + body
+    const rated = apply(before)
+    expect(rated).toContain(legacy)
+    expect(props(rated).next_review).toBe('2026-11-30')
+    expect(apply(rated, { kind: 'sync' })).toBe(rated)
+    const edited = rated.replace('practice_count: 7', 'practice_count: 10')
+    const undone = removeRating(edited, before, rated, 'X.md', 'custom:x', settings)
+    expect(undone).toContain(legacy.replace('practice_count: 7', 'practice_count: 10'))
+    expect(props(undone).practice_log).toEqual(props(before).practice_log)
   })
 
   it('starts practice_log in any list layout, keeps CRLF and ignores ratings in the body', () => {
@@ -33,7 +46,7 @@ describe('writing a practice note', () => {
       expect(output).not.toMatch(/(?<!\r)\n/)
       expect(splitNote(output)!.body).toBe(splitNote(source.replace(/\n/g, '\r\n'))!.body)
       expect(props(output).practice_log.at(-1)).toMatch(/^2026-11-27 10:35 hard( fsrs=0\.\d{6})?$/)
-      expect(props(output).practice_count).toBe(source.includes('11-20') ? 2 : 1)
+      expect(props(output).practice_log).toHaveLength(source.includes('11-20') ? 2 : 1)
     }
     expect(apply(base + 'practice_log:\n- 2026-11-20 again\nnext: 1\n---\n')).toMatch(/practice_log:\n- 2026-11-20 again\n- 2026-11-27 10:35 hard fsrs=0\.\d{6}\nnext: 1\n/)
     expect(() => apply(header.replace('custom:x', 'custom:y') + body)).toThrow()
@@ -43,7 +56,7 @@ describe('writing a practice note', () => {
     const legacy = '---\nproblem_id: custom:x\ntitle: X\n---\n' + legacyBody
     const migrated = apply(legacy, { kind: 'migrate' })
     expect(splitNote(migrated)!.body).toBe(legacyBody)
-    expect(props(migrated)).toMatchObject({ practice_count: 3, last_practiced: day, next_review: '2026-11-30',
+    expect(props(migrated)).toMatchObject({ next_review: '2026-11-30',
       practice_log: ['2026-01-04 good backfill', '2026-11-20 again', '2026-11-27 10:35 hard fsrs=0.812345'] })
     expect(apply(migrated, { kind: 'migrate' })).toBe(migrated)
     // A note that already has practice_log keeps it as it is.
@@ -57,28 +70,26 @@ describe('writing a practice note', () => {
       + '    - Rating: easy\n\t- Source: historical_backfill\n \t- Rating: again\n'
     const before = '---\nproblem_id: custom:x\ntitle: X\n---\n' + history
     const after = apply(before, { kind: 'migrate' })
-    expect(props(after)).toMatchObject({ practice_log: ['2026-11-29 hard'], practice_count: 1, next_review: '2026-12-02' })
+    expect(props(after)).toMatchObject({ practice_log: ['2026-11-29 hard'], next_review: '2026-12-02' })
     expect(splitNote(after)!.body).toBe(history)
   })
 
   it('rebuilds stale properties from an edited log and suspends independently of ratings', () => {
     const stale = apply(header + body).replace('10:35 hard', '10:35 easy')
     const rebuilt = apply(stale, { kind: 'sync' })
-    expect(props(rebuilt)).toMatchObject({ practice_count: 3, practice_status: 'reviewing', next_review: '2026-12-11' })
-    expect(props(apply(rebuilt, { kind: 'suspend', value: true }))).toMatchObject({ suspended: true, practice_count: 3 })
-    const stable = updateNote(rebuilt, 'X.md', 'custom:x', { ...settings, stableDays: 14 }, { kind: 'sync' })
-    expect(props(stable).practice_status).toBe('stable')
+    expect(props(rebuilt)).toMatchObject({ next_review: '2026-12-11' })
+    expect(props(apply(rebuilt, { kind: 'suspend', value: true }))).toMatchObject({ suspended: true, next_review: '2026-12-11' })
   })
 
   it('uses configured property names', () => {
-    const fields = { ...settings.fields, problem_id: '题 ID', practice_count: 'Times practiced', practice_log: '练习记录' }
+    const fields = { ...settings.fields, problem_id: '题 ID', next_review: 'Due date', practice_log: '练习记录' }
     expect(validFields(fields)).toBe(true)
     expect(validFields({ ...fields, title: '题 ID' })).toBe(false)
     const custom = { ...settings, fields }
     const text = updateNote(header.replace('problem_id', '题 ID').replace('practice_log', '练习记录') + body, 'X.md', 'custom:x', custom, rate)
-    expect(canonical(props(text), fields).practice_count).toBe(3)
+    expect(canonical(props(text), fields).next_review).toBe('2026-11-30')
     expect(props(text)['练习记录']).toHaveLength(3)
-    expect(props(text)).not.toHaveProperty('practice_count')
+    expect(props(text)).not.toHaveProperty('next_review')
     expect(props(text)).not.toHaveProperty('practice_log')
   })
 
@@ -107,10 +118,10 @@ describe('preserving Markdown and property formatting', () => {
   it('updates null, blank, commented, and flow-style properties and accepts a final delimiter without a newline', () => {
     for (const source of [
       '---\nproblem_id: custom:x\ntitle: X\npractice_count:\nnext_review: null # date\n---',
-      '---\n{problem_id: "custom:x", title: X, practice_count: 0}\n---',
+      '---\n{problem_id: "custom:x", title: X, practice_count: 0, next_review: null}\n---',
     ]) {
       const fresh = apply(source)
-      expect(props(fresh)).toMatchObject({ practice_count: 1, next_review: '2026-11-30', practice_log: ['2026-11-27 10:35 hard'] })
+      expect(props(fresh)).toMatchObject({ practice_count: props(source).practice_count, next_review: '2026-11-30', practice_log: ['2026-11-27 10:35 hard'] })
       expect(apply(fresh, { kind: 'sync' })).toBe(fresh)
     }
   })
@@ -122,7 +133,7 @@ describe('nonstandard practice logs', () => {
   it('preserves unknown entries inside a flow list, its nested data and the note body', () => {
     const result = apply(withLog('[unparsed, {source: manual}, "2026-11-20 good"]'))
     expect(props(result).practice_log.slice(0, 3)).toEqual(['unparsed', { source: 'manual' }, '2026-11-20 good'])
-    expect(props(result).practice_count).toBe(2)
+    expect(props(result).practice_log).toHaveLength(4)
     expect(splitNote(result)!.body).toBe(body)
   })
 

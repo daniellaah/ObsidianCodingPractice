@@ -33,7 +33,7 @@ Coding Practice 帮助你在 Obsidian 持续练习编程题。插件从题库选
 | --- | --- | --- | --- |
 | 题目信息：`problem_id`、`title`、`source`、`difficulty`、`patterns`、`subpatterns`、`companies`、`problem_sets` | 属性 | 新增题目时插件创建，之后你或 Agent 维护 | 插件只读 |
 | 评级记录 `practice_log` | 属性 | 只由插件追加（按钮、快捷键、命令、右键菜单）；补录旧练习可手写 | Agent 不碰 |
-| 派生属性：`last_practiced`、`next_review`、`review_interval`、`practice_count`、`practice_status` | 属性 | 插件，首次评级后写入，可由 `practice_log` 重算 | 只读，不要手改 |
+| 下次复习日期 `next_review` | 属性 | 插件在评分后根据 `practice_log` 更新 | 可由记录重算 |
 | 暂停 `suspended` | 属性 | 插件命令，也可手改 | |
 | 题面、题解、代码、练习心得 | 正文 | 你和 Agent | 新笔记用 `# Code` 放标准代码，`# History` 记录每次尝试 |
 | 今日手动加题、跳过、队列顺序、设置 | `data.json` | 插件 | |
@@ -73,12 +73,11 @@ practice_log:
 
 ## 设置页
 
-题库目录；界面语言；每日新题和复习题的上限与挑选顺序、排列方式；“稳固”的间隔天数；练习提示词；高级：各属性的名字（含 `practice_log`）。
+可设置题库目录, 界面语言, 每日新题和复习题的上限, 挑选和排列方式, 练习提示词与属性名(含 `practice_log`).
 
 ## 已采纳的决定
 
 1. **评级由插件写，存在属性 `practice_log`**；正文完全归你和 Agent。（2026-11-27）
-2. **派生属性继续写入**，明确是可由 `practice_log` 重算的镜像。
+2. **只写入下次复习日期**, 可由 `practice_log` 重算.
 3. **统一练习入口**：删除侧边栏和 Bases 生成。（2026-11-27）
-4. **一套简单状态**：新题 → 学习中（最近一次是 again 或 hard）→ 复习中 → 稳固（间隔达到设定天数）。
-5. **受众**：先自己用，目录、字段、提示词可配置，将来公开不用返工。
+4. **受众**：先自己用，目录、字段、提示词可配置，将来公开不用返工。
