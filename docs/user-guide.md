@@ -98,7 +98,9 @@ Open **Settings → Coding Practice** and select **Save rules**. The new rules t
 | Queue order | Reviews first | Start with reviews, start with new problems, alternate one of each starting with a review, or shuffle for the day. Each order presents the same picks. |
 | Stable threshold | 30 days | A review interval at or above the threshold qualifies for stable status. |
 
-Reviews are picked in order of due date, earliest first. New problems rotate one per pattern each round, starting with patterns never practiced, then those practiced least recently. The latest rated practice anywhere in the problem library counts. Adding a problem to the queue does not count as practice. New problems without a pattern fill any remaining slots.
+Reviews start with the earliest due date. For new problems, the queue selects the least recently practiced patterns and shares slots evenly among them. Within each pattern it rotates sub-patterns the same way. Never-practiced groups come first. Ratings anywhere in the library count toward each label on the problem, so Tree / DFS and Graph / DFS have separate histories.
+
+Leave **Maximum patterns for daily new problems** blank for unlimited coverage. For example, 20 slots across three patterns split 7/7/6 when all three have enough candidates. If one runs short, its slots go to the other selected patterns. A problem with multiple patterns must fit within the cap and is picked once. Problems without a pattern can fill remaining slots.
 
 On upgrade, existing study lists, limits and queue order carry over. Interleaving now alternates one review and one new problem. The same rules apply to settings scheduled for tomorrow.
 

@@ -396,6 +396,39 @@ describe('scoped daily practice', () => {
     expect(plan).toMatchObject({ due: [first, same, other], fresh: [multi, plain] })
   })
 
+  it('shares 20 slots across the three oldest available parents, redistributing within those parents', () => {
+    const group = (parent: string, count: number) => Array.from({ length: count }, (_, i) => note(parent + i, parent))
+    const fresh = [...group('Recent', 10), ...group('A', 10), ...group('B', 10), ...group('C', 10)]
+    const history = note('history', 'Recent', '2026-11-25', [])
+    const picks = (pool: Problem[]) => dailyPlan([...pool, history], [], day, { ...rules, patternLimit: 3, newLimit: 20 }).fresh
+    expect(picks(fresh).map(p => p.patterns[0])).toEqual([...Array<string>(6).fill('A B C'), 'A B'].join(' ').split(' '))
+    const short = picks(fresh.filter(p => p.patterns[0] !== 'A' || p.id === 'custom:A0'))
+    expect(short).toHaveLength(20)
+    expect(short.filter(p => p.patterns[0] === 'Recent')).toHaveLength(0)
+  })
+
+  it('rotates sub-patterns within their own parent using history across lists and deduplicates shared labels', () => {
+    const tree = (id: string, sub: string) => note(id, 'Tree', '', ['Blind75'], sub)
+    const bfs = tree('bfs', 'BFS'), dfs = tree('dfs', 'DFS'), second = tree('dfs2', 'DFS')
+    const multi = { ...tree('multi', 'DFS'), goals: [...dfs.goals, ...bfs.goals] }
+    const outside = [note('graph-dfs', 'Graph', '2026-11-25', [], 'DFS'), note('tree-bfs', 'Tree', '2026-10-01', [], 'BFS')]
+    const picks = (pool: Problem[]) => dailyPlan([...pool, ...outside], [], day, { ...rules, patternLimit: 1, newLimit: 5 }).fresh
+    expect(picks([bfs, dfs, second])).toEqual([dfs, bfs, second])
+    expect(picks([multi, bfs, second])).toEqual([multi, second, bfs])
+    expect(picks([tree('no-sub', '')])).toHaveLength(1)
+  })
+
+  it('honors a hard cap across multi-parent picks, completed fresh problems and restorable skips', () => {
+    const shared = { ...graph, patterns: ['Graph', 'Tree'] }
+    const tree = note('one-tree', 'Tree'), other = note('other-tree', 'Tree')
+    const pool = [shared, tree, other, note('heap', 'Heap')]
+    const limited = { ...rules, patternLimit: 1, newLimit: 5 }
+    expect(dailyPlan(pool, [], day, limited).fresh).toEqual([tree, other])
+    expect(dailyPlan([finish(tree), ...pool.filter(p => p !== tree)], [], day, limited, new Map(), 'replan').fresh).toEqual([other])
+    expect(dailyPlan(pool, [], day, limited, new Map([[tree.id, 'fresh']]), 'replan').fresh).toEqual([other])
+    expect(dailyPlan([shared], [], day, { ...limited, patternLimit: 2 }).fresh).toEqual([shared])
+  })
+
   it('uses the latest rated practice across the library, including outside the selected list', () => {
     const next = '2026-11-28'
     const recent = { ...note('recent-graph', 'Graphs', '2026-11-26'), suspended: true }

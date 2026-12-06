@@ -32,7 +32,8 @@ function pendingRowsById(plan: Today) {
 /** Replace pending rows only. Keep completed rows for rating undo and skipped rows for restoration. */
 export function replanQueue(library: Problem[], queue: DayQueue, rules: Limits): QueueRow[] {
   const skips = new Map(queue.rows.filter(row => row.skipped).map(row => [row.id, row.kind]))
-  const plan = dailyPlan(library, [], queue.day, rules, skips, 'replan')
+  const manual = new Set(queue.rows.filter(row => row.kind === 'manual').map(row => row.id))
+  const plan = dailyPlan(library, [], queue.day, rules, skips, 'replan', manual)
   const done = new Set(plan.done.map(p => p.id))
   const retained = queue.rows.filter(row => row.skipped || done.has(row.id))
   const rows = pendingRowsById(plan)
