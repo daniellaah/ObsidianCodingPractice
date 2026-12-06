@@ -198,9 +198,24 @@ export class PracticeSettings extends PluginSettingTab {
       })
     numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
       t('Reviews start with the earliest due date.', '先选到期日最早的复习题。'))
-    numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000,
-      t('Pick one per pattern each round, starting with never-practiced patterns, then the least recently practiced.',
-        '每轮从每种题型选一道题，从未练过的优先，其次是最久未练的。'))
+    numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000)
+    row('Maximum patterns for daily new problems', '每日新题最多覆盖几个 Pattern', setting => setting.addText(input => {
+      input.inputEl.type = 'number'
+      input.inputEl.min = '1'
+      input.setPlaceholder(t('Unlimited', '不限')).setValue(draft.patternLimit ? String(draft.patternLimit) : '')
+      input.onChange(raw => {
+        const value = Number(raw)
+        if (input.inputEl.validity.badInput || (raw !== '' && (!Number.isSafeInteger(value) || value < 1))) {
+          invalid.add('patternLimit')
+          issue(input.inputEl, t('Enter a positive whole number or leave blank.', '请输入正整数，或留空。'),
+            baseline.patternLimit ? String(baseline.patternLimit) : '')
+        } else {
+          invalid.delete('patternLimit')
+          draft.patternLimit = value
+        }
+        updateSave()
+      })
+    }))
     policy('mixPolicy', 'Queue order', '新旧题排列方式',
       t('Order the selected problems. Random order is stable for the day.', '排列已选中的题目。随机顺序在当天固定。'), {
         'reviews-first': t('Reviews first', '先复习后新题'), 'new-first': t('New problems first', '先新题后复习'),

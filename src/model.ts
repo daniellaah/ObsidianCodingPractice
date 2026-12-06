@@ -282,7 +282,7 @@ export function awaitsFirstSchedule(problem: Problem) {
 export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave', 'random'] as const
 export type Limits = {
   practiceScope: PracticeScope
-  reviewLimit: number; newLimit: number
+  reviewLimit: number; newLimit: number; patternLimit: number
   mixPolicy: typeof MIX_POLICIES[number]
 }
 export type Today = { due: Problem[]; fresh: Problem[]; manual: Problem[]; done: Problem[]; automaticOrder?: string[] }
@@ -293,38 +293,153 @@ type DueCandidate = { problem: Problem; date: string }
 const byDueDate = (a: DueCandidate, b: DueCandidate) =>
   a.date.localeCompare(b.date) || libraryOrder(a.problem, b.problem) || a.problem.id.localeCompare(b.problem.id)
 
-function selectNewProblems(fresh: Problem[], count: number, recency: Map<string, string>) {
-  if (count <= 0) return []
+const subpatternKeys = (p: Problem, parent: string) => {
+  const names = p.goals.filter(goal => goal.pattern === parent).map(goal => goal.name)
+  return [...new Set(names.length ? names : [''])].map(name => JSON.stringify([parent, name]))
+}
+
+function poolsBy(problems: Problem[], keys: (p: Problem) => string[]) {
   const pools = new Map<string, Problem[]>()
-  const ungrouped: Problem[] = []
-  for (const problem of fresh) {
-    const keys = parentPatterns(problem)
-    if (!keys.length) ungrouped.push(problem)
-    for (const key of keys) {
-      if (!pools.has(key)) pools.set(key, [])
-      pools.get(key)!.push(problem)
-    }
+  for (const problem of problems) for (const key of keys(problem)) {
+    const pool = pools.get(key)
+    if (pool) pool.push(problem)
+    else pools.set(key, [problem])
   }
-  const ordered = [...pools.keys()].sort((a, b) => (recency.get(a) ?? '').localeCompare(recency.get(b) ?? ''))
-  const picked = new Set<Problem>()
-  let groups = ordered.map(pattern => ({ pattern, candidates: pools.get(pattern)!.values() }))
-  while (groups.length && picked.size < count) {
-    const covered = new Set<string>()
+  return pools
+}
+
+type RotationGroup = { key: string; candidates: Iterator<Problem> }
+
+/** One turn per group, including every label on a shared pick. Earlier groups win ties. */
+function* rotate(groups: RotationGroup[], picked: Set<Problem>, spent: Map<string, number>) {
+  while (groups.length) {
+    let fewest = Infinity
+    for (const { key } of groups) fewest = Math.min(fewest, spent.get(key) ?? 0)
     const remaining = []
     for (const group of groups) {
-      if (picked.size === count) break
-      if (!covered.has(group.pattern)) {
-        let candidate = group.candidates.next()
-        while (!candidate.done && picked.has(candidate.value)) candidate = group.candidates.next()
-        if (candidate.done) continue
-        picked.add(candidate.value)
-        for (const key of parentPatterns(candidate.value)) covered.add(key)
+      if ((spent.get(group.key) ?? 0) === fewest) {
+        let next = group.candidates.next()
+        while (!next.done && picked.has(next.value)) next = group.candidates.next()
+        if (next.done) continue
+        yield next.value
       }
       remaining.push(group)
     }
     groups = remaining
   }
-  return [...picked, ...ungrouped.slice(0, count - picked.size)]
+}
+
+/** An accepted parent must have at least one problem whose other parents fit, too. */
+function selectParents(parents: string[], pools: Map<string, Problem[]>, spent: Map<string, number>, limit: number) {
+  const all = new Set([...parents, ...spent.keys()])
+  if (all.size <= limit) return all
+  const narrowed = spent.size > limit
+  const selected = new Set(narrowed ? [] : spent.keys())
+  if (selected.size === limit) return selected
+
+  // Singleton candidates need no companions. Only multi-parent-only groups require a feasibility check.
+  const companions = new Map<string, string[][]>()
+  for (const parent of parents) {
+    const combinations = new Map<string, string[]>()
+    let singleton = false
+    for (const p of pools.get(parent)!) {
+      const keys = parentPatterns(p)
+      if (keys.length > limit || (narrowed && keys.some(key => !spent.has(key)))) continue
+      if (keys.length === 1) { singleton = true; break }
+      const others = keys.filter(key => key !== parent).sort()
+      combinations.set(JSON.stringify(others), others)
+    }
+    if (!singleton) companions.set(parent, [...combinations.values()])
+  }
+
+  const needsCompanions: string[] = []
+  let witness = new Set(selected)
+  // Resolving overlapping multi-parent-only groups is a combinatorial search on the UI thread.
+  // Keep a feasible plan throughout, and cap speculative alternatives across the whole queue.
+  let alternativesLeft = 256
+  function cover(included: Set<string>): Set<string> | undefined {
+    const missing = needsCompanions.find(parent =>
+      !companions.get(parent)!.some(keys => keys.every(key => included.has(key))))
+    if (missing === undefined) return included
+    for (const keys of companions.get(missing)!) {
+      if (!alternativesLeft) return
+      alternativesLeft--
+      const next = new Set([...included, ...keys])
+      if (next.size > limit) continue
+      const result = cover(next)
+      if (result) return result
+    }
+  }
+
+  for (const parent of parents) {
+    if (selected.has(parent) || (narrowed && !spent.has(parent))) continue
+    const choices = companions.get(parent)
+    if (choices?.length === 0) continue
+    selected.add(parent)
+    if (choices) needsCompanions.push(parent)
+    // Extend the existing plan cheaply. Reconsider earlier companions only when they block this parent.
+    let next: Set<string> | undefined
+    if (witness.has(parent)) next = witness
+    else if (witness.size < limit) {
+      for (const keys of choices ?? [[]]) {
+        const missing = keys.filter(key => !witness.has(key))
+        if (witness.size + 1 + missing.length > limit) continue
+        witness.add(parent)
+        for (const key of missing) witness.add(key)
+        next = witness
+        break
+      }
+    }
+    next ??= cover(selected)
+    if (next) witness = next === selected ? new Set(selected) : next
+    else {
+      selected.delete(parent)
+      if (choices) needsCompanions.pop()
+    }
+    if (selected.size === limit) break
+  }
+  return witness
+}
+
+function selectNewProblems(fresh: Problem[], count: number, recency: Map<string, string>,
+  subRecency: Map<string, string>, limit: number, reserved: Problem[]) {
+  if (count <= 0) return []
+  const pools = poolsBy(fresh, parentPatterns)
+  const oldest = (keys: Iterable<string>, history: Map<string, string>) =>
+    [...keys].sort((a, b) => (history.get(a) ?? '').localeCompare(history.get(b) ?? ''))
+  const parents = oldest(pools.keys(), recency)
+  const spent = new Map<string, number>()
+  const subSpent = new Map<string, number>()
+  const credit = (problem: Problem) => {
+    for (const parent of parentPatterns(problem)) {
+      spent.set(parent, (spent.get(parent) ?? 0) + 1)
+      for (const key of subpatternKeys(problem, parent)) subSpent.set(key, (subSpent.get(key) ?? 0) + 1)
+    }
+  }
+  reserved.forEach(credit)
+  const allowed = limit ? selectParents(parents, pools, spent, limit) : undefined
+
+  const picked = new Set<Problem>()
+  const groups: RotationGroup[] = []
+  for (const parent of parents) {
+    if (allowed && !allowed.has(parent)) continue
+    const candidates = pools.get(parent)!
+    const eligible = allowed ? candidates.filter(p => parentPatterns(p).every(key => allowed.has(key))) : candidates
+    const keys = (p: Problem) => subpatternKeys(p, parent)
+    const subs = poolsBy(eligible, keys)
+    const subgroups = oldest(subs.keys(), subRecency).map(key => ({ key, candidates: subs.get(key)!.values() }))
+    groups.push({ key: parent, candidates: rotate(subgroups, picked, subSpent) })
+  }
+  for (const problem of rotate(groups, picked, spent)) {
+    picked.add(problem)
+    credit(problem)
+    if (picked.size === count) break
+  }
+  if (picked.size < count) for (const p of fresh) {
+    if (!parentPatterns(p).length) picked.add(p)
+    if (picked.size === count) break
+  }
+  return [...picked]
 }
 
 /** Manual batches use the daily mix as weights, even after today's automatic slots are spent. */
@@ -352,20 +467,26 @@ function shuffleKey(day: string, id: string) {
 /** The daily budgets count distinct completed questions, including after reload.
  * Explicit replanning counts all completed reviews, including early reviews. */
 export function dailyPlan(problems: Problem[], added: Added[], today: string, options: Limits,
-  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan'): Today {
+  skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', retainedFresh: ReadonlySet<string> = new Set()): Today {
   const plan: Today = { due: [], fresh: [], manual: [], done: [] }
   const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
   const manualById = new Map<string, Problem>()
   const recency = new Map<string, string>()
+  const subRecency = new Map<string, string>()
+  const reserved: Problem[] = []
   const due: DueCandidate[] = [], fresh: Problem[] = []
   let doneNew = 0, doneDue = 0
   for (const problem of problems) {
     const attempts = problem.attempts
     const lastDay = lastPracticed(problem)
     const inScope = inList(problem, options.practiceScope)
-    for (const key of parentPatterns(problem)) {
+    if (lastDay) for (const key of parentPatterns(problem)) {
+      for (const sub of subpatternKeys(problem, key)) {
+        if (lastDay > (subRecency.get(sub) ?? '')) subRecency.set(sub, lastDay)
+      }
       if (lastDay > (recency.get(key) ?? '')) recency.set(key, lastDay)
     }
+    if (typeof batch !== 'number' && (retainedFresh.has(problem.id) || skips.get(problem.id) === 'fresh')) reserved.push(problem)
     const firstToday = attempts.findIndex(attempt => attempt.scheduled && attempt.date === today)
     if (firstToday !== -1) {
       plan.done.push(problem)
@@ -378,8 +499,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       }
       continue
     }
-    if (problem.suspended) continue
-    if (skips.has(problem.id)) continue
+    if (skips.has(problem.id) || problem.suspended) continue
     if (manual.has(problem.id)) {
       manualById.set(problem.id, problem)
       continue
@@ -399,11 +519,13 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     if (kind === 'due') skippedDue++
     if (kind === 'fresh') skippedNew++
   }
+  const maxFresh = typeof batch === 'number' ? (options.newLimit ? batch : 0) : options.newLimit - doneNew - skippedNew
+  const selected = selectNewProblems(fresh, maxFresh, recency, subRecency, options.patternLimit, reserved)
   const { reviewSlots, newSlots } = typeof batch !== 'number'
     ? { reviewSlots: Math.max(0, options.reviewLimit - doneDue - skippedDue), newSlots: Math.max(0, options.newLimit - doneNew - skippedNew) }
-    : extraSlots(batch, options, due.length, fresh.length)
+    : extraSlots(batch, options, due.length, selected.length)
   plan.due = due.sort(byDueDate).slice(0, reviewSlots).map(entry => entry.problem)
-  plan.fresh = selectNewProblems(fresh, newSlots, recency)
+  plan.fresh = selected.slice(0, newSlots)
   if (options.mixPolicy === 'random') {
     plan.automaticOrder = [...plan.due, ...plan.fresh]
       .map(({ id }) => ({ id, key: shuffleKey(today, id) }))

@@ -54,7 +54,7 @@ const knownPracticeDefaults = new Map([
 ])
 export const legacyFolder = 'Job-Search/Coding/Problems'
 export const defaultSettings = {
-  folder: 'Coding/Problems', fields: defaultFields, reviewLimit: 10, newLimit: 2,
+  folder: 'Coding/Problems', fields: defaultFields, reviewLimit: 10, newLimit: 2, patternLimit: 0,
   practiceScope: 'all' as Limits['practiceScope'],
   mixPolicy: 'reviews-first' as Limits['mixPolicy'],
   stableDays: 30, language: 'auto' as 'auto' | 'zh' | 'en',
@@ -66,8 +66,8 @@ export function promptTemplate(settings: Settings, t: (en: string, zh: string) =
 }
 
 /** A daily-rule draft must never include unrelated plugin settings. */
-export function queueRules({ practiceScope, reviewLimit, newLimit, mixPolicy }: Limits): Limits {
-  return { practiceScope, reviewLimit, newLimit, mixPolicy }
+export function queueRules({ practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy }: Limits): Limits {
+  return { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy }
 }
 
 export function sameRules(a: Limits, b: Limits) {
@@ -80,6 +80,7 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; prac
     if (saved[key] !== undefined) Object.assign(config, { [key]: saved[key] })
   }
   if (!PRACTICE_SCOPES.includes(config.practiceScope)) config.practiceScope = 'all'
+  if (!Number.isSafeInteger(config.patternLimit) || config.patternLimit < 0) config.patternLimit = 0
   if (!MIX_POLICIES.includes(config.mixPolicy)) config.mixPolicy = defaultSettings.mixPolicy
   if (saved.practiceOverride !== undefined) {
     config.practiceOverride = knownPracticeDefaults.get(saved.practiceOverride) ?? saved.practiceOverride

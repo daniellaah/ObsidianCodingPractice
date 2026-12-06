@@ -396,6 +396,93 @@ describe('scoped daily practice', () => {
     expect(plan).toMatchObject({ due: [first, same, other], fresh: [multi, plain] })
   })
 
+  it('shares 20 slots across the three oldest available parents, redistributing within those parents', () => {
+    const group = (parent: string, count: number) => Array.from({ length: count }, (_, i) => note(parent + i, parent))
+    const fresh = [...group('Recent', 10), ...group('A', 10), ...group('B', 10), ...group('C', 10)]
+    const history = note('history', 'Recent', '2026-11-25', [])
+    const picks = (pool: Problem[]) => dailyPlan([...pool, history], [], day, { ...rules, patternLimit: 3, newLimit: 20 }).fresh
+    expect(picks(fresh).map(p => p.patterns[0])).toEqual([...Array<string>(6).fill('A B C'), 'A B'].join(' ').split(' '))
+    const short = picks(fresh.filter(p => p.patterns[0] !== 'A' || p.id === 'custom:A0'))
+    expect(short).toHaveLength(20)
+    expect(short.filter(p => p.patterns[0] === 'Recent')).toHaveLength(0)
+  })
+
+  it('rotates sub-patterns within their own parent using history across lists and deduplicates shared labels', () => {
+    const tree = (id: string, sub: string) => note(id, 'Tree', '', ['Blind75'], sub)
+    const bfs = tree('bfs', 'BFS'), dfs = tree('dfs', 'DFS'), second = tree('dfs2', 'DFS')
+    const multi = { ...tree('multi', 'DFS'), goals: [...dfs.goals, ...bfs.goals] }
+    const outside = [note('graph-dfs', 'Graph', '2026-11-25', [], 'DFS'), note('tree-bfs', 'Tree', '2026-10-01', [], 'BFS')]
+    const picks = (pool: Problem[]) => dailyPlan([...pool, ...outside], [], day, { ...rules, patternLimit: 1, newLimit: 5 }).fresh
+    expect(picks([bfs, dfs, second])).toEqual([dfs, bfs, second])
+    expect(picks([multi, bfs, second])).toEqual([multi, second, bfs])
+    expect(picks([tree('no-sub', '')])).toHaveLength(1)
+  })
+
+  it('honors a hard cap across multi-parent picks, completed fresh problems and restorable skips', () => {
+    const shared = { ...graph, patterns: ['Graph', 'Tree'] }
+    const tree = note('one-tree', 'Tree'), other = note('other-tree', 'Tree')
+    const pool = [shared, tree, other, note('heap', 'Heap')]
+    const limited = { ...rules, patternLimit: 1, newLimit: 5 }
+    expect(dailyPlan(pool, [], day, limited).fresh).toEqual([tree, other])
+    expect(dailyPlan([finish(tree), ...pool.filter(p => p !== tree)], [], day, limited, new Map(), 'replan', new Set([tree.id])).fresh).toEqual([other])
+    expect(dailyPlan(pool, [], day, limited, new Map([[tree.id, 'fresh']]), 'replan').fresh).toEqual([other])
+    expect(dailyPlan([shared], [], day, { ...limited, patternLimit: 2 }).fresh).toEqual([shared])
+  })
+
+  it('selects the oldest feasible companion and credits all scoped labels of a shared problem', () => {
+    const a = note('a', 'A'), b = note('b', 'B'), c = note('c', 'C')
+    const ab = { ...note('ab', 'A'), patterns: ['A', 'B'] }, ac = { ...note('ac', 'A'), patterns: ['A', 'C'] }
+    const limits = { ...rules, newLimit: 2, patternLimit: 2 }
+    expect(dailyPlan([ab, ac, c, note('old-b', 'B', '2026-10-01')], [], day, limits).fresh).toEqual([ac, c])
+    const bx = { ...b, goals: [{ pattern: 'B', name: 'X' }] }
+    const by = note('by', 'B', '', ['Blind75'], 'Y')
+    const shared = { ...ab, goals: [{ pattern: 'A', name: 'X' }, ...bx.goals] }
+    expect(dailyPlan([shared, bx, by], [], day, limits).fresh).toEqual([shared, by])
+    expect(dailyPlan([finish(a), finish(b), ab], [], day, { ...limits, newLimit: 3, patternLimit: 1 }, new Map(), 'replan', new Set([a.id, b.id])).fresh).toEqual([])
+  })
+
+  it('keeps room for the oldest feasible groups when a parent has multiple possible companions', () => {
+    const shared = (id: string, patterns: string[]) => ({ ...note(id, patterns[0]), patterns })
+    const ac = shared('ac', ['A', 'C']), ad = shared('ad', ['A', 'D'])
+    const bd = [1, 2, 3].map(i => shared('bd' + i, ['B', 'D']))
+    const history = ['A', 'B', 'C', 'D'].map((key, i) => note('h' + key, key, '2026-11-0' + (i + 1)))
+    const picks = dailyPlan([ac, ad, ...bd, ...history], [], day, { ...rules, newLimit: 4, patternLimit: 3 }).fresh
+    expect(picks).toEqual([ad, ...bd])
+  })
+
+  it('keeps a feasible capped plan with many independent companion choices', () => {
+    const pool: Problem[] = []
+    for (let i = 0; i < 30; i++) {
+      for (const side of ['left', 'right']) {
+        const companion = side + i
+        pool.push({ ...note('p' + companion, 'A' + i), patterns: ['A' + i, companion] })
+        pool.push(note('h' + companion, companion, '2026-11-01'))
+      }
+    }
+    const picks = dailyPlan(pool, [], day, { ...rules, newLimit: 30, patternLimit: 59 }).fresh
+    expect(picks.length).toBeGreaterThanOrEqual(29)
+    expect(new Set(picks.flatMap(p => p.patterns)).size).toBeLessThanOrEqual(59)
+  })
+
+  it('ignores an infeasible note when prioritizing companion parents', () => {
+    const pool: Problem[] = []
+    for (let i = 0; i < 8; i++) for (const side of ['L', 'R']) {
+      const companion = side + i
+      pool.push({ ...note('p' + companion, 'A' + i), patterns: ['A' + i, companion] })
+      pool.push(note('h' + companion, companion, side === 'R' ? '2026-11-01' : '2026-11-02'))
+    }
+    const picks = (notes: Problem[]) => dailyPlan(notes, [], day, { ...rules, newLimit: 20, patternLimit: 16 }).fresh
+    const impossible = { ...note('impossible', ''), patterns: Array.from({ length: 17 }, (_, i) => 'X' + i) }
+    expect(picks([...pool, impossible])).toEqual(picks(pool))
+  })
+
+  it('balances the full day on replan even when the pattern limit is unlimited', () => {
+    const completed = [1, 2, 3].map(i => finish(note('done' + i, 'A')))
+    const more = ['A', 'B'].flatMap(key => [1, 2, 3].map(i => note(key + i, key)))
+    const picks = dailyPlan([...completed, ...more], [], day, { ...rules, newLimit: 6 }, new Map(), 'replan', new Set(completed.map(p => p.id))).fresh
+    expect(picks.map(p => p.patterns[0])).toEqual(['B', 'B', 'B'])
+  })
+
   it('uses the latest rated practice across the library, including outside the selected list', () => {
     const next = '2026-11-28'
     const recent = { ...note('recent-graph', 'Graphs', '2026-11-26'), suspended: true }

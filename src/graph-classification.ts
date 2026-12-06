@@ -26,7 +26,18 @@ previous('Advanced Graphs', ["Dijkstra's algorithm", "Disjoint set union (DSU)"]
 previous('Advanced Graphs', ['Disjoint set union (DSU)'], [2709])
 
 const catalogById = new Map(catalog.map(row => [row.problem_id, row]))
-const canonicalParent = (name: string) => name === 'Graphs' || name === 'Advanced Graphs' ? 'Graph' : name
+const parentAliases = new Map([
+  ['Graphs', 'Graph'],
+  ['Advanced Graphs', 'Graph'],
+  ['Heap - Priority Queue', 'Heap / Priority Queue'],
+  ['1-D Dynamic Programming', 'Dynamic Programming'],
+  ['2-D Dynamic Programming', 'Dynamic Programming'],
+  ['Trees', 'Tree'],
+  ['Arrays & Hashing', 'Array & Hash'],
+  ['Intervals', 'Interval'],
+  ['Tries', 'Trie'],
+])
+const canonicalParent = (name: string) => parentAliases.get(name) ?? name
 
 export function graphClassification(id: string, notePatterns: string[], noteGoals: Goal[]) {
   const legacy = oldDefaults.get(id)
@@ -36,7 +47,11 @@ export function graphClassification(id: string, notePatterns: string[], noteGoal
   const retained = matched
     ? noteGoals.filter(goal => goal.pattern !== legacy.parent || !legacy.names.includes(goal.name))
     : noteGoals
-  const goals = retained.map(goal => ({ pattern: canonicalParent(goal.pattern), name: goal.name }))
+  const goals: Goal[] = []
+  for (const { pattern, name } of retained) {
+    const parent = canonicalParent(pattern)
+    if (!goals.some(goal => goal.pattern === parent && goal.name === name)) goals.push({ pattern: parent, name })
+  }
   const patterns = new Set(notePatterns.map(name =>
     matched && name === legacy.parent ? entry.patterns[0] : canonicalParent(name)))
   if (matched) {
