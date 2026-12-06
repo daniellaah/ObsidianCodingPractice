@@ -1,6 +1,6 @@
 import catalog from '../catalog/problems.json'
 import previousSubpatterns from '../catalog/legacy-subpatterns.json'
-import type { Goal } from './model'
+import type { Goal, linkGoal } from './model'
 
 // Only replace previously shipped graph labels on their original problems.
 // Keep user-defined goals, including identically named ones under other parents.
@@ -49,21 +49,30 @@ const parentAliases = new Map([
 ])
 const canonicalParent = (name: string) => parentAliases.get(name) ?? name
 
-export function classifyProblem(id: string, notePatterns: string[], noteGoals: (Goal & { defaultLabel: boolean })[]) {
+type NoteGoal = ReturnType<typeof linkGoal>
+
+function matchesName(goal: NoteGoal, name: string) {
+  if (goal.target === undefined) return goal.name === name
+  if (goal.aliased && goal.name !== name) return false
+  // Vault folders used a spaced hyphen for slashes in a technique name.
+  return goal.target === name || goal.target === name.replace(/\s*\/\s*/g, ' - ')
+}
+
+export function classifyProblem(id: string, notePatterns: string[], noteGoals: NoteGoal[]) {
   const legacy = oldDefaults.get(id)
   const entry = catalogById.get(id)
   const matched = legacy && entry && notePatterns.includes(legacy.parent) &&
-    legacy.names.every(name => noteGoals.some(goal => goal.defaultLabel && goal.pattern === legacy.parent && goal.name === name))
+    legacy.names.every(name => noteGoals.some(goal => goal.sourceParent === legacy.parent && matchesName(goal, name)))
   // Keep the source parent until after matching: the two former DP categories now share one display name.
-  const matchesParent = (parent: string, rule: Legacy) => rule.originalParent
+  const matchesParent = (parent: string | null, rule: Legacy) => parent !== null && (rule.originalParent
     ? parent === rule.originalParent || parent === rule.parent
-    : canonicalParent(parent) === rule.parent
+    : canonicalParent(parent) === rule.parent)
   const rules = (legacyById.get(id) ?? []).filter(rule =>
     notePatterns.some(parent => matchesParent(parent, rule)) &&
-    rule.names.every(name => noteGoals.some(goal => goal.defaultLabel && matchesParent(goal.pattern, rule) && goal.name === name)))
-  const retained = noteGoals.filter(goal => !goal.defaultLabel || (
-    !(matched && goal.pattern === legacy.parent && legacy.names.includes(goal.name)) &&
-    !rules.some(rule => matchesParent(goal.pattern, rule) && rule.names.includes(goal.name))))
+    rule.names.every(name => noteGoals.some(goal => matchesParent(goal.sourceParent, rule) && matchesName(goal, name))))
+  const retained = noteGoals.filter(goal =>
+    !(matched && goal.sourceParent === legacy.parent && legacy.names.some(name => matchesName(goal, name))) &&
+    !rules.some(rule => matchesParent(goal.sourceParent, rule) && rule.names.some(name => matchesName(goal, name))))
   const goals: Goal[] = []
   for (const { pattern, name } of retained) {
     const parent = canonicalParent(pattern)

@@ -73,3 +73,12 @@ it('upgrades short-form default links while keeping unrelated targets with a mat
   }
   expect(read('leetcode:1', parent, ['[[Personal|' + old + ']]']).subpatterns).toEqual([old])
 })
+
+it('checks the source parent of relative links and recognizes unaliased legacy filenames', () => {
+  const old = 'String partitions & palindromes'
+  const note = read('leetcode:5', ['1-D Dynamic Programming'], ['[[2-D Dynamic Programming/' + old + '/README]]'])
+  expect(note.subpatterns).toEqual([old])
+  expect(read('leetcode:1', ['Array & Hash'], ['[[Hash lookup & grouping.md]]']).subpatterns).toEqual(['Hash Map'])
+  expect(read('leetcode:141', ['Linked List'], ['[[Fast - slow pointers]]']).subpatterns).toEqual(["Floyd's Cycle Detection"])
+  expect(read('leetcode:141', ['Linked List'], ['[[Fast - slow pointers.md|My pointers]]']).subpatterns).toEqual(['My pointers'])
+})

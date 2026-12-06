@@ -45,14 +45,15 @@ export function linkName(value: string): string {
 
 /** `[[…/Patterns/<Pattern>/<Sub-pattern>/README.md|Name]]` names its pattern; anything else falls back to the note's first pattern. */
 export function linkGoal(value: string, fallback: string) {
-  const path = /^\[\[([^\]|]+)/.exec(value.trim())?.[1].replace(/\/README(?:\.md)?$/, '').split('/') ?? []
+  const link = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(value.trim())
+  const path = link?.[1].replace(/\/README(?:\.md)?$/, '').split('/') ?? []
   const at = path.lastIndexOf('Patterns')
   const scoped = at >= 0 && path.length === at + 3
+  const pattern = scoped ? path[at + 1] : fallback
   const name = linkName(value)
-  // Older vaults used a spaced hyphen for slashes in folder names (e.g. Fast/slow pointers).
-  const target = path.at(-1)?.replace(/\.md$/, '')
-  const defaultLabel = !path.length || target === name || target === name.replace(/\s*\/\s*/g, ' - ')
-  return { pattern: scoped ? path[at + 1] : fallback, name, defaultLabel }
+  // Preserve the normal display name and parent. Use the original link separately for catalog matching.
+  const sourceParent = scoped || path.length < 2 ? pattern : path.length === 2 && at < 0 ? path[0] : null
+  return { pattern, name, sourceParent, target: path.at(-1)?.replace(/\.md$/, ''), aliased: link?.[2] !== undefined }
 }
 
 const strings = (value: unknown): string[] =>
