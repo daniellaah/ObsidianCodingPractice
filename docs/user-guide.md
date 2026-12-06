@@ -55,7 +55,7 @@ Each rating button shows when that rating would bring the problem back, such as 
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
 - The plugin saves one ordered queue per problem folder and local day, after the library is indexed. If Obsidian is closed at midnight, the next startup creates the new day’s queue. Rating or skipping a problem removes only that row from pending practice. Reopening Obsidian resumes the saved queue.
 - Below the queue, expand the due count to see the remaining reviews in your active scope and add or restore individual problems. The end screen lists completed and skipped counts and links to the restore controls.
-- After the last problem, select **Add practice problems**. Enter a count, expand **Preview problems**, then confirm. Suggestions use the library and active rules at the time of the request. With equal review and new limits, a batch of ten contains five of each when enough candidates are available. Confirming saves that batch in preview order. A category with a daily limit of zero is excluded.
+- After the last problem, select **Add** in the **Today’s practice** header. Enter a count, expand **Preview problems**, then confirm. Suggestions use the library and active rules at the time of the request. With equal review and new limits, a batch of ten contains five of each when enough candidates are available. Confirming saves that batch in preview order. A category with a daily limit of zero is excluded.
 
 ![Expanded practice queue with review status and pending problems](screenshots/queue.png)
 
