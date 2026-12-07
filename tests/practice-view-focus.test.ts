@@ -115,3 +115,24 @@ it('keeps card navigation within pending problems at the end of the queue', () =
   card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown' }))
   expect(view.currentProblem()).toBe(pending[1])
 })
+
+it('moves keyboard focus through completed row menus while keeping the pending card selected', () => {
+  installRowHelpers()
+  pending = problems.slice(0, 1)
+  const list = view['list']
+  const queue = list.createDiv({ cls: 'cp-queue' })
+  const completed = list.createEl('details', { cls: 'cp-completed' })
+  completed.open = true
+  view['queueRow'](queue, pending[0])
+  for (const p of problems.slice(1)) view['queueRow'](completed, p, undefined, true)
+  list.addEventListener('keydown', event => view['keys'](event))
+  const down = () => document.activeElement!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  const menus = completed.querySelectorAll('.cp-row-more')
+  queue.querySelector('button')!.focus()
+
+  down()
+  expect(document.activeElement).toBe(menus[0])
+  down()
+  expect(document.activeElement).toBe(menus[1])
+  expect(view.currentProblem()).toBe(pending[0])
+})

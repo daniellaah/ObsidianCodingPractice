@@ -300,7 +300,6 @@ export class PracticeView extends ItemView {
     }
     const key = event.key.toLowerCase()
     const rowKey = ['j', 'k', 'arrowdown', 'arrowup'].includes(key)
-    if (!event.altKey && target.closest('[aria-haspopup=menu]') && (key === 'arrowdown' || key === 'enter' || key === ' ')) return
     if (rowKey && target.closest('.cp-line')) {
       if (!this.list.contains(target)) return
       const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-queue .cp-line-select, .cp-completed[open] .cp-row-more')]
@@ -337,7 +336,7 @@ export class PracticeView extends ItemView {
   }
 
   private queueRow(parent: HTMLElement, p: Problem, reason?: Reason, done = false) {
-    const row = parent.createDiv({ cls: 'cp-line', attr: { draggable: String(!done) } })
+    const row = parent.createDiv({ cls: 'cp-line', attr: { draggable: String(!done), 'data-row-id': p.id } })
     const difficulty = p.difficulty === 'Unknown' ? '' : p.difficulty
     // The visible title, difficulty and reason name the button. An aria-label would also show a tooltip.
     const label = done ? row.createDiv({ cls: 'cp-line-label' })
@@ -402,7 +401,8 @@ export class PracticeView extends ItemView {
     this.renderShell()
     const active = this.contentEl.ownerDocument.activeElement
     const hadFocus = this.contentEl.contains(active)
-    const focusedRowId = active?.closest<HTMLElement>('.cp-line-select')?.dataset.id
+    const focusedRowId = active?.closest<HTMLElement>('.cp-line')?.dataset.rowId
+    const focusedControl = active?.closest('.cp-row-more') ? '.cp-row-more' : '.cp-line-select'
     const expanded = this.list.querySelector<HTMLDetailsElement>('.cp-completed')?.open ?? false
     const backlogOpen = this.list.querySelector<HTMLDetailsElement>('.cp-backlog')?.open ?? false
     const showSkipped = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')?.open ?? false
@@ -460,7 +460,7 @@ export class PracticeView extends ItemView {
     this.renderCurrent()
     // Redrawing removes the focused row or button. Typing in the note box keeps its focus.
     if (hadFocus && !this.contentEl.contains(this.contentEl.ownerDocument.activeElement)) {
-      const row = focusedRowId && this.list.querySelector<HTMLElement>('[data-id="' + CSS.escape(focusedRowId) + '"]')
+      const row = focusedRowId && this.list.querySelector<HTMLElement>('[data-row-id="' + CSS.escape(focusedRowId) + '"] ' + focusedControl)
       if (row && !row.closest('details:not([open])')) row.focus({ preventScroll: true })
       else this.focusQueue()
     }
