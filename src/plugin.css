@@ -115,7 +115,7 @@
   box-shadow: none;
   border: none;
 }
-.cp-line .cp-line-select {
+.cp-line .cp-line-label {
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr);
   justify-content: stretch;
@@ -478,7 +478,7 @@
 }
 .cp-queue-tools h3 { margin: 0; font-size: var(--font-ui-medium); }
 @container cp-queue-drawer (min-width: 570px) {
-  .cp-line .cp-line-select { grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; padding: 12px 8px 12px 16px; }
+  .cp-line .cp-line-label { grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; padding: 12px 8px 12px 16px; }
   .cp-line-meta {
     grid-column: auto; display: grid; grid-template-columns: 6.25em 7em; justify-items: start;
   }
@@ -624,7 +624,7 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 /* Rows stay in place. Hover tints the title; the current problem gets an accent bar and accent title. */
 .cp-stack .cp-line:hover, .cp-stack .cp-line:focus-within { background: transparent; }
 .cp-stack .cp-line .cp-line-name { transition: color 120ms ease-out; }
-.cp-stack .cp-line:hover .cp-line-name { color: var(--text-accent); }
+.cp-stack .cp-queue .cp-line:hover .cp-line-name { color: var(--text-accent); }
 .cp-stack .cp-line:has(.cp-line-select:focus-visible) { outline: 2px solid var(--cp-focus); outline-offset: -2px; }
 .cp-stack .cp-line .cp-line-select:focus-visible { outline: none; box-shadow: none; }
 .cp-stack .cp-line:has(.is-on) { background: transparent; box-shadow: inset 3px 0 var(--interactive-accent); }

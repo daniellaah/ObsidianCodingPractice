@@ -198,8 +198,9 @@ export class PracticeView extends ItemView {
   }
 
   choose(p: Problem, fromRow = false) {
+    if (!this.plugin.pending().some(item => item.id === p.id)) return
     this.selectedId = p.id
-    this.plugin.rememberSelection(this.plugin.pending().some(item => item.id === p.id) ? p.id : '')
+    this.plugin.rememberSelection(p.id)
     this.app.workspace.requestSaveLayout()
     this.plugin.renderCurrent()
     const row = this.list.querySelector<HTMLElement>('[aria-current="true"]')
@@ -299,11 +300,10 @@ export class PracticeView extends ItemView {
     }
     const key = event.key.toLowerCase()
     const rowKey = ['j', 'k', 'arrowdown', 'arrowup'].includes(key)
-    if (!event.altKey && target.closest('[aria-haspopup=menu]') && (key === 'arrowdown' || key === 'enter' || key === ' ')) return
     if (rowKey && target.closest('.cp-line')) {
       if (!this.list.contains(target)) return
-      const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-queue .cp-line-select, .cp-completed[open] .cp-line-select')]
-      const current = target.closest('.cp-line')?.querySelector<HTMLButtonElement>('.cp-line-select')
+      const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-queue .cp-line-select, .cp-completed[open] .cp-row-more')]
+      const current = target.closest('.cp-line')?.querySelector<HTMLButtonElement>('button')
         ?? rows.find(row => row.getAttribute('aria-current') === 'true')
       const index = current ? rows.indexOf(current) : -1
       const delta = key === 'j' || key === 'arrowdown' ? 1 : -1
@@ -316,17 +316,16 @@ export class PracticeView extends ItemView {
       return
     }
     const pending = this.plugin.pending()
-    const items = [...pending, ...this.plugin.today().plan.done]
     const p = this.currentProblem()
-    const index = items.findIndex(item => item.path === p?.path)
+    const index = pending.findIndex(item => item.path === p?.path)
     if (event.altKey) {
       if (key !== 'arrowup' && key !== 'arrowdown') return
       const to = index + (key === 'arrowup' ? -1 : 1)
       if (pending[index] && pending[to]) this.plugin.run(() => this.plugin.move(pending[index].id, pending[to].id))
     } else if (['j', 'k', 'arrowdown', 'arrowup'].includes(key)) {
       const down = key === 'j' || key === 'arrowdown'
-      const position = index < 0 ? (down ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, index + (down ? 1 : -1)))
-      if (items[position]) this.choose(items[position])
+      const position = index < 0 ? (down ? 0 : pending.length - 1) : Math.max(0, Math.min(pending.length - 1, index + (down ? 1 : -1)))
+      if (pending[position]) this.choose(pending[position])
     } else if (key === 'enter' && p && !target.closest('button, a, [role=button], summary')) this.plugin.run(() => this.revealNote(p))
     else if (key === 'c' && p) this.plugin.run(() => this.plugin.copy(p))
     else if (key.length === 1 && '1234'.includes(key) && p) { if (!event.repeat) this.plugin.run(() => this.submit(p, RATINGS[Number(key) - 1])) }
@@ -337,18 +336,19 @@ export class PracticeView extends ItemView {
   }
 
   private queueRow(parent: HTMLElement, p: Problem, reason?: Reason, done = false) {
-    const row = parent.createDiv({ cls: 'cp-line', attr: { draggable: String(!done) } })
+    const row = parent.createDiv({ cls: 'cp-line', attr: { draggable: String(!done), 'data-row-id': p.id } })
     const difficulty = p.difficulty === 'Unknown' ? '' : p.difficulty
     // The visible title, difficulty and reason name the button. An aria-label would also show a tooltip.
-    const select = row.createEl('button', { cls: 'cp-line-select', attr: { 'data-id': p.id } })
-    setIcon(select.createSpan({ cls: done ? 'cp-done-mark' : 'cp-handle' }), done ? 'circle-check' : 'grip-vertical')
-    select.createSpan({ cls: 'cp-line-name', text: displayTitle(p) })
+    const label = done ? row.createDiv({ cls: 'cp-line-label' })
+      : row.createEl('button', { cls: 'cp-line-label cp-line-select', attr: { 'data-id': p.id } })
+    setIcon(label.createSpan({ cls: done ? 'cp-done-mark' : 'cp-handle' }), done ? 'circle-check' : 'grip-vertical')
+    label.createSpan({ cls: 'cp-line-name', text: displayTitle(p) })
     if (difficulty || reason) {
-      const meta = select.createSpan({ cls: 'cp-line-meta' })
+      const meta = label.createSpan({ cls: 'cp-line-meta' })
       if (difficulty) meta.createSpan({ cls: 'cp-badge cp-difficulty cp-difficulty-' + p.difficulty.toLowerCase(), text: difficulty })
       if (reason) meta.createSpan({ cls: 'cp-reason cp-reason-' + reason.kind, text: reason.text })
     }
-    select.onclick = () => this.choose(p, true)
+    if (!done) label.onclick = () => this.choose(p, true)
     const menu = (event: MouseEvent) => this.problemMenu(event, p, tab => this.revealNote(p, tab))
     row.oncontextmenu = menu
     const more = row.createEl('button', { cls: 'cp-row-more', attr: { 'aria-label': this.plugin.t('Actions for ', '题目操作 · ') + displayTitle(p), 'aria-haspopup': 'menu' } })
@@ -401,7 +401,8 @@ export class PracticeView extends ItemView {
     this.renderShell()
     const active = this.contentEl.ownerDocument.activeElement
     const hadFocus = this.contentEl.contains(active)
-    const focusedRowId = active?.closest<HTMLElement>('.cp-line-select')?.dataset.id
+    const focusedRowId = active?.closest<HTMLElement>('.cp-line')?.dataset.rowId
+    const focusedControl = active?.closest('.cp-row-more') ? '.cp-row-more' : '.cp-line-select'
     const expanded = this.list.querySelector<HTMLDetailsElement>('.cp-completed')?.open ?? false
     const backlogOpen = this.list.querySelector<HTMLDetailsElement>('.cp-backlog')?.open ?? false
     const showSkipped = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')?.open ?? false
@@ -459,7 +460,7 @@ export class PracticeView extends ItemView {
     this.renderCurrent()
     // Redrawing removes the focused row or button. Typing in the note box keeps its focus.
     if (hadFocus && !this.contentEl.contains(this.contentEl.ownerDocument.activeElement)) {
-      const row = focusedRowId && this.list.querySelector<HTMLElement>('[data-id="' + CSS.escape(focusedRowId) + '"]')
+      const row = focusedRowId && this.list.querySelector<HTMLElement>('[data-row-id="' + CSS.escape(focusedRowId) + '"] ' + focusedControl)
       if (row && !row.closest('details:not([open])')) row.focus({ preventScroll: true })
       else this.focusQueue()
     }

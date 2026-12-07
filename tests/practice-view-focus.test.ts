@@ -26,7 +26,9 @@ beforeEach(() => {
   vi.stubGlobal('document', dom.document)
   pending = [...problems]
   const plugin = {
-    pending: () => pending,
+    problems: () => problems, pending: () => pending,
+    today: () => ({ plan: { done: problems.filter(p => !pending.includes(p)) } }),
+    t: (en: string) => en,
     rate: async (p: Problem) => { pending = pending.filter(item => item.id !== p.id); return true },
     rememberSelection: () => {}, renderCurrent: () => {},
   } as unknown as CodingPlugin
@@ -67,4 +69,70 @@ it('focuses a chosen row without scrolling to it, then brings the card into view
   view.choose(problems[2], true)
   expect(rowFocus).toHaveBeenCalledWith({ preventScroll: true })
   expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
+})
+
+// Provide Obsidian's element creation helpers on this test window.
+function installRowHelpers() {
+  type Options = { cls?: string; text?: string; attr?: Record<string, string> }
+  function createEl(this: HTMLElement, tag: string, options: Options = {}) {
+    const el = this.appendChild(this.ownerDocument.createElement(tag))
+    el.className = options.cls ?? ''
+    el.textContent = options.text ?? ''
+    for (const [key, value] of Object.entries(options.attr ?? {})) el.setAttribute(key, value)
+    return el
+  }
+  Object.assign(window.HTMLElement.prototype, {
+    createEl,
+    createDiv(this: HTMLElement, options: Options) { return createEl.call(this, 'div', options) },
+    createSpan(this: HTMLElement, options: Options) { return createEl.call(this, 'span', options) },
+  })
+}
+
+it.each([true, false])('keeps the current card when clicking a completed title (pending: %s)', hasPending => {
+  installRowHelpers()
+  const [first, selected, done] = problems
+  pending = hasPending ? [first, selected] : []
+  view['selectedId'] = hasPending ? selected.id : ''
+  const list = view['list']
+  view['queueRow'](list, done, undefined, true)
+  const remember = vi.spyOn(view['plugin'], 'rememberSelection')
+  const scroll = pane.scrollIntoView = vi.fn()
+
+  list.querySelector<HTMLElement>('.cp-line-name')!.click()
+
+  expect(view.currentProblem()).toBe(hasPending ? selected : undefined)
+  expect(remember).not.toHaveBeenCalled()
+  expect(scroll).not.toHaveBeenCalled()
+  expect(list.querySelector('.cp-line-name')!.closest('button')).toBeNull()
+  expect(list.querySelector('button[aria-haspopup="menu"]')).not.toBeNull()
+})
+
+it('keeps card navigation within pending problems at the end of the queue', () => {
+  pending = problems.slice(0, 2)
+  view['selectedId'] = pending[1].id
+  pane.scrollIntoView = vi.fn()
+  card.addEventListener('keydown', event => view['keys'](event))
+  card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown' }))
+  expect(view.currentProblem()).toBe(pending[1])
+})
+
+it('moves keyboard focus through completed row menus while keeping the pending card selected', () => {
+  installRowHelpers()
+  pending = problems.slice(0, 1)
+  const list = view['list']
+  const queue = list.createDiv({ cls: 'cp-queue' })
+  const completed = list.createEl('details', { cls: 'cp-completed' })
+  completed.open = true
+  view['queueRow'](queue, pending[0])
+  for (const p of problems.slice(1)) view['queueRow'](completed, p, undefined, true)
+  list.addEventListener('keydown', event => view['keys'](event))
+  const down = () => document.activeElement!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  const menus = completed.querySelectorAll('.cp-row-more')
+  queue.querySelector('button')!.focus()
+
+  down()
+  expect(document.activeElement).toBe(menus[0])
+  down()
+  expect(document.activeElement).toBe(menus[1])
+  expect(view.currentProblem()).toBe(pending[0])
 })
