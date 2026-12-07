@@ -198,8 +198,9 @@ export class PracticeView extends ItemView {
   }
 
   choose(p: Problem, fromRow = false) {
+    if (!this.plugin.pending().some(item => item.id === p.id)) return
     this.selectedId = p.id
-    this.plugin.rememberSelection(this.plugin.pending().some(item => item.id === p.id) ? p.id : '')
+    this.plugin.rememberSelection(p.id)
     this.app.workspace.requestSaveLayout()
     this.plugin.renderCurrent()
     const row = this.list.querySelector<HTMLElement>('[aria-current="true"]')
@@ -302,8 +303,8 @@ export class PracticeView extends ItemView {
     if (!event.altKey && target.closest('[aria-haspopup=menu]') && (key === 'arrowdown' || key === 'enter' || key === ' ')) return
     if (rowKey && target.closest('.cp-line')) {
       if (!this.list.contains(target)) return
-      const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-queue .cp-line-select, .cp-completed[open] .cp-line-select')]
-      const current = target.closest('.cp-line')?.querySelector<HTMLButtonElement>('.cp-line-select')
+      const rows = [...this.list.querySelectorAll<HTMLButtonElement>('.cp-queue .cp-line-select, .cp-completed[open] .cp-row-more')]
+      const current = target.closest('.cp-line')?.querySelector<HTMLButtonElement>('button')
         ?? rows.find(row => row.getAttribute('aria-current') === 'true')
       const index = current ? rows.indexOf(current) : -1
       const delta = key === 'j' || key === 'arrowdown' ? 1 : -1
@@ -316,17 +317,16 @@ export class PracticeView extends ItemView {
       return
     }
     const pending = this.plugin.pending()
-    const items = [...pending, ...this.plugin.today().plan.done]
     const p = this.currentProblem()
-    const index = items.findIndex(item => item.path === p?.path)
+    const index = pending.findIndex(item => item.path === p?.path)
     if (event.altKey) {
       if (key !== 'arrowup' && key !== 'arrowdown') return
       const to = index + (key === 'arrowup' ? -1 : 1)
       if (pending[index] && pending[to]) this.plugin.run(() => this.plugin.move(pending[index].id, pending[to].id))
     } else if (['j', 'k', 'arrowdown', 'arrowup'].includes(key)) {
       const down = key === 'j' || key === 'arrowdown'
-      const position = index < 0 ? (down ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, index + (down ? 1 : -1)))
-      if (items[position]) this.choose(items[position])
+      const position = index < 0 ? (down ? 0 : pending.length - 1) : Math.max(0, Math.min(pending.length - 1, index + (down ? 1 : -1)))
+      if (pending[position]) this.choose(pending[position])
     } else if (key === 'enter' && p && !target.closest('button, a, [role=button], summary')) this.plugin.run(() => this.revealNote(p))
     else if (key === 'c' && p) this.plugin.run(() => this.plugin.copy(p))
     else if (key.length === 1 && '1234'.includes(key) && p) { if (!event.repeat) this.plugin.run(() => this.submit(p, RATINGS[Number(key) - 1])) }
@@ -340,15 +340,16 @@ export class PracticeView extends ItemView {
     const row = parent.createDiv({ cls: 'cp-line', attr: { draggable: String(!done) } })
     const difficulty = p.difficulty === 'Unknown' ? '' : p.difficulty
     // The visible title, difficulty and reason name the button. An aria-label would also show a tooltip.
-    const select = row.createEl('button', { cls: 'cp-line-select', attr: { 'data-id': p.id } })
-    setIcon(select.createSpan({ cls: done ? 'cp-done-mark' : 'cp-handle' }), done ? 'circle-check' : 'grip-vertical')
-    select.createSpan({ cls: 'cp-line-name', text: displayTitle(p) })
+    const label = done ? row.createDiv({ cls: 'cp-line-label' })
+      : row.createEl('button', { cls: 'cp-line-label cp-line-select', attr: { 'data-id': p.id } })
+    setIcon(label.createSpan({ cls: done ? 'cp-done-mark' : 'cp-handle' }), done ? 'circle-check' : 'grip-vertical')
+    label.createSpan({ cls: 'cp-line-name', text: displayTitle(p) })
     if (difficulty || reason) {
-      const meta = select.createSpan({ cls: 'cp-line-meta' })
+      const meta = label.createSpan({ cls: 'cp-line-meta' })
       if (difficulty) meta.createSpan({ cls: 'cp-badge cp-difficulty cp-difficulty-' + p.difficulty.toLowerCase(), text: difficulty })
       if (reason) meta.createSpan({ cls: 'cp-reason cp-reason-' + reason.kind, text: reason.text })
     }
-    select.onclick = () => this.choose(p, true)
+    if (!done) label.onclick = () => this.choose(p, true)
     const menu = (event: MouseEvent) => this.problemMenu(event, p, tab => this.revealNote(p, tab))
     row.oncontextmenu = menu
     const more = row.createEl('button', { cls: 'cp-row-more', attr: { 'aria-label': this.plugin.t('Actions for ', '题目操作 · ') + displayTitle(p), 'aria-haspopup': 'menu' } })
