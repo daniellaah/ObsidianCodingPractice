@@ -54,10 +54,12 @@ Each rating button shows when that rating would bring the problem back, such as 
 - Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day. Reopening the practice tab resumes your selected pending problem or returns to the first pending problem if your selection has left the queue.
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
 - The plugin saves one ordered queue per problem folder and local day, after the library is indexed. If Obsidian is closed at midnight, the next startup creates the new day’s queue. Rating or skipping a problem removes only that row from pending practice. Reopening Obsidian resumes the saved queue.
-- If you skipped any problems, the end screen shows the completed and skipped counts. Select **Review skipped problems** to restore a problem.
-- After the last problem, select **Add** in the **Today’s practice** header. Enter a count, expand **Preview problems**, then confirm. Suggestions use the library and active rules at the time of the request. With equal review and new limits, a batch of ten contains five of each when enough candidates are available. Confirming saves that batch in preview order. A category with a daily limit of zero is excluded.
+- If you skipped any problems, the end screen shows the completed and skipped counts. Expand **Skipped today** and select **Restore** to return a problem to the queue.
+- When the queue is empty, select **Add practice problems** on the card. Enter a count, expand **Preview problems**, then confirm. Suggestions use the library and active rules at the time of the request. With equal review and new limits, a batch of ten contains five of each when enough candidates are available. Confirming saves that batch in preview order. A category with a daily limit of zero is excluded.
 
 ![Practice queue with overdue reviews, new problems and a completed problem](screenshots/queue.png)
+
+![The finished queue with one Add practice problems button above Skipped today and Done](screenshots/session-end.png)
 
 ![Extra practice dialog with a count and a preview of the proposed problem](screenshots/extra-practice.png)
 

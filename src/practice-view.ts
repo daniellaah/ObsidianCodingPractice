@@ -155,7 +155,7 @@ export class PracticeView extends ItemView {
     const { plan, skipped } = this.plugin.today()
     this.headerRoot?.render(createElement(QueueHeading, {
       t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
-      queueId: this.list.id, pick: () => new QueuePicker(this.plugin).open(),
+      queueId: this.list.id,
     }))
   }
 
@@ -225,11 +225,7 @@ export class PracticeView extends ItemView {
       const card = this.plugin.ready && !this.plugin.pending().length ? createElement(SessionEnd, {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
-        showSkipped: () => {
-          const group = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')
-          if (group) { group.open = true; group.querySelector('button')?.focus() }
-        },
-        activity: () => this.showTab('activity'), pick: () => new QueuePicker(this.plugin).open(),
+        pick: () => new QueuePicker(this.plugin).open(),
         add: () => this.plugin.run(() => this.plugin.importBuiltIn()), settings: () => this.plugin.openSettings(),
       }) : null
       this.detailRoot?.render(card)
