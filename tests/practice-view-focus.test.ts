@@ -116,20 +116,27 @@ it('keeps card navigation within pending problems at the end of the queue', () =
   expect(view.currentProblem()).toBe(pending[1])
 })
 
-it('moves keyboard focus through completed row menus while keeping the pending card selected', () => {
+it('only moves keyboard focus into completed menus when their group is open', () => {
   installRowHelpers()
   pending = problems.slice(0, 1)
   const list = view['list']
   const queue = list.createDiv({ cls: 'cp-queue' })
-  const completed = list.createEl('details', { cls: 'cp-completed' })
-  completed.open = true
+  const completed = view['queueGroup']('cp-completed', 'Done', 2, false)
   view['queueRow'](queue, pending[0])
   for (const p of problems.slice(1)) view['queueRow'](completed, p, undefined, true)
   list.addEventListener('keydown', event => view['keys'](event))
   const down = () => document.activeElement!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
   const menus = completed.querySelectorAll('.cp-row-more')
-  queue.querySelector('button')!.focus()
+  const selected = queue.querySelector('button')!
+  selected.focus()
 
+  down()
+  expect(document.activeElement).toBe(selected)
+  const summary = completed.querySelector('summary')!
+  expect(summary.textContent).toBe('Done · 2')
+  summary.click()
+  expect(completed.open).toBe(true)
+  selected.focus()
   down()
   expect(document.activeElement).toBe(menus[0])
   down()

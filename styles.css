@@ -105,7 +105,8 @@
 .cp-ui .cp-rail-list:focus-visible:has([aria-current="true"]) { outline: none; }
 .cp-rail-list:focus-visible .cp-line:has([aria-current="true"]) { outline: 2px solid var(--cp-focus); outline-offset: -2px; }
 .cp-queue { display: grid; }
-.cp-line { display: flex; align-items: center; border-bottom: 1px solid var(--cp-rule); position: relative; }
+.cp-line { display: flex; align-items: center; position: relative; }
+.cp-line:not(:last-child), .cp-restorable:not(:last-child) { border-bottom: 1px solid var(--cp-rule); }
 .cp-line:hover, .cp-line:focus-within { background: var(--background-modifier-hover); }
 .cp-line:has(.is-on) { background: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary)); box-shadow: inset 3px 0 var(--interactive-accent); }
 .cp-line .cp-line-select, .cp-line .cp-row-more {
@@ -138,27 +139,26 @@
 .cp-line.is-dragging { opacity: .5; }
 .cp-line.is-target-before { box-shadow: 0 -2px 0 var(--interactive-accent); }
 .cp-line.is-target-after { box-shadow: 0 2px 0 var(--interactive-accent); }
-.cp-done { margin-block-start: 8px; }
 .cp-ui summary { cursor: pointer; color: var(--text-muted); font-weight: var(--font-medium); padding: 5px 0; }
-.cp-done summary, .cp-restorable { padding-inline: 12px; }
-.cp-completed {
-  margin: 10px 6px 6px;
-  border: 1px dashed var(--background-modifier-border-hover);
-  border-radius: 8px;
-  background: var(--cp-soft);
-}
-.cp-completed > summary {
+/* The first visible group already has the drawer's top border. */
+.cp-queue:not(:empty) + .cp-done, .cp-done + .cp-done { border-top: 1px solid var(--cp-rule); }
+.cp-done > summary {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  padding-block: 8px;
+  padding: 11px;
+  padding-inline-start: 16px;
+  background: var(--cp-soft);
 }
-.cp-completed > summary::-webkit-details-marker { display: none; }
-.cp-expand-done, .cp-collapse-done { color: var(--text-accent); font-size: var(--font-ui-smaller); }
-.cp-completed[open] .cp-expand-done, .cp-completed:not([open]) .cp-collapse-done { display: none; }
+.cp-done > summary:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.cp-done > summary::-webkit-details-marker { display: none; }
+.cp-done[open] > summary { border-bottom: 1px solid var(--cp-rule); }
+.cp-group-chevron { display: flex; }
+.cp-group-chevron svg { width: 16px; height: 16px; }
+.cp-done[open] .cp-group-chevron { transform: rotate(180deg); }
 .cp-restorable button { font-size: var(--font-ui-smaller); }
-.cp-restorable { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.cp-restorable { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 16px; }
 
 .cp-pane { min-width: 0; min-height: 0; overflow: auto; }
 .cp-detail { display: flex; flex-direction: column; }
@@ -625,7 +625,6 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 .cp-stack .cp-line .cp-line-select:focus-visible { outline: none; box-shadow: none; }
 .cp-stack .cp-line:has(.is-on) { background: transparent; box-shadow: inset 3px 0 var(--interactive-accent); }
 .cp-stack .cp-line-select.is-on .cp-line-name { color: var(--text-accent); font-weight: var(--font-semibold); }
-.cp-stack .cp-queue .cp-line:last-child { border-bottom: none; }
 
 /* Queue status text: new purple, review blue, overdue orange; manual and awaiting stay muted.
    The hues stay clear of the green, yellow and red used for difficulty. */
