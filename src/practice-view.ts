@@ -387,13 +387,13 @@ export class PracticeView extends ItemView {
     return group
   }
 
-  private queueSelection(day: string, folder: string, items: Problem[], done: Problem[]) {
+  private queueSelection(day: string, folder: string, items: Problem[]) {
     if (this.selectionDay !== day || this.selectionFolder !== folder) {
       this.selectionDay = day
       this.selectionFolder = folder
       this.selectedId = items.find(item => item.id === this.plugin.resumeId())?.id ?? ''
     }
-    const selected = items.find(item => item.id === this.selectedId) ?? done.find(item => item.id === this.selectedId)
+    const selected = items.find(item => item.id === this.selectedId)
     if (selected) return selected
     const first = items[0]
     this.selectedId = first?.id ?? ''
@@ -415,7 +415,7 @@ export class PracticeView extends ItemView {
     const { day, plan, skipped } = this.plugin.today()
     const items = this.plugin.pending()
     const folder = this.plugin.folder
-    this.queueSelection(day, folder, items, plan.done)
+    this.queueSelection(day, folder, items)
 
     const finished = plan.done.length
     this.renderHeading()

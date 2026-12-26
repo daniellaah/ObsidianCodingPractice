@@ -241,17 +241,33 @@ it('retries an unsuccessful queue edit without losing positions or adding duplic
 })
 
 describe('resuming practice', () => {
+  it('clears the current card when the last pending problem is rated outside the view', async () => {
+    const { plugin } = await load(day, { settings: { newLimit: 1 } })
+    const view = new PracticeView({} as WorkspaceLeaf, plugin)
+    const selected = () => view['queueSelection'](day, plugin.folder, plugin.pending())
+    expect(selected()).toBe(problems[0])
+
+    const rated = { ...problems[0], attempts: [{ date: day, rating: 'good' as const, scheduled: true }] }
+    plugin.problems = () => [rated, ...problems.slice(1)]
+    await plugin.settingsChanged(false, false)
+    expect(plugin.today().plan.done).toEqual([rated])
+    expect(plugin.pending()).toEqual([])
+    expect(selected()).toBeUndefined()
+    expect(view.currentProblem()).toBeUndefined()
+    expect(plugin.resumeId()).toBe('')
+  })
+
   it('restores the displayed default after reordering and remembers its replacement if it leaves the queue', async () => {
     const { plugin, data } = await load()
     const view = new PracticeView({} as WorkspaceLeaf, plugin)
-    const selected = () => view['queueSelection'](day, plugin.folder, plugin.pending(), plugin.today().plan.done)
+    const selected = () => view['queueSelection'](day, plugin.folder, plugin.pending())
     expect(selected()).toBe(problems[0])
     await plugin.moveToTop(problems[1].id)
     expect(selected()).toBe(problems[0])
 
     const reopened = (await load(day, data())).plugin
     const reopenedView = new PracticeView({} as WorkspaceLeaf, reopened)
-    expect(reopenedView['queueSelection'](day, reopened.folder, reopened.pending(), [])).toBe(problems[0])
+    expect(reopenedView['queueSelection'](day, reopened.folder, reopened.pending())).toBe(problems[0])
     await plugin.skipToday(problems[0].id)
     expect(selected()).toBe(problems[1])
     await plugin.persist()
