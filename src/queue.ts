@@ -1,5 +1,4 @@
-import { inList } from './problem-lists'
-import { review, dailyPlan, orderedPending, type Added, type Limits, type SkipKind, type Problem, type Today } from './model'
+import { dailyPlan, orderedPending, type Added, type Limits, type SkipKind, type Problem, type Today } from './model'
 
 export type Skip = { id: string; on: string; kind: SkipKind }
 
@@ -94,20 +93,4 @@ export function unavailableProblems(plan: Today, skipped: Problem[], ratedToday 
   for (const p of ratedToday) statuses.set(p.id, 'done')
   for (const p of skipped) statuses.set(p.id, 'skipped')
   return statuses
-}
-
-export function queueOverview(library: Problem[], status: ReturnType<typeof unavailableProblems>, day: string, rules: Limits) {
-  const remainingDue: Problem[] = []
-  let dueCount = 0
-  for (const problem of library) {
-    if (problem.suspended) continue
-    const state = status.get(problem.id)
-    if (state === 'done' || !inList(problem, rules.practiceScope)) continue
-    const next = review(problem.attempts).nextReview
-    if (next && next <= day) {
-      dueCount++
-      if (state !== 'queued') remainingDue.push(problem)
-    }
-  }
-  return { dueCount, remainingDue }
 }

@@ -9,7 +9,7 @@ import { nextReviewProperty, ratingConflict, ratingFields, removeRating, splitNo
 import { errorText, queueStatusLabel, ratingLabel } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
-import { readQueue, replanQueue, startQueue, queueOverview, type DayQueue, type QueueRow, type Skip } from './queue'
+import { readQueue, replanQueue, startQueue, type DayQueue, type QueueRow, type Skip } from './queue'
 
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
@@ -44,7 +44,7 @@ export default class CodingPlugin extends Plugin {
   get ready() { return this.indexComplete && this.indexFolder === this.folder }
   private byPath = new Map<string, Problem>()
   private library?: Problem[]
-  private snapshot?: ReturnType<typeof queueOverview> & ReturnType<typeof readQueue> & { day: string; folder: string; activity: ReturnType<typeof activity> }
+  private snapshot?: ReturnType<typeof readQueue> & { day: string; folder: string; activity: ReturnType<typeof activity> }
   private stale = new Set<string>()
   private syncing?: Promise<void>
   private lastDay = ''
@@ -204,7 +204,7 @@ export default class CodingPlugin extends Plugin {
     if (this.snapshot?.day !== day || this.snapshot.folder !== this.folder) {
       const library = this.ready ? this.problems() : []
       const queue = readQueue(library, this.dayQueue(day))
-      this.snapshot = { day, folder: this.folder, ...queue, ...queueOverview(library, queue.unavailable, day, this.config), activity: activity(library, day) }
+      this.snapshot = { day, folder: this.folder, ...queue, activity: activity(library, day) }
     }
     return this.snapshot
   }
