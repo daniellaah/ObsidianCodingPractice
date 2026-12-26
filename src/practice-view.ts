@@ -155,7 +155,7 @@ export class PracticeView extends ItemView {
     const { plan, skipped } = this.plugin.today()
     this.headerRoot?.render(createElement(QueueHeading, {
       t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
-      queueId: this.list.id, pick: () => new QueuePicker(this.plugin).open(),
+      queueId: this.list.id,
     }))
   }
 
@@ -225,11 +225,7 @@ export class PracticeView extends ItemView {
       const card = this.plugin.ready && !this.plugin.pending().length ? createElement(SessionEnd, {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
-        showSkipped: () => {
-          const group = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')
-          if (group) { group.open = true; group.querySelector('button')?.focus() }
-        },
-        activity: () => this.showTab('activity'), pick: () => new QueuePicker(this.plugin).open(),
+        pick: () => new QueuePicker(this.plugin).open(),
         add: () => this.plugin.run(() => this.plugin.importBuiltIn()), settings: () => this.plugin.openSettings(),
       }) : null
       this.detailRoot?.render(card)
@@ -391,13 +387,13 @@ export class PracticeView extends ItemView {
     return group
   }
 
-  private queueSelection(day: string, folder: string, items: Problem[], done: Problem[]) {
+  private queueSelection(day: string, folder: string, items: Problem[]) {
     if (this.selectionDay !== day || this.selectionFolder !== folder) {
       this.selectionDay = day
       this.selectionFolder = folder
       this.selectedId = items.find(item => item.id === this.plugin.resumeId())?.id ?? ''
     }
-    const selected = items.find(item => item.id === this.selectedId) ?? done.find(item => item.id === this.selectedId)
+    const selected = items.find(item => item.id === this.selectedId)
     if (selected) return selected
     const first = items[0]
     this.selectedId = first?.id ?? ''
@@ -419,7 +415,7 @@ export class PracticeView extends ItemView {
     const { day, plan, skipped } = this.plugin.today()
     const items = this.plugin.pending()
     const folder = this.plugin.folder
-    this.queueSelection(day, folder, items, plan.done)
+    this.queueSelection(day, folder, items)
 
     const finished = plan.done.length
     this.renderHeading()
