@@ -382,6 +382,15 @@ export class PracticeView extends ItemView {
     }
   }
 
+  private queueGroup(cls: string, title: string, count: number, open: boolean) {
+    const group = this.list.createEl('details', { cls: 'cp-done ' + cls })
+    group.open = open
+    const summary = group.createEl('summary')
+    summary.createSpan({ text: title + ' · ' + count })
+    setIcon(summary.createSpan({ cls: 'cp-group-chevron', attr: { 'aria-hidden': 'true' } }), 'chevron-down')
+    return group
+  }
+
   private queueSelection(day: string, folder: string, items: Problem[], done: Problem[]) {
     if (this.selectionDay !== day || this.selectionFolder !== folder) {
       this.selectionDay = day
@@ -421,9 +430,7 @@ export class PracticeView extends ItemView {
     const queue = this.list.createDiv({ cls: 'cp-queue' })
     for (const p of items) this.queueRow(queue, p, this.reason(p, plan, day))
     if (skipped.length) {
-      const group = this.list.createEl('details', { cls: 'cp-done cp-skipped' })
-      group.open = showSkipped
-      group.createEl('summary', { text: t('Skipped today', '今天已跳过') + ' · ' + skipped.length })
+      const group = this.queueGroup('cp-skipped', t('Skipped today', '今天已跳过'), skipped.length, showSkipped)
       for (const p of skipped) {
         const row = group.createDiv({ cls: 'cp-restorable' })
         row.createSpan({ cls: 'cp-line-name', text: displayTitle(p), attr: { title: displayTitle(p) } })
@@ -431,12 +438,7 @@ export class PracticeView extends ItemView {
       }
     }
     if (finished) {
-      const done = this.list.createEl('details', { cls: 'cp-done cp-completed' })
-      done.open = expanded
-      const summary = done.createEl('summary')
-      summary.createSpan({ text: t('Done', '已完成') + ' · ' + finished })
-      summary.createSpan({ cls: 'cp-expand-done', text: t('Expand', '展开') })
-      summary.createSpan({ cls: 'cp-collapse-done', text: t('Collapse', '收起') })
+      const done = this.queueGroup('cp-completed', t('Done', '已完成'), finished, expanded)
       for (const p of plan.done) this.queueRow(done, p, undefined, true)
     }
 
