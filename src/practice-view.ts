@@ -404,11 +404,10 @@ export class PracticeView extends ItemView {
     const focusedRowId = active?.closest<HTMLElement>('.cp-line')?.dataset.rowId
     const focusedControl = active?.closest('.cp-row-more') ? '.cp-row-more' : '.cp-line-select'
     const expanded = this.list.querySelector<HTMLDetailsElement>('.cp-completed')?.open ?? false
-    const backlogOpen = this.list.querySelector<HTMLDetailsElement>('.cp-backlog')?.open ?? false
     const showSkipped = this.list.querySelector<HTMLDetailsElement>('.cp-skipped')?.open ?? false
     this.list.empty()
     if (!this.plugin.ready) return
-    const { day, plan, skipped, dueCount, remainingDue } = this.plugin.today()
+    const { day, plan, skipped } = this.plugin.today()
     const items = this.plugin.pending()
     const folder = this.plugin.folder
     this.queueSelection(day, folder, items, plan.done)
@@ -421,22 +420,6 @@ export class PracticeView extends ItemView {
     if (items.length) this.button(pick, t('Clear queue', '清空队列'), () => this.plugin.clearQueue(day, folder), 'list-x')
     const queue = this.list.createDiv({ cls: 'cp-queue' })
     for (const p of items) this.queueRow(queue, p, this.reason(p, plan, day))
-    if (remainingDue.length > 0) {
-      const group = this.list.createEl('details', { cls: 'cp-backlog' })
-      group.open = backlogOpen
-      const remaining = remainingDue.length, scheduled = dueCount - remaining
-      group.createEl('summary', { text: t(
-        'Due in this scope ' + dueCount + ' · Queued ' + scheduled + ' · Remaining ' + remaining,
-        '当前范围到期 ' + dueCount + ' · 已安排 ' + scheduled + ' · 其余 ' + remaining) })
-      const skippedIds = new Set(skipped.map(item => item.id))
-      for (const problem of remainingDue) {
-        const row = group.createDiv({ cls: 'cp-restorable' })
-        row.createSpan({ cls: 'cp-line-name', text: displayTitle(problem) })
-        const isSkipped = skippedIds.has(problem.id)
-        this.button(row, isSkipped ? t('Restore', '恢复') : t('Add', '加入'), () =>
-          isSkipped ? this.plugin.undoSkip(problem.id, day, folder) : this.plugin.addToQueue(problem.id))
-      }
-    }
     if (skipped.length) {
       const group = this.list.createEl('details', { cls: 'cp-done cp-skipped' })
       group.open = showSkipped

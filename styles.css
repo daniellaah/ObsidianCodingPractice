@@ -595,10 +595,6 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
   scroll-padding-block-end: var(--cp-bottom-clearance);
 }
 
-.cp-backlog { padding: 8px 12px; font-size: var(--font-ui-small); }
-.cp-backlog[open] { max-height: 12rem; overflow-y: auto; }
-.cp-backlog summary { cursor: pointer; }
-
 /* Single column: today's progress, the current problem, then the rest of the queue. */
 .cp-desk.cp-stack { --cp-practice-top: clamp(14px, 4cqh, 40px); max-width: 48rem; gap: 14px; }
 .cp-stack .cp-queue-header { padding: 0 4px; }

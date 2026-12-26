@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '../src/config'
 import { orderedPending, parseLog, parseProblem, practiceStatus, review, type Problem } from '../src/model'
-import { planQueue, queueOverview, readQueue, replanQueue, startQueue, unavailableProblems, type Skip } from '../src/queue'
+import { planQueue, readQueue, replanQueue, startQueue, unavailableProblems, type Skip } from '../src/queue'
 
 function note(n: number, parent: string, names: string[], date = '', suspended = false) {
   const p = parseProblem(n + '.md', { problem_id: 'leetcode:' + n, title: 'Problem ' + n,
@@ -92,18 +92,18 @@ it('gives backfill-only problems their first new slot and spends it on their fir
   expect(review(p.attempts).nextReview).toBe('2026-12-05')
 })
 
-it('counts the active scope’s outstanding reviews including manual slots and individually restorable skips', () => {
+it('keeps due problems outside the daily limit available for manual addition', () => {
   const day = '2026-11-28'
-  const library = Array.from({length: 8}, (_, i) => note(i+1, 'P', [], '2026-10-01'))
+  const library = Array.from({ length: 4 }, (_, i) => note(i + 1, 'P', [], '2026-10-01'))
   const rules = { ...defaultSettings, reviewLimit: 2, newLimit: 0 }
-  const added = [{id: library[5].id, on: day}]
-  const skips: Skip[] = [{id: library[0].id, on: day, kind:'due'}]
-  const {plan, skipped} = planQueue(library, added, day, rules, skips)
-  const overview = queueOverview(library, unavailableProblems(plan, skipped), day, rules)
-  expect(overview.dueCount).toBe(8)
-  expect(overview.remainingDue).toHaveLength(6)
-  expect(overview.remainingDue).toContain(library[0])
-  expect(overview.remainingDue).not.toContain(library[5])
+  const added = [{ id: library[3].id, on: day }]
+  const skips: Skip[] = [{ id: library[0].id, on: day, kind: 'due' }]
+  const queue = startQueue(library, added, day, 'Problems', rules, skips, [])
+  const { plan, skipped, unavailable } = readQueue(library, queue)
+  expect(plan.due).toEqual([library[1]])
+  expect(plan.manual).toEqual([library[3]])
+  expect(skipped).toEqual([library[0]])
+  expect(unavailable.has(library[2].id)).toBe(false)
 })
 
 describe('completed queue order', () => {
