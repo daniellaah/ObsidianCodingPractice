@@ -57,7 +57,7 @@ Each rating button shows when that rating would bring the problem back, such as 
 - If you skipped any problems, the end screen shows the completed and skipped counts. Select **Review skipped problems** to restore a problem.
 - After the last problem, select **Add** in the **Today’s practice** header. Enter a count, expand **Preview problems**, then confirm. Suggestions use the library and active rules at the time of the request. With equal review and new limits, a batch of ten contains five of each when enough candidates are available. Confirming saves that batch in preview order. A category with a daily limit of zero is excluded.
 
-![Expanded practice queue with review status and pending problems](screenshots/queue.png)
+![Practice queue with overdue reviews, new problems and a completed problem](screenshots/queue.png)
 
 ![Extra practice dialog with a count and a preview of the proposed problem](screenshots/extra-practice.png)
 

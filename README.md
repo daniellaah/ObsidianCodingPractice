@@ -29,7 +29,7 @@ You can complete the whole session in the queue with a problem note and a rating
 | [![Library with list coverage, filters and problem rows](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Activity with streaks, a practice calendar and daily attempts](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
 | Search by title or filter by pattern, difficulty and review status. Add a result to today's queue. | Select a calendar day to revisit its problems and ratings. |
 | **Practice queue** | **Settings** |
-| [![Expanded queue with overdue reviews and new problems](docs/screenshots/queue.png)](docs/screenshots/queue.png) | [![Settings for the problem folder, language and daily queue rules](docs/screenshots/settings-preview.png)](docs/screenshots/settings.png) |
+| [![Practice queue with overdue reviews, new problems and a completed problem](docs/screenshots/queue.png)](docs/screenshots/queue.png) | [![Settings for the problem folder, language and daily queue rules](docs/screenshots/settings-preview.png)](docs/screenshots/settings.png) |
 | Switch problems, reorder the remaining queue or skip a problem for today. | Set a daily list, new and review limits, and the order in which problems appear. |
 
 Screenshots show example practice history in a test vault. Select an image for the full-resolution view. The guides also show the first import, adding a problem, extra practice and the FSRS trial. [English guide](docs/user-guide.md) · [中文指南](docs/user-guide.zh-CN.md)
