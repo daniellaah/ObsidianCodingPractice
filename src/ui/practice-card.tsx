@@ -84,7 +84,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   const busy = useSyncExternalStore(locks.subscribe, () => locks.busy(problem.id))
   const day = plugin.day()
   const last = problem.attempts.filter(attempt => attempt.scheduled && attempt.date === day).at(-1)
-  const platform = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
+  const platform = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
   const copyPrompt = t('Copy practice prompt', '复制练习提示词')
   const openNoteLabel = t('Open note', '打开笔记')
   return <>

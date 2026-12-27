@@ -1,7 +1,7 @@
-import { PRACTICE_SCOPES } from './problem-lists'
+import { ML_SCOPES, PRACTICE_SCOPES } from './problem-lists'
 import { MIX_POLICIES, type Limits } from './model'
 
-export const fieldNames = ['problem_id', 'title', 'source', 'difficulty', 'patterns', 'subpatterns', 'companies', 'problem_sets',
+export const fieldNames = ['problem_id', 'title', 'source', 'track', 'difficulty', 'patterns', 'subpatterns', 'companies', 'problem_sets',
   'practice_log', 'next_review', 'suspended'] as const
 export type Field = typeof fieldNames[number]
 export type Fields = Record<Field, string>
@@ -55,6 +55,7 @@ const knownPracticeDefaults = new Map([
 export const legacyFolder = 'Job-Search/Coding/Problems'
 export const defaultSettings = {
   folder: 'Coding/Problems', fields: defaultFields, reviewLimit: 10, newLimit: 2, patternLimit: 0,
+  mlScope: 'all' as Limits['mlScope'], mlReviewLimit: 2, mlNewLimit: 1, mlPatternLimit: 0,
   practiceScope: 'all' as Limits['practiceScope'],
   mixPolicy: 'reviews-first' as Limits['mixPolicy'],
   language: 'auto' as 'auto' | 'zh' | 'en',
@@ -66,8 +67,9 @@ export function promptTemplate(settings: Settings, t: (en: string, zh: string) =
 }
 
 /** A daily-rule draft must never include unrelated plugin settings. */
-export function queueRules({ practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy }: Limits): Limits {
-  return { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy }
+export function queueRules(settings: Limits): Limits {
+  const { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy, mlScope, mlNewLimit, mlReviewLimit, mlPatternLimit } = settings
+  return { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy, mlScope, mlNewLimit, mlReviewLimit, mlPatternLimit }
 }
 
 export function sameRules(a: Limits, b: Limits) {
@@ -79,6 +81,11 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; prac
   for (const key of Object.keys(defaultSettings) as (keyof Settings)[]) {
     if (saved[key] !== undefined) Object.assign(config, { [key]: saved[key] })
   }
+  if (!ML_SCOPES.includes(config.mlScope)) config.mlScope = 'all'
+  for (const key of ['mlReviewLimit', 'mlNewLimit', 'mlPatternLimit'] as const) {
+    if (!Number.isSafeInteger(config[key]) || config[key] < 0 || (key !== 'mlPatternLimit' && config[key] > 10000))
+      config[key] = defaultSettings[key]
+  }
   if (!PRACTICE_SCOPES.includes(config.practiceScope)) config.practiceScope = 'all'
   if (!Number.isSafeInteger(config.patternLimit) || config.patternLimit < 0) config.patternLimit = 0
   if (!MIX_POLICIES.includes(config.mixPolicy)) config.mixPolicy = defaultSettings.mixPolicy
@@ -89,6 +96,11 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; prac
     config.practiceOverride = saved.practice
   }
   config.fields = Object.fromEntries(fieldNames.map(key => [key, saved.fields?.[key] ?? defaultFields[key]])) as Fields
+  // Older vaults could map another property to "track". Keep that mapping intact.
+  if (!saved.fields?.track) {
+    const taken = fieldNames.filter(key => key !== 'track').map(key => config.fields[key].toLowerCase())
+    while (taken.includes(config.fields.track)) config.fields.track = 'coding_' + config.fields.track
+  }
   return config
 }
 

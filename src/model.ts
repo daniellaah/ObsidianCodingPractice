@@ -1,18 +1,19 @@
 /** What a problem note says, and what follows from it. Nothing here touches Obsidian, so it runs in tests. */
 
 import { classifyProblem } from './classification'
-import { inList, type PracticeScope } from './problem-lists'
+import { inList, type MlScope, type PracticeScope } from './problem-lists'
 
 export const RATINGS = ['again', 'hard', 'good', 'easy'] as const
 export type Rating = (typeof RATINGS)[number]
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard', 'Unknown'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
-export type Source = 'leetcode' | 'fastprep' | 'custom'
+export type Track = 'algorithm' | 'ml'
+export type Source = 'deepml' | 'leetcode' | 'fastprep' | 'custom'
 
 export type Attempt = { date: string; time?: string; rating: Rating; scheduled: boolean; fsrsRecall?: number }
 
 export type Problem = {
-  id: string; path: string; title: string; number: number | null; source: Source; url: string | null
+  id: string; path: string; title: string; number: number | null; track: Track; source: Source; url: string | null
   difficulty: Difficulty; problemSets: string[]; patterns: string[]; subpatterns: string[]; companies: string[]
   /** Each sub-pattern with the pattern it belongs to: two patterns can each have a sub-pattern of one name. */
   goals: Goal[]
@@ -31,7 +32,7 @@ export const lastPracticed = (p: Pick<Problem, 'attempts'>) => p.attempts.at(-1)
 export type Review = { lastPracticed: string | null; lastRating: Rating | null; interval: number | null; nextReview: string | null }
 
 const MAX_INTERVAL = 180
-const ID = /^(leetcode|fastprep|custom):[A-Za-z0-9][A-Za-z0-9._-]*$/
+const ID = /^(?:deepml:[1-9]\d*|(?:leetcode|fastprep|custom):[A-Za-z0-9][A-Za-z0-9._-]*)$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
 const RATING_LINE = /^\s*[-*]\s+(?:Coding\s+)?rating:\s*`?(again|hard|good|easy)\b`?/i
@@ -177,7 +178,7 @@ export function legacyHistory(body: string): Attempt[] {
 export function parseProblem(path: string, properties: Record<string, unknown> | undefined): Problem | string {
   if (!properties) return 'no properties'
   const id = properties.problem_id
-  if (typeof id !== 'string' || !ID.test(id)) return 'no valid problem_id'
+  if (typeof id !== 'string' || !ID.test(id) || (id.startsWith('deepml:') && !Number.isSafeInteger(Number(id.slice(7))))) return 'no valid problem_id'
   const title = properties.title
   if (typeof title !== 'string' || !title.trim()) return 'no title'
   const [source, rest] = [id.slice(0, id.indexOf(':')) as Source, id.slice(id.indexOf(':') + 1)]
@@ -188,7 +189,8 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
   const { patterns, goals } = classifyProblem(id, notePatterns, noteGoals)
   return {
     id, path, title: title.trim(), source, url, difficulty,
-    number: source === 'leetcode' && /^[1-9]\d*$/.test(rest) ? Number(rest) : null,
+    track: properties.track === 'ml' || properties.track === 'algorithm' ? properties.track : source === 'deepml' ? 'ml' : 'algorithm',
+    number: (source === 'leetcode' || source === 'deepml') && /^[1-9]\d*$/.test(rest) ? Number(rest) : null,
     problemSets: strings(properties.problem_sets), companies: strings(properties.companies),
     patterns, goals, subpatterns: [...new Set(goals.map(goal => goal.name))],
     attempts: parseLog(properties.practice_log),
@@ -196,8 +198,8 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
   }
 }
 
-export const displayTitle = (problem: Pick<Problem, 'number' | 'title'>) =>
-  problem.number === null ? problem.title : `${problem.number}. ${problem.title}`
+export const displayTitle = (problem: Pick<Problem, 'number' | 'title'> & Partial<Pick<Problem, 'id'>>) =>
+  problem.number === null ? problem.title : `${problem.id?.startsWith('deepml:') ? 'ML ' : ''}${problem.number}. ${problem.title}`
 
 const utc = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))
 export const daysBetween = (from: string, to: string) => Math.round((utc(to) - utc(from)) / 86_400_000)
@@ -244,9 +246,9 @@ export function reviewAfter(attempts: Attempt[], day: string, rating: Rating): R
   return review([...attempts, { date: day, rating, scheduled: true }].sort((a, b) => a.date.localeCompare(b.date)))
 }
 
-/** LeetCode by number, then FastPrep and the rest by title. */
+/** LeetCode and Deep-ML by number, then FastPrep and the rest by title. */
 export function libraryOrder(a: Problem, b: Problem): number {
-  const rank = (problem: Problem) => problem.source === 'leetcode' ? 0 : problem.source === 'fastprep' ? 1 : 2
+  const rank = (problem: Problem) => problem.source === 'leetcode' ? 0 : problem.source === 'deepml' ? 1 : problem.source === 'fastprep' ? 2 : 3
   if (rank(a) !== rank(b)) return rank(a) - rank(b)
   if (a.number !== null && b.number !== null && a.number !== b.number) return a.number - b.number
   return a.title.localeCompare(b.title)
@@ -298,6 +300,7 @@ export function awaitsFirstSchedule(problem: Problem) {
 }
 export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave', 'random'] as const
 export type Limits = {
+  mlScope: MlScope; mlReviewLimit: number; mlNewLimit: number; mlPatternLimit: number
   practiceScope: PracticeScope
   reviewLimit: number; newLimit: number; patternLimit: number
   mixPolicy: typeof MIX_POLICIES[number]
@@ -460,7 +463,7 @@ function selectNewProblems(fresh: Problem[], count: number, recency: Map<string,
 }
 
 /** Manual batches use the daily mix as weights, even after today's automatic slots are spent. */
-function extraSlots(count: number, rules: Limits, due: number, fresh: number) {
+function extraSlots(count: number, rules: Pick<Limits, 'reviewLimit' | 'newLimit'>, due: number, fresh: number) {
   const availableDue = rules.reviewLimit > 0 ? due : 0
   const availableNew = rules.newLimit > 0 ? fresh : 0
   const total = Math.min(count, availableDue + availableNew)
@@ -481,6 +484,21 @@ function shuffleKey(day: string, id: string) {
   return (hash ^ (hash >>> 13)) >>> 0
 }
 
+export function trackRules(options: Limits, track: Track) {
+  return track === 'ml'
+    ? { practiceScope: options.mlScope, newLimit: options.mlNewLimit, reviewLimit: options.mlReviewLimit, patternLimit: options.mlPatternLimit }
+    : { practiceScope: options.practiceScope, newLimit: options.newLimit, reviewLimit: options.reviewLimit, patternLimit: options.patternLimit }
+}
+
+function trackPool(options: Limits, track: Track) {
+  return {
+    rules: trackRules(options, track),
+    recency: new Map<string, string>(), subRecency: new Map<string, string>(),
+    due: [] as DueCandidate[], fresh: [] as Problem[], reserved: [] as Problem[],
+    doneNew: 0, doneDue: 0, skippedNew: 0, skippedDue: 0,
+  }
+}
+
 /** The daily budgets count distinct completed questions, including after reload.
  * Explicit replanning counts all completed reviews, including early reviews. */
 export function dailyPlan(problems: Problem[], added: Added[], today: string, options: Limits,
@@ -488,15 +506,13 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
   const plan: Today = { due: [], fresh: [], manual: [], done: [] }
   const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
   const manualById = new Map<string, Problem>()
-  const recency = new Map<string, string>()
-  const subRecency = new Map<string, string>()
-  const reserved: Problem[] = []
-  const due: DueCandidate[] = [], fresh: Problem[] = []
-  let doneNew = 0, doneDue = 0
+  const pools = { algorithm: trackPool(options, 'algorithm'), ml: trackPool(options, 'ml') }
   for (const problem of problems) {
+    const pool = pools[problem.track]
+    const { recency, subRecency, reserved, due, fresh, rules } = pool
     const attempts = problem.attempts
     const lastDay = lastPracticed(problem)
-    const inScope = inList(problem, options.practiceScope)
+    const inScope = inList(problem, rules.practiceScope)
     if (lastDay) for (const key of parentPatterns(problem)) {
       for (const sub of subpatternKeys(problem, key)) {
         if (lastDay > (subRecency.get(sub) ?? '')) subRecency.set(sub, lastDay)
@@ -508,11 +524,11 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     if (firstToday !== -1) {
       plan.done.push(problem)
       if (manual.has(problem.id)) continue
-      if (!attempts.slice(0, firstToday).some(a => a.scheduled)) doneNew++
-      else if (batch === 'replan') doneDue++
+      if (!attempts.slice(0, firstToday).some(a => a.scheduled)) pool.doneNew++
+      else if (batch === 'replan') pool.doneDue++
       else {
         const prior = review(attempts.slice(0, firstToday)).nextReview
-        if (prior && prior <= today) doneDue++
+        if (prior && prior <= today) pool.doneDue++
       }
       continue
     }
@@ -530,19 +546,36 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     const p = manualById.get(id)
     if (p) plan.manual.push(p)
   }
-  let skippedDue = 0, skippedNew = 0
   // Replanning keeps skips hidden, but only completed problems spend its budget.
-  if (batch !== 'replan') for (const kind of skips.values()) {
-    if (kind === 'due') skippedDue++
-    if (kind === 'fresh') skippedNew++
+  if (batch === undefined && skips.size) {
+    const tracks = new Map(problems.map(p => [p.id, p.track]))
+    for (const [id, kind] of skips) {
+      const pool = pools[tracks.get(id) ?? (id.startsWith('deepml:') ? 'ml' : 'algorithm')]
+      if (kind === 'due') pool.skippedDue++
+      if (kind === 'fresh') pool.skippedNew++
+    }
   }
-  const maxFresh = typeof batch === 'number' ? (options.newLimit ? batch : 0) : options.newLimit - doneNew - skippedNew
-  const selected = selectNewProblems(fresh, maxFresh, recency, subRecency, options.patternLimit, reserved)
-  const { reviewSlots, newSlots } = typeof batch !== 'number'
-    ? { reviewSlots: Math.max(0, options.reviewLimit - doneDue - skippedDue), newSlots: Math.max(0, options.newLimit - doneNew - skippedNew) }
-    : extraSlots(batch, options, due.length, selected.length)
-  plan.due = due.sort(byDueDate).slice(0, reviewSlots).map(entry => entry.problem)
-  plan.fresh = selected.slice(0, newSlots)
+  const reviews: DueCandidate[] = []
+  let priorDue = 0, priorNew = 0
+  // The picker requests one track. Keep a single count even for a mixed library.
+  let remaining = typeof batch === 'number' ? batch : undefined
+  for (const pool of Object.values(pools)) {
+    const { rules, due, fresh, recency, subRecency, reserved, doneNew, doneDue, skippedNew, skippedDue } = pool
+    const maxFresh = remaining === undefined ? Math.max(0, rules.newLimit - doneNew - skippedNew)
+      : rules.newLimit ? remaining : 0
+    const selected = selectNewProblems(fresh, maxFresh, recency, subRecency, rules.patternLimit, reserved)
+    const { reviewSlots, newSlots } = remaining === undefined
+      ? { reviewSlots: Math.max(0, rules.reviewLimit - doneDue - skippedDue), newSlots: maxFresh }
+      : extraSlots(remaining, rules, due.length, selected.length)
+    if (remaining !== undefined) remaining -= reviewSlots + newSlots
+    reviews.push(...due.sort(byDueDate).slice(0, reviewSlots))
+    plan.fresh.push(...selected.slice(0, newSlots))
+    if (batch === undefined) {
+      priorDue += doneDue + skippedDue
+      priorNew += doneNew + skippedNew
+    }
+  }
+  plan.due = reviews.sort(byDueDate).map(entry => entry.problem)
   if (options.mixPolicy === 'random') {
     plan.automaticOrder = [...plan.due, ...plan.fresh]
       .map(({ id }) => ({ id, key: shuffleKey(today, id) }))
@@ -552,8 +585,6 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
   if (options.mixPolicy === 'new-first') plan.automaticOrder = [...plan.fresh, ...plan.due].map(p => p.id)
   if (options.mixPolicy === 'interleave') {
     // A new batch or an explicit replan starts its own alternating order.
-    const priorDue = batch === undefined ? doneDue + skippedDue : 0
-    const priorNew = batch === undefined ? doneNew + skippedNew : 0
     const ids: string[] = []
     let d = 0, n = 0
     while (d < plan.due.length && n < plan.fresh.length) {

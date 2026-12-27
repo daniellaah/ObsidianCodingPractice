@@ -7,8 +7,12 @@
 1. In Obsidian desktop 1.10.3 or later, open **Settings → Community plugins**. If prompted, enable community plugins. Select **Browse**, search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
 2. Click the **Coding Practice** code icon in the ribbon or the remaining-problem count in the status bar to open the plugin.
 3. The **Practice** tab shows the destination folder. A new vault uses `Coding/Problems`. To use another location, create a folder in the vault, select **Choose problem folder** and enter its path in settings.
-4. Select **Import 250 problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. The **Library** tabs show 75, 150 and 250 members respectively. Practice history starts empty. If today’s saved queue is empty, select **Add practice problems** to start a batch after import.
-5. If you already have problem notes or an import was interrupted, run **Coding Practice: Import all three built-in lists**. It fills in missing problems and list memberships. Your configured folder takes precedence.
+4. Select **Import 250 algorithms** or **Import 75 ML problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. Use **DSA** or **ML** to switch tracks and choose a list. Practice history starts empty. If today’s saved queue is empty, select **Add practice problems** to start a batch after import.
+5. If you already have problem notes or an import was interrupted, run **Import 250 algorithm problems** or **Import 75 ML problems from Deep-ML** from the command palette. It fills in missing problems and list memberships. Your configured folder takes precedence.
+
+The ML import creates 75 notes in the **Deep-ML** subfolder. ML Core 30 is included in ML Coding 60. LLM Coding 20 shares five problems with the 60. Open Deep-ML from a card, sign in there to solve the problem, and rate it back in Obsidian. Imports preserve the saved queue for today.
+
+New notes include `track: algorithm` or `track: ml`. Old notes without this property stay in the algorithm track unless their ID starts with `deepml:`. You can set `track: ml` on a custom problem. Existing notes and logs need no migration.
 
 Blind 75 was created by Yangshun Tay. The catalog uses the edition published by NeetCode, which also created NeetCode 150 and NeetCode 250. [List sources and notices](../catalog/README.md)
 
@@ -18,7 +22,7 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 Adding a problem by link and importing a study list both create two empty sections. Use `# Code` for the reference solution and `# History` for each attempt’s code, reasoning, mistakes and review. Existing notes keep their headings and content.
 
-Each new note starts with `problem_id`, `title`, `source`, `difficulty` and `practice_log: []`. The plugin adds `problem_sets`, `patterns`, `subpatterns` and `companies` when they have values. The first rating adds the five review properties listed below. If you rate from a problem note, **Undo** in the notification restores the previous properties and keeps any review you added in the meantime.
+Each new note starts with `problem_id`, `title`, `source`, `track`, `difficulty` and `practice_log: []`. The plugin adds `problem_sets`, `patterns`, `subpatterns` and `companies` when they have values. The first rating updates the log and adds `next_review`. If you rate from a problem note, **Undo** in the notification restores the previous properties and keeps any review you added in the meantime.
 
 ## Complete a practice session
 
@@ -50,7 +54,7 @@ Each rating button shows when that rating would bring the problem back, such as 
 ### Manage today's queue
 
 - The queue always stays visible below the card, at every pane width. Choose a pending row to practice that problem. Completed titles stay in the history list, where the row menu can open the note. In the queue, the current problem keeps its place in the list, marked with an accent bar. Each row shows the difficulty in English and why the problem is due today: **New** in purple, **Review** in blue, **overdue** in orange, and **Added** or **Awaiting first schedule** in gray. **Esc** moves focus from the queue to the card.
-- Select **Clear queue** on the right of the queue heading to remove today’s pending problems. Completed and skipped entries stay in place. To choose your next problem, open **Library** and select **Add** beside it.
+- Select **Clear queue** on the right of the queue heading to remove today’s pending problems. Completed and skipped entries stay in place. To choose your next problem, open **DSA** or **ML** and select **Add** beside it.
 - Drag a pending row or use **Alt + ↑ / ↓** to reorder it. The order is saved for the current local day. Reopening the practice tab resumes your selected pending problem or returns to the first pending problem if your selection has left the queue.
 - Use the row's context menu to skip a problem for today. Restore it from the notification or the skipped section. To keep a problem out of future queues, suspend it. Resuming uses its existing review history.
 - The plugin saves one ordered queue per problem folder and local day, after the library is indexed. If Obsidian is closed at midnight, the next startup creates the new day’s queue. Rating or skipping a problem removes only that row from pending practice. Reopening Obsidian resumes the saved queue.
@@ -65,18 +69,18 @@ Each rating button shows when that rating would bring the problem back, such as 
 
 ### Keyboard controls
 
-Focus the active **Practice**, **Library** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. With a queue row focused, **J / K** and the arrows move focus between rows. **Enter** or **Space** selects the row. **Esc** focuses the card, and rating, copy and open-original shortcuts always act on the card. You can use **Shift + F10** on a focused library title to open its actions.
+Focus the active **Practice**, **DSA**, **ML** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. With a queue row focused, **J / K** and the arrows move focus between rows. **Enter** or **Space** selects the row. **Esc** focuses the card, and rating, copy and open-original shortcuts always act on the card. You can use **Shift + F10** on a focused library title to open its actions.
 
 ## Browse the library and add a problem
 
-Open **Library**. Use the selector above the coverage bar to choose **All**, **LeetCode** or a study list. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to put it first in today’s pending queue.
+Open **DSA** for data structures and algorithms or **ML** for machine learning. Choose a study list above the coverage bar. Each tab keeps its own search and filters while you switch between them. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to put it first in today’s pending queue.
 
 NeetCode 250 problems use individual technique labels such as DFS, BST and Traversal. A problem can have several labels or an empty list when the pattern is sufficient. Existing notes with their shipped labels use the revised classification in the library and queue automatically. You can keep your Markdown, custom goals and rating history in place.
 
 ![Library showing list coverage, search, filters and the queue action](screenshots/library.png)
 
-1. Select **Library → Add problem** or run **Coding Practice: Add a problem by link**.
-2. Paste a supported LeetCode, leetcode.cn or FastPrep problem URL. A new LeetCode problem requires a connection to look up its number, title and difficulty. For FastPrep, enter the title. Expand the optional fields to set difficulty or company tags.
+1. Select **Add problem** on the **DSA** or **ML** tab or run **Coding Practice: Add a problem by link**.
+2. Paste a supported LeetCode, leetcode.cn, Deep-ML or FastPrep problem URL. Deep-ML matches one of the 75 bundled titles offline or asks you to supply one. A new LeetCode problem requires a connection to look up its number, title and difficulty. For FastPrep, enter the title. Expand the optional fields to set difficulty or company tags.
 3. Leave **Add to today** checked for immediate practice, or clear it to save the problem for later. Select **Create note**. An existing URL shows the matching problem and its queue status so you can reuse the note.
 
 ![Add problem dialog with a LeetCode URL and Add to today selected](screenshots/add-problem.png)
@@ -93,17 +97,21 @@ Expand **FSRS trial** to compare upcoming review counts and cross-day prediction
 
 ## Configure daily practice
 
-Open **Settings → Coding Practice** and select **Save rules**. The new rules take effect immediately. When asked whether to replan today’s remaining queue, choose **Yes** to replace pending problems, manual additions and their ordering. Completed problems count toward the new limits and skipped problems stay skipped. For example, after three completed reviews, a new limit of 20 reviews and zero new problems allows up to 17 more reviews. Choose **No** or dismiss the prompt to keep the current queue. Extra practice and future daily queues use the saved rules either way.
+Open **Settings → Coding Practice** and select **Save rules**. The new rules take effect immediately. When asked whether to replan today’s remaining queue, choose **Yes** to replace pending problems, manual additions and their ordering. Completed problems count toward the new limits of their own track and skipped problems stay skipped. For example, after three completed reviews, a new limit of 20 reviews and zero new problems allows up to 17 more reviews. Choose **No** or dismiss the prompt to keep the current queue. Extra practice and future daily queues use the saved rules either way.
 
 | Setting | Default | Options and effect |
 | --- | --- | --- |
-| Daily practice scope | All | Limit automatic picks and extra-practice suggestions to one of the three study lists. |
-| Daily limits | 10 reviews and 2 new problems | Set either limit to zero to disable automatic picks in that category. |
+| Algorithm practice scope | All | Limit automatic picks and extra-practice suggestions to one of the three study lists. |
+| ML problem set | All ML problems | Choose ML Core 30, ML Coding 60 or LLM Coding 20 to narrow the ML pool. |
+| ML limits | 2 reviews and 1 new problem | Set both to zero to pause ML. Unused slots stay in their track. |
+| Algorithm limits | 10 reviews and 2 new problems | Set either limit to zero to disable automatic picks in that category. |
 | Queue order | Reviews first | Start with reviews, start with new problems, alternate one of each starting with a review, or shuffle for the day. Each order presents the same picks. |
 
-Reviews start with the earliest due date. For new problems, the queue selects the least recently practiced patterns and shares slots evenly among them. Within each pattern it rotates sub-patterns the same way. Never-practiced groups come first. Ratings anywhere in the library count toward each label on the problem, so Tree / DFS and Graph / DFS have separate histories.
+![Independent ML limits in a test vault set to two new problems and two reviews](screenshots/ml-settings.png)
 
-Leave **Maximum patterns for daily new problems** blank for unlimited coverage. For example, 20 slots across three patterns split 7/7/6 when all three have enough candidates. If one runs short, its slots go to the other selected patterns. A problem with multiple patterns must fit within the cap and is picked once. Problems without a pattern can fill remaining slots.
+The two tracks share the selected queue order. When adding extra practice in a mixed library, choose one track for the batch. Reviews start with the earliest due date. For new problems, the queue selects the least recently practiced patterns and shares slots evenly among them. Within each pattern it rotates sub-patterns the same way. Never-practiced groups come first. Ratings anywhere in the same track count toward each label on the problem, so Tree / DFS and Graph / DFS have separate histories.
+
+For each track, leave **Maximum patterns for new problems** blank for unlimited coverage. For example, 20 slots across three patterns split 7/7/6 when all three have enough candidates. If one runs short, its slots go to the other selected patterns. A problem with multiple patterns must fit within the cap and is picked once. Problems without a pattern can fill remaining slots.
 
 On upgrade, existing notes appear under the canonical names in the library, filters and rotation. Both DP categories share Dynamic Programming history, both heap spellings share Heap / Priority Queue, and the remaining renamed patterns appear as Tree, Trie, Interval and Array & Hash. The plugin reads existing note properties and ratings in place. No reimport is needed.
 

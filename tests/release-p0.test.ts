@@ -78,7 +78,7 @@ it('keeps a new linked note sparse through restart, rebuild, first rating and un
   await addProblem(plugin, { url, title: 'Example', difficulty: 'Easy', companies: [], queue: false })
   const [path] = v.files.keys()
   const fresh = v.read(path)
-  expect(props(fresh)).toEqual({ problem_id: 'fastprep:example', title: 'Example', difficulty: 'Easy', source: url, ratings: [] })
+  expect(props(fresh)).toEqual({ problem_id: 'fastprep:example', track: 'algorithm', title: 'Example', difficulty: 'Easy', source: url, ratings: [] })
   expect(splitNote(fresh)!.body).toBe('\n# Code\n\n# History\n')
 
   const restarted = await v.start()
@@ -679,4 +679,47 @@ it('keeps a changed or ambiguous rating intact, and allows retry after the confl
   await receipt.undo()
   expect(props(v.read(path))).toEqual({ problem_id: 'custom:x', title: 'Test', other: '007', ratings: [] })
   expect(v.read(path)).toContain('Keep this edit.')
+})
+
+it('imports Deep-ML offline, reuses a linked problem, and keeps ML ratings on restart', async () => {
+  const v = fixture(), plugin = await v.start()
+  const add = (number: number, title = '') => addProblem(plugin, {
+    url: 'https://deep-ml.com/problems/' + number + '?from=list', title, difficulty: '', companies: [], queue: false,
+  })
+  await add(17)
+  await plugin.settingsChanged(true, false)
+  const problem = plugin.problems()[0]
+  expect(problem).toMatchObject({ id: 'deepml:17', track: 'ml', source: 'deepml', number: 17,
+    title: 'K-Means Clustering', url: 'https://www.deep-ml.com/problems/17', difficulty: 'Medium' })
+  await plugin.rate(problem, 'good')
+  const rated = v.read(problem.path)
+  await plugin.importBuiltIn('ml')
+  await plugin.importBuiltIn('ml')
+  expect(v.files.size).toBe(75)
+  expect(v.read(problem.path)).toBe(rated)
+  expect((await add(17)).created).toBe(false)
+  await expect(add(99999)).rejects.toThrow('title')
+  await add(99999, 'My ML task')
+  const reopened = await v.start()
+  expect(reopened.problems()).toHaveLength(76)
+  expect(reopened.problems().filter(p => p.track === 'ml')).toHaveLength(76)
+  expect(reopened.problems().find(p => p.id === problem.id)?.attempts).toHaveLength(1)
+  expect(reopened.extraProblems(3, 'algorithm')).toEqual([])
+  const ids = reopened.extraProblems(3, 'ml').map(p => p.id)
+  expect(ids).toHaveLength(3)
+  expect(await reopened.addExtraProblems(3, reopened.day(), ids, 'ml')).toBe(3)
+  expect(reopened.pending().map(p => p.id)).toEqual(ids)
+})
+
+it('keeps a pre-existing custom Deep-ML link usable without duplicating its history', async () => {
+  const v = fixture()
+  const path = 'Empty/legacy.md'
+  v.put(path, note('problem_id: custom:kmeans\nsource: https://deep-ml.com/problems/17?from=old\nratings: ["2026-01-02 good"]\nnext_review: 2026-01-09\n'))
+  const plugin = await v.start()
+  const before = v.read(path)
+  await plugin.importBuiltIn('ml')
+  expect(v.files.size).toBe(75)
+  expect(v.read(path)).toBe(before)
+  expect(plugin.problems().find(p => p.id === 'custom:kmeans')?.attempts).toHaveLength(1)
+  expect(plugin.problems().some(p => p.id === 'deepml:17')).toBe(false)
 })

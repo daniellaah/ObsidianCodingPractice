@@ -170,7 +170,7 @@ describe('a new note', () => {
     expect(notePath('F', { id: 'fastprep:a-b', source: 'fastprep', number: null, title: 'Example: split & merge 二分' })).toBe('F/FastPrep/FastPrep_Example_split_merge_二分.md')
     expect(notePath('F', { id: 'fastprep:a-b', source: 'fastprep', number: null, title: '***' })).toBe('F/FastPrep/FastPrep_a-b.md')
     const text = noteText(fresh)
-    expect(text).toBe('---\nproblem_id: "leetcode:1"\ntitle: "Two Sum"\nsource: "https://leetcode.com/problems/two-sum/"\ndifficulty: "Easy"\n'
+    expect(text).toBe('---\nproblem_id: "leetcode:1"\ntitle: "Two Sum"\nsource: "https://leetcode.com/problems/two-sum/"\ndifficulty: "Easy"\ntrack: "algorithm"\n'
       + 'companies: ["Amazon"]\npractice_log: []\n---\n\n# Code\n\n# History\n')
     expect(legacyHistory(text)).toEqual([])
   })
