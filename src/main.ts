@@ -283,8 +283,8 @@ export default class CodingPlugin extends Plugin {
       const { created, reused, conflicts, conflictCount, failure } = result
       const summary = t(`Created ${created} · reused ${reused} · conflicts ${conflictCount}`, `新增 ${created} 道 · 复用 ${reused} 道 · 冲突 ${conflictCount} 道`)
       if (!conflictCount && !failure) {
-        const hint = track === 'ml' && created ? t('Today’s queue is unchanged. Add a problem from Library to start now.',
-          '今日队列已保留。想立即练习，可在题库中将 ML 题加入今天。') : ''
+        const hint = track === 'ml' && created ? t('Today’s queue is unchanged. Add a problem from the ML tab to start now.',
+          '今日队列已保留。想立即练习，可在 ML 页将题目加入今天。') : ''
         new Notice(hint ? summary + '\n' + hint : summary)
         return
       }
@@ -438,7 +438,7 @@ export default class CodingPlugin extends Plugin {
   assertUnambiguous(id: string, url = '') {
     if (!this.ready) throw new Error(this.t('Please wait for the problem library to finish indexing.', '请等题库读取完成后再试。'))
     const conflicts = this.identities.blockedPaths(id, url)
-    if (conflicts.length) throw new Error(this.t('Check problem identity in Library: ', '请在题库检查题目标识：') + conflicts.join(', '))
+    if (conflicts.length) throw new Error(this.t('Check problem identity in DSA or ML: ', '请在 DSA 或 ML 中检查题目标识：') + conflicts.join(', '))
   }
 
   private assertWritable(p: Pick<Problem, 'path' | 'id'>, generation: number) {

@@ -16,25 +16,25 @@ Practice coding interview problems in Obsidian. Choose from 250 algorithm proble
 ## Quick start
 
 1. Open **Settings → Community plugins → Browse** in Obsidian desktop. Search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
-2. Click the **Coding Practice** code icon in the ribbon. Check the destination folder and choose **Import 250 algorithms** or **Import 75 ML problems**. Import either track offline. To add the other later, choose it in **Library**. Overlapping problems share one note and one review history.
+2. Click the **Coding Practice** code icon in the ribbon. Check the destination folder and choose **Import 250 algorithms** or **Import 75 ML problems**. Import either track offline. To add the other later, open its **DSA** or **ML** tab. Overlapping problems share one note and one review history.
 3. In **Practice**, open the original problem to solve it. Use the note icon below the title to record your approach. Back on the practice card, choose **Again**, **Hard**, **Good** or **Easy**. Each rating shows when the problem comes back; hover over it to read its description. After you rate, the card advances. If you rate from a problem note instead, its notification offers **Undo**.
-4. To grow the library, open **Library → Add problem**, paste a LeetCode, Deep-ML or FastPrep link and click **Create note**. Leave **Add to today** checked to practice it immediately.
+4. To grow the library, select **Add problem** on the **DSA** or **ML** tab, paste a LeetCode, Deep-ML or FastPrep link and click **Create note**. Leave **Add to today** checked to practice it immediately.
 
 You can complete the whole session in the queue with a problem note and a rating. For example, you might revise a handwritten solution twice, or ask an external assistant to summarize a mock interview twice. In either case, choosing **Hard** once records one attempt and schedules one review. The assistant prompt and the FSRS trial are optional. You choose the recap wording, language and headings in your template or vault rules.
 
 ## ML Coding
 
-In **Library → ML**, import the 75 [Deep-ML](https://www.deep-ml.com/problems) problems, then choose **ML Core 30**, **ML Coding 60** or **LLM Coding 20** from the list menu. Core 30 is part of Coding 60, and five LLM problems overlap. Open the Deep-ML link on the practice card to solve a problem in your browser, then rate it in Obsidian. Deep-ML requires sign-in to open full problems.
+In **ML**, import the 75 [Deep-ML](https://www.deep-ml.com/problems) problems, then choose **ML Core 30**, **ML Coding 60** or **LLM Coding 20** above the coverage bar. Core 30 is part of Coding 60, and five LLM problems overlap. Open the Deep-ML link on the practice card to solve a problem in your browser, then rate it in Obsidian. Deep-ML requires sign-in to open full problems.
 
-Set daily limits for each track in **Settings → Coding Practice**. ML starts at one new problem and two reviews per day once ML notes exist. Both tracks share one queue. Import preserves today's queue. Use **Add** in Library to practice a specific problem now.
+Set daily limits for each track in **Settings → Coding Practice**. ML starts at one new problem and two reviews per day once ML notes exist. Both tracks share one queue. Import preserves today's queue. Use **Add** on either tab to practice a specific problem now.
 
 | ML library | Mixed queue | Daily limits |
 |---|---|---|
-| [![ML Core 30 filter](docs/screenshots/ml-library.png)](docs/screenshots/ml-library.png) | [![One queue with separate progress for Algorithms and ML](docs/screenshots/ml-queue.png)](docs/screenshots/ml-queue.png) | [![Example ML settings in a test vault](docs/screenshots/ml-settings.png)](docs/screenshots/ml-settings.png) |
+| [![ML Core 30 filter](docs/screenshots/ml-library.png)](docs/screenshots/ml-library.png) | [![One queue with separate progress for DSA and ML](docs/screenshots/ml-queue.png)](docs/screenshots/ml-queue.png) | [![Example ML settings in a test vault](docs/screenshots/ml-settings.png)](docs/screenshots/ml-settings.png) |
 
-## Practice, library and activity
+## Practice, DSA, ML and activity
 
-| Library | Activity |
+| DSA | Activity |
 | --- | --- |
 | [![Library with list coverage, filters and problem rows](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Activity with streaks, a practice calendar and daily attempts](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
 | Search by title or filter by pattern, difficulty and review status. Add a result to today's queue. | Select a calendar day to revisit its problems and ratings. |

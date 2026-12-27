@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canonical, defaultFields, defaultSettings, loadSettings, validFields } from '../src/config'
 import { identifyNote } from '../src/identity'
+import { inList } from '../src/problem-lists'
 import { mlProblems } from '../src/import-library'
 import { dailyPlan, orderedPending, parseProblem } from '../src/model'
 import { noteText, parseLink } from '../src/notes'
@@ -29,6 +30,17 @@ describe('practice tracks', () => {
       expect(() => parseLink('https://deep-ml.com/problems/' + path)).toThrow()
     expect(identifyNote('note.md', { problem_id: 'deepml:17', source: 'https://www.deep-ml.com/problems/18' }))
       .toMatchObject({ expected: 'deepml:18', error: 'Source and problem ID disagree' })
+  })
+
+  it('keeps named lists and the LeetCode filter inside their own track', () => {
+    const mixed = note('leetcode:7', '', ['MLCore30', 'Blind75'])
+    expect(inList(mixed, 'blind75')).toBe(true)
+    expect(inList(mixed, 'mlCore30')).toBe(false)
+    const reassigned = { ...mixed, track: 'ml' as const }
+    expect(inList(reassigned, 'mlCore30')).toBe(true)
+    expect(inList(reassigned, 'blind75')).toBe(false)
+    expect(inList(reassigned, 'leetcode')).toBe(false)
+    expect(inList(reassigned, 'algorithm')).toBe(false)
   })
 
   it('maps the track field, preserves old aliases and defaults old notes to algorithms', () => {

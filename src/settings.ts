@@ -152,7 +152,7 @@ export class PracticeSettings extends PluginSettingTab {
     const scheduled = this.plugin.scheduledRules
     const baseline = queueRules(scheduled?.rules ?? s)
     const draft = this.draft ?? { ...baseline }
-    rows = section('Daily practice · Algorithms', '每日出题 · 算法')
+    rows = section('Daily practice · DSA', '每日出题 · DSA')
     const saveDescription = scheduled
       ? t('Editing the rules scheduled for ' + scheduled.from + '.', '正在编辑将于 ' + scheduled.from + ' 生效的规则。')
       : t('Save changes, then choose whether to replan today’s queue.', '保存规则后可选择是否重排今天的队列。')

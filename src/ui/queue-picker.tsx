@@ -37,7 +37,7 @@ export function PickProblems({ plugin, close, save }: {
   return <form className="cp-add-form" onSubmit={e => { e.preventDefault(); plugin.run(submit) }}>
     {tracks.size > 1 && <label>{t('Practice track', '练习方向')}<select disabled={saving} value={track}
       onChange={e => select(e.target.value as Track)}>
-      <option value="algorithm">{t('Algorithms', '算法')}</option><option value="ml">ML Coding</option>
+      <option value="algorithm">DSA</option><option value="ml">ML Coding</option>
     </select></label>}
     <p className="cp-muted">{t('Active practice scope', '当前练习范围')} · {scope === 'all' ? LISTS[track] : LISTS[scope]}</p>
     <label>{t('Number of problems', '追加题数')}<Input autoFocus type="number" min="1" step="1" value={quantity}

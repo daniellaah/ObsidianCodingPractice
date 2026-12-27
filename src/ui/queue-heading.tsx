@@ -14,7 +14,7 @@ export function QueueHeading({ t, pending, done, skipped, queueId, ml }: {
     </div>
     <Progress value={total ? done * 100 / total : 0} aria-label={t('Daily progress', '今日进度')} aria-valuetext={t(done + ' of ' + total + ' done', '已完成 ' + done + ' / ' + total)}/>
     {ml && ml.total > 0 && ml.total < total && <div className="cp-track-progress">
-      <span>{t('Algorithms', '算法')} <strong>{done - ml.done} / {total - ml.total}</strong></span>
+      <span>DSA <strong>{done - ml.done} / {total - ml.total}</strong></span>
       <span>ML <strong>{ml.done} / {ml.total}</strong></span>
     </div>}
   </>
