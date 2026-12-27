@@ -50,9 +50,10 @@ export function errorText(error: unknown, t: Translate) {
     'Invalid problem properties': '无法读取这篇笔记的题目属性。',
     'Problem identity changed': '题目编号已变更，请重新选择题目。',
     'This rating changed or cannot be identified. Check the practice log.': '这条评级已变更或无法唯一识别，请检查笔记的练习记录。',
-    'Enter a LeetCode or FastPrep problem link': '请输入 LeetCode 或 FastPrep 题目链接。',
+    'Enter a LeetCode, Deep-ML or FastPrep problem link': '请输入 LeetCode、Deep-ML 或 FastPrep 题目链接。',
     'Use a public problem link': '请输入公开的题目链接。',
-    'Use a LeetCode or FastPrep problem link': '请输入 LeetCode 或 FastPrep 题目链接。',
+    'Use a LeetCode, Deep-ML or FastPrep problem link': '请输入 LeetCode、Deep-ML 或 FastPrep 题目链接。',
+    'Enter the title for a new Deep-ML problem': '请填写新 Deep-ML 题目的标题。',
     'Enter the title for a new FastPrep problem': '请填写新 FastPrep 题目的标题。',
     'LeetCode could not be reached for the problem number. Try again in a moment.': '暂时无法从 LeetCode 获取题号，请稍后重试。',
   }

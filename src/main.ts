@@ -1,8 +1,8 @@
 import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml, type WorkspaceLeaf } from 'obsidian'
 import { AddProblemModal } from './add'
-import { builtInProblems, importLibrary } from './import-library'
+import { catalogs, importLibrary } from './import-library'
 import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields, type Field, type Fields } from './config'
-import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Rating } from './model'
+import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Track, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
 import { nextReviewProperty, ratingConflict, ratingFields, removeRating, splitNote, trackReviewAliases, updateNote, writeProperties, type NoteChange, type RatingMappings } from './storage'
@@ -123,7 +123,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   refreshCommands() {
-    for (const id of ['open', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'import-legacy-ratings', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
+    for (const id of ['open', 'add-problem', 'import-library', 'import-ml', 'open-next', 'rebuild-properties', 'import-legacy-ratings', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
     this.commands()
   }
 
@@ -144,7 +144,8 @@ export default class CodingPlugin extends Plugin {
       } })
     command('open', 'Open practice', '打开练习', () => this.open())
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
-    command('import-library', 'Import all three built-in lists', '导入全部三个内置题单', () => this.importBuiltIn(), true)
+    command('import-library', 'Import 250 algorithm problems', '导入 250 道算法题', () => this.importBuiltIn(), true)
+    command('import-ml', 'Import 75 ML problems from Deep-ML', '导入 75 道 Deep-ML 题目', () => this.importBuiltIn('ml'), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
     command('rebuild-properties', 'Rebuild properties from history', '由记录重算属性', () => this.rebuild(), true)
     current('import-legacy-ratings', 'Import legacy ratings from current note', '从当前题导入旧版评级', p => this.importLegacyRatings(p))
@@ -264,22 +265,29 @@ export default class CodingPlugin extends Plugin {
     if (sync && this.stale.size) this.run(() => this.syncMirrors())
   }
 
-  async importBuiltIn() {
+  async importBuiltIn(track: Track = 'algorithm') {
     if (this.importing || !this.ready) return
     this.importing = true
     const generation = this.generation
     const folder = this.folder
     const current = () => generation === this.generation && folder === this.folder
     const t = this.t
+    const customLinks = new Map(this.problems().filter(p => p.source === 'custom').map(p => [problemUrl(p.url), p]))
     const progress = new Notice(t('Importing problem library…', '正在导入题库…'), 0)
     try {
       const result = await importLibrary(this.app, this.folder, this.config.fields,
-        id => this.problems().find(note => note.id === id), (id, url) => this.identities.blockedPaths(id, url), current,
-        count => progress.setMessage(t('Importing problems · ', '正在导入题目 · ') + count + '/' + builtInProblems.length))
+        (id, url) => this.problems().find(note => note.id === id) ?? customLinks.get(url),
+        (id, url) => this.identities.blockedPaths(id, url), current,
+        count => progress.setMessage(t('Importing problems · ', '正在导入题目 · ') + count + '/' + catalogs[track].length), track)
       if (!result || !current()) return
       const { created, reused, conflicts, conflictCount, failure } = result
       const summary = t(`Created ${created} · reused ${reused} · conflicts ${conflictCount}`, `新增 ${created} 道 · 复用 ${reused} 道 · 冲突 ${conflictCount} 道`)
-      if (!conflictCount && !failure) { new Notice(summary); return }
+      if (!conflictCount && !failure) {
+        const hint = track === 'ml' && created ? t('Today’s queue is unchanged. Add a problem from Library to start now.',
+          '今日队列已保留。想立即练习，可在题库中将 ML 题加入今天。') : ''
+        new Notice(hint ? summary + '\n' + hint : summary)
+        return
+      }
       const message = createFragment()
       message.createDiv({ text: summary })
       if (failure) message.createDiv({ text: t('Import paused at ', '导入暂停于 ') + failure.path + ' · ' + failure.message })
@@ -287,7 +295,7 @@ export default class CodingPlugin extends Plugin {
         const link = message.createDiv().createEl('a', { text: path, href: '#' })
         link.onclick = event => { event.preventDefault(); this.run(() => this.openNote({ path })) }
       }
-      message.createDiv({ text: t('Run “Import all three built-in lists” to retry.', '处理后可运行「导入全部三个内置题单」重试。') })
+      message.createDiv({ text: t('Run the same import again to retry.', '处理后可再次导入相同题库。') })
       new Notice(message, 0)
     } finally {
       progress.hide()
@@ -604,17 +612,17 @@ export default class CodingPlugin extends Plugin {
     return p.suspended ? 'suspended' as const : this.today().unavailable.get(p.id)
   }
 
-  extraProblems(count: number) {
+  extraProblems(count: number, track: Track = 'algorithm') {
     if (!this.ready || !Number.isSafeInteger(count) || count < 1 || this.pending().length) return []
     const queue = this.dayQueue(this.day())
-    // Keep the full library for pattern history, but exclude all IDs already assigned today.
+    // Keep the full track for pattern history, but exclude all IDs already assigned today.
     const assigned = new Map(queue.rows.map(row => [row.id, row.kind]))
-    return orderedPending(dailyPlan(this.problems(), [], queue.day, this.config, assigned, count))
+    return orderedPending(dailyPlan(this.problems().filter(p => p.track === track), [], queue.day, this.config, assigned, count))
   }
 
-  async addExtraProblems(count: number, day: string, expected: string[]) {
+  async addExtraProblems(count: number, day: string, expected: string[], track: Track = 'algorithm') {
     const changed = await this.editQueue(queue => {
-      const picks = this.extraProblems(count)
+      const picks = this.extraProblems(count, track)
       if (queue.day !== day || !picks.length || picks.length !== expected.length ||
         picks.some((p, index) => p.id !== expected[index])) return
       return [...queue.rows, ...picks.map(p => ({ id: p.id, kind: 'manual' as const }))]

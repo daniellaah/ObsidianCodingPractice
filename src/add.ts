@@ -1,5 +1,6 @@
 import { Modal, Notice, requestUrl } from 'obsidian'
 import { isRecord } from './config'
+import { mlProblems } from './import-library'
 import { findProblemByUrl, problemUrl } from './identity'
 import type CodingPlugin from './main'
 import { DIFFICULTIES, displayTitle, type Difficulty, type Problem } from './model'
@@ -48,11 +49,13 @@ export async function addProblem(plugin: CodingPlugin, input: { url: string; tit
       if (!existing) fresh = { id, source: 'leetcode', number: found.number, title: title || found.title, url: link.url,
         difficulty: difficulty ?? found.difficulty, companies: input.companies }
     } else {
-      const id = 'fastprep:' + link.slug
+      const id = link.source + ':' + link.slug
       existing = plugin.problems().find(problem => problem.id === id)
       if (!existing) {
-        if (!title) throw new Error('Enter the title for a new FastPrep problem')
-        fresh = { id, source: 'fastprep', number: null, title, url: link.url, difficulty: difficulty ?? 'Unknown', companies: input.companies }
+        const entry = mlProblems.find(p => p.id === id)
+        if (!title && !entry) throw new Error(link.source === 'deepml' ? 'Enter the title for a new Deep-ML problem' : 'Enter the title for a new FastPrep problem')
+        fresh = { ...entry, id, source: link.source, number: link.source === 'deepml' ? Number(link.slug) : null,
+          title: title || entry!.title, url: link.url, difficulty: difficulty ?? entry?.difficulty ?? 'Unknown', companies: input.companies }
       }
     }
   }

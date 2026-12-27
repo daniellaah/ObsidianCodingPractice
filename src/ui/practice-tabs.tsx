@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Select } from '@base-ui/react/select'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'lucide-react'
+import { catalogs } from '../import-library'
+import { ML_SCOPES, PRACTICE_SCOPES } from '../problem-lists'
 import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
 import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
@@ -17,6 +19,7 @@ export type PracticeTab = 'practice' | 'library' | 'activity'
 export function PracticeTabs({ plugin, desk, tab, change }: {
   plugin: CodingPlugin; desk: HTMLElement; tab: PracticeTab; change: (tab: PracticeTab) => void
 }) {
+  const [list, selectList] = useState<List>('all')
   const [visitedLibrary, setVisitedLibrary] = useState(false)
   useEffect(() => { if (tab === 'library') setVisitedLibrary(true) }, [tab])
   const [activityDate, setActivityDate] = useState('')
@@ -31,7 +34,7 @@ export function PracticeTabs({ plugin, desk, tab, change }: {
     </TabsList></div>
     {!plugin.ready && <p className="cp-empty" role="status">{t('Reading problem notes…','正在读取题目笔记…')}</p>}
     <TabsContent keepMounted value="practice" className="cp-tab-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
-    <TabsContent keepMounted value="library" className="cp-tab-panel cp-library-panel">{plugin.ready && (tab === 'library' || visitedLibrary) && <Library plugin={plugin}/>}</TabsContent>
+    <TabsContent keepMounted value="library" className="cp-tab-panel cp-library-panel">{plugin.ready && (tab === 'library' || visitedLibrary) && <Library plugin={plugin} list={list} selectList={selectList}/>}</TabsContent>
     <TabsContent keepMounted value="activity" className="cp-tab-panel">{plugin.ready && (tab === 'activity') && <ActivityPage plugin={plugin} picked={activityDate} pick={setActivityDate}/>}</TabsContent>
   </Tabs>
 }
@@ -70,9 +73,8 @@ const lists = Object.keys(LISTS) as List[]
 const libraryPageSize = 50
 const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b))
 
-function Library({ plugin }: { plugin: CodingPlugin }) {
+function Library({ plugin, list, selectList }: { plugin: CodingPlugin; list: List; selectList: (list: List) => void }) {
   const { t } = plugin
-  const [list, selectList] = useState<List>('all')
   const [filters, setFilters] = useState(noLibraryFilters)
   const [set, chooseSet] = useState('')
   const [scope, chooseScope] = useState('')
@@ -96,6 +98,11 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
   const problems = plugin.problems()
   const { day, unavailable } = plugin.today()
   const pools = useMemo(() => Object.fromEntries(lists.map(key => [key, problems.filter(p => inList(p, key))])) as Record<List, Problem[]>, [problems])
+  const track = list === 'all' ? undefined : list === 'ml' || ML_SCOPES.some(key => key === list) ? 'ml' : 'algorithm'
+  const listKeys: List[] = track === 'ml' ? ['ml', ...ML_SCOPES.slice(1)]
+    : ['algorithm', 'leetcode', ...PRACTICE_SCOPES.slice(1)]
+  const ids = useMemo(() => new Set(problems.map(p => p.id)), [problems])
+  const missing = track && catalogs[track].some(p => !ids.has(p.id))
   const pool = pools[list]
   const sets = useMemo(() => unique(pool.flatMap(p => p.problemSets)), [pool])
   const members = useMemo(() => set ? pool.filter(p => p.problemSets.includes(set)) : pool, [set, pool])
@@ -182,13 +189,21 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       </div>
       <section className="cp-library-summary">
         <div className="cp-library-toolbar">
-          <select className="cp-compact-pool" aria-label={t('Library range','题库范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
-            {lists.map(key => <option key={key} value={key}>{key === 'all' ? t('All','全部') : LISTS[key]} · {pools[key].length}</option>)}
+          <div className="cp-track-switch" role="group" aria-label={t('Practice track', '练习方向')}>
+            {(['all', 'algorithm', 'ml'] as const).map(key =>
+              <Button key={key} variant="ghost" aria-pressed={(track ?? 'all') === key} onClick={() => switchPool(key)}>
+                {key === 'all' ? t('All', '全部') : key === 'ml' ? 'ML' : t('Algorithms', '算法')}
+                <span className="cp-count">{pools[key].length}</span>
+              </Button>)}
+          </div>
+          <select aria-label={t('Library range', '题库范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
+            {(track ? listKeys : lists).map(key => <option key={key} value={key}>
+              {key === 'all' ? t('All problems', '全部题目') : LISTS[key]} · {pools[key].length}
+            </option>)}
           </select>
-          <div className="cp-library-lists" role="group" aria-label={t('Libraries', '题库范围')}>{lists.map(key =>
-            <Button key={key} variant="ghost" aria-pressed={list === key} onClick={() => switchPool(key)}>
-              {key === 'all' ? t('All','全部') : LISTS[key]}{(key === 'all' || key === 'leetcode') && <span className="cp-count">{pools[key].length}</span>}
-            </Button>)}</div>
+          {track && missing && problems.length > 0 && <Button onClick={() => plugin.run(() => plugin.importBuiltIn(track))}>
+            <Plus/>{track === 'ml' ? t('Import 75 ML problems', '导入 75 道 ML 题') : t('Import 250 algorithms', '导入 250 道算法题')}
+          </Button>}
         </div>
         <div className="cp-library-progress">
           <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set || (list === 'all' ? t('All','全部') : LISTS[list]))}</strong>
@@ -221,7 +236,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
           {dropdown('difficulty', t('All difficulties','全部难度'), DIFFICULTIES)}
           <select aria-label={t('Review status', '复习状态')} value={scope} onChange={e => { chooseScope(e.target.value); setLimit(libraryPageSize) }}>
             <option value="">{t('All review statuses', '全部复习状态')}</option><option value="unscheduled">{t('Awaiting first schedule','待首次排期')}</option><option value="due">{t('Due', '到期')}</option><option value="new">{t('Unpracticed', '未练过')}</option><option value="suspended">{t('Suspended', '已暂停')}</option></select>
-          {sets.some(s => !['Blind75','NeetCode150','NeetCode250'].includes(s)) && <select aria-label={t('Problem set','题单')} value={set} onChange={e => switchPool(list, e.target.value)}>
+          {sets.some(s => !['Blind75','NeetCode150','NeetCode250','MLCore30','MLCoding60','LLMCoding20'].includes(s)) && <select aria-label={t('Problem set','题单')} value={set} onChange={e => switchPool(list, e.target.value)}>
             <option value="">{t('All sets','全部题单')}</option>{sets.map(s => <option key={s}>{s}</option>)}</select>}
         </div>
       </div>
@@ -276,7 +291,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       <td>{lastPracticed(p) || t('New', '未练')}</td><td className="cp-row-action">{rowAction(p)}</td>
     </tr>)}</tbody></table>
     </div> : <div className="cp-empty">
-      {!problems.length ? <StarterLibrary t={t} folder={plugin.folder} add={() => plugin.run(() => plugin.importBuiltIn())} settings={() => plugin.openSettings()}/>
+      {!problems.length ? <StarterLibrary t={t} folder={plugin.folder} add={track => { selectList(track); plugin.run(() => plugin.importBuiltIn(track)) }} settings={() => plugin.openSettings()}/>
         : !pool.length ? <>{LISTS[list]} · {t('0 members', '0 道题')} <Button onClick={() => { resetFilters(); switchPool('all') }}>{t('View all ', '查看全部 ') + problems.length}</Button></>
         : <>{t('No matching problems', '没有匹配的题目')} <Button onClick={resetFilters}>{t('Clear filters','清除筛选')}</Button></>}
     </div>}

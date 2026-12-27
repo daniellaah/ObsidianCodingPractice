@@ -155,6 +155,10 @@ export class PracticeView extends ItemView {
     const { plan, skipped } = this.plugin.today()
     this.headerRoot?.render(createElement(QueueHeading, {
       t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
+      ml: {
+        done: plan.done.filter(p => p.track === 'ml').length,
+        total: [...plan.done, ...skipped, ...this.plugin.pending()].filter(p => p.track === 'ml').length,
+      },
       queueId: this.list.id,
     }))
   }
@@ -226,7 +230,7 @@ export class PracticeView extends ItemView {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
         pick: () => new QueuePicker(this.plugin).open(),
-        add: () => this.plugin.run(() => this.plugin.importBuiltIn()), settings: () => this.plugin.openSettings(),
+        add: track => this.plugin.run(() => this.plugin.importBuiltIn(track)), settings: () => this.plugin.openSettings(),
       }) : null
       this.detailRoot?.render(card)
     }

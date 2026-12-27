@@ -26,7 +26,7 @@ function sortValue(p: Problem, column: LibrarySort['column']) {
 export function libraryRows(problems: Problem[], list: List, filters: LibraryFilters, sort?: LibrarySort): Problem[] {
   const query = filters.search.trim().toLowerCase().replace(/^#(?=\d)/, '')
   const words = query.split(/\s+/)
-  const source = { leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
+  const source = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
   function matchesSearch(problem: Problem) {
     const text = [displayTitle(problem), source[problem.source], ...problem.companies, ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
     return words.every(word => text.includes(word))

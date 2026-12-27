@@ -152,7 +152,7 @@ export class PracticeSettings extends PluginSettingTab {
     const scheduled = this.plugin.scheduledRules
     const baseline = queueRules(scheduled?.rules ?? s)
     const draft = this.draft ?? { ...baseline }
-    rows = section('Daily queue rules', '每日出题规则')
+    rows = section('Daily practice · Algorithms', '每日出题 · 算法')
     const saveDescription = scheduled
       ? t('Editing the rules scheduled for ' + scheduled.from + '.', '正在编辑将于 ' + scheduled.from + ' 生效的规则。')
       : t('Save changes, then choose whether to replan today’s queue.', '保存规则后可选择是否重排今天的队列。')
@@ -162,7 +162,7 @@ export class PracticeSettings extends PluginSettingTab {
       this.draft = draft
       saveButton?.setDisabled(invalid.size > 0 || (!scheduled && sameRules(draft, baseline)))
     }
-    const numeric = (key: 'reviewLimit' | 'newLimit', en: string, zh: string, min: number, max: number, desc?: string) =>
+    const numeric = (key: 'reviewLimit' | 'newLimit' | 'mlReviewLimit' | 'mlNewLimit', en: string, zh: string, min: number, max: number, desc?: string) =>
       row(en, zh, setting => setting.addText(input => {
         input.inputEl.type = 'number'
         input.inputEl.min = String(min)
@@ -182,38 +182,48 @@ export class PracticeSettings extends PluginSettingTab {
         }
         input.inputEl.oninput = edit
       }), desc)
-    const policy = <K extends 'practiceScope' | 'mixPolicy'>(key: K, en: string, zh: string,
+    const policy = <K extends 'practiceScope' | 'mlScope' | 'mixPolicy'>(key: K, en: string, zh: string,
       desc: string, options: Record<Limits[K], string>) =>
       row(en, zh, setting => setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
         draft[key] = value as Limits[K]
         updateSave()
       })), desc)
     policy('practiceScope', 'Daily practice scope', '每日练习范围',
-      t('Choose the list for automatic picks and queue suggestions.', '自动出题和队列中的选题建议都使用此题库。'), {
+      t('These limits apply only to algorithm problems.', '以下配额只用于算法题，不占用 ML 名额。'), {
         all: t('All', '全部'), blind75: LISTS.blind75, neetcode150: LISTS.neetcode150, neetcode250: LISTS.neetcode250,
       })
     numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
       t('Reviews start with the earliest due date.', '先选到期日最早的复习题。'))
     numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000)
-    row('Maximum patterns for daily new problems', '每日新题最多覆盖几个 Pattern', setting => setting.addText(input => {
+    const patterns = (key: 'patternLimit' | 'mlPatternLimit') => row('Maximum patterns for new problems', '每日新题最多覆盖几个 Pattern', setting => setting.addText(input => {
       input.inputEl.type = 'number'
       input.inputEl.min = '1'
-      input.setPlaceholder(t('Unlimited', '不限')).setValue(draft.patternLimit ? String(draft.patternLimit) : '')
+      input.setPlaceholder(t('Unlimited', '不限')).setValue(draft[key] ? String(draft[key]) : '')
       input.onChange(raw => {
         const value = Number(raw)
         if (input.inputEl.validity.badInput || (raw !== '' && (!Number.isSafeInteger(value) || value < 1))) {
-          invalid.add('patternLimit')
+          invalid.add(key)
           issue(input.inputEl, t('Enter a positive whole number or leave blank.', '请输入正整数，或留空。'),
-            baseline.patternLimit ? String(baseline.patternLimit) : '')
+            baseline[key] ? String(baseline[key]) : '')
         } else {
-          invalid.delete('patternLimit')
-          draft.patternLimit = value
+          invalid.delete(key)
+          draft[key] = value
         }
         updateSave()
       })
     }))
+    patterns('patternLimit')
+    rows = section('Daily practice · ML Coding', '每日出题 · ML Coding')
+    policy('mlScope', 'ML problem set', 'ML 题单',
+      t('Choose from imported ML problems. Set both limits to 0 to pause this track.', '只从已导入的 ML 题中选题。两项上限均设为 0 即可暂停此方向。'), {
+        all: t('All ML problems', '全部 ML 题目'), mlCore30: LISTS.mlCore30, mlCoding60: LISTS.mlCoding60, llmCoding20: LISTS.llmCoding20,
+      })
+    numeric('mlReviewLimit', 'Daily ML review limit', '每日 ML 复习题上限', 0, 10000)
+    numeric('mlNewLimit', 'Daily new ML problem limit', '每日 ML 新题上限', 0, 10000)
+    patterns('mlPatternLimit')
+    rows = section('Daily queue rules', '每日出题规则')
     policy('mixPolicy', 'Queue order', '新旧题排列方式',
-      t('Order the selected problems. Random order is stable for the day.', '排列已选中的题目。随机顺序在当天固定。'), {
+      t('Both tracks share one queue. Random order is stable for the day.', '两个方向合并为一个队列。随机顺序在当天固定。'), {
         'reviews-first': t('Reviews first', '先复习后新题'), 'new-first': t('New problems first', '先新题后复习'),
         interleave: t('Alternate review and new', '复习和新题交替'), random: t('Random', '随机'),
       })

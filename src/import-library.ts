@@ -1,7 +1,8 @@
 import type { App } from 'obsidian'
+import mlEntries from '../catalog/deep-ml.json'
 import entries from '../catalog/problems.json'
 import type { Fields } from './config'
-import { DIFFICULTIES, type Problem } from './model'
+import { DIFFICULTIES, type Problem, type Track } from './model'
 import { problemUrl } from './identity'
 import { FOLDERS, notePath, noteText, type NewProblem } from './notes'
 
@@ -13,25 +14,37 @@ export const builtInProblems = entries.map(entry => {
     problemSets: entry.problem_sets, patterns: entry.patterns, subpatterns: entry.subpatterns } satisfies NewProblem
 })
 
-/** Import the three overlapping lists together. Existing notes only receive missing list memberships. */
+export const mlProblems = mlEntries.map(entry => {
+  const difficulty = DIFFICULTIES.find(level => level === entry.difficulty)
+  if (!difficulty) throw new Error('Invalid Deep-ML difficulty: ' + entry.number)
+  return { id: 'deepml:' + entry.number, source: 'deepml', number: entry.number,
+    title: entry.title, url: 'https://www.deep-ml.com/problems/' + entry.number, difficulty, companies: [],
+    problemSets: entry.sets, patterns: [entry.pattern], subpatterns: [entry.subpattern] } satisfies NewProblem
+})
+
+export const catalogs = { algorithm: builtInProblems, ml: mlProblems }
+
+/** Import one track. Existing notes only receive missing list memberships. */
 export async function importLibrary(app: App, folder: string, fields: Fields,
-  findNote: (id: string) => Problem | undefined, blockedPaths: (id: string, url: string) => string[],
-  current: () => boolean, progress: (processed: number) => void) {
+  findNote: (id: string, url: string) => Problem | undefined, blockedPaths: (id: string, url: string) => string[],
+  current: () => boolean, progress: (processed: number) => void, track: Track = 'algorithm') {
   let created = 0, reused = 0, conflictCount = 0
   let failure: { path: string; message: string } | undefined
   const conflicts: string[] = []
-  const destination = folder + '/' + FOLDERS.leetcode
+  const problems = catalogs[track]
+  const destination = folder + '/' + FOLDERS[problems[0].source]
   let activePath = destination
   try {
     if (!current()) return null
     if (!app.vault.getFolderByPath(destination)) await app.vault.createFolder(destination)
-    for (const [index, problem] of builtInProblems.entries()) {
+    for (const [index, problem] of problems.entries()) {
       if (!current()) return null
       if (index % 25 === 0) progress(index)
       const blocked = blockedPaths(problem.id, problemUrl(problem.url))
       if (blocked.length) { conflictCount++; conflicts.push(...blocked); continue }
       const sets = problem.problemSets
-      const existingNote = findNote(problem.id)
+      const existingNote = findNote(problem.id, problem.url)
+      if (existingNote && existingNote.id !== problem.id) { conflictCount++; conflicts.push(existingNote.path); continue }
       activePath = existingNote?.path ?? notePath(folder, problem)
       if (existingNote) {
         if (sets.some(set => !existingNote.problemSets.includes(set))) {

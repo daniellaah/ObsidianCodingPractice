@@ -18,8 +18,8 @@ export class QueuePicker extends Modal {
     this.root = createRoot(this.contentEl)
     this.root.render(createElement(PickProblems, {
       plugin: this.plugin, close: () => this.close(),
-      save: async (count, day, ids) => {
-        const n = await this.plugin.addExtraProblems(count, day, ids)
+      save: async (count, day, ids, track) => {
+        const n = await this.plugin.addExtraProblems(count, day, ids, track)
         if (!n) {
           new Notice(t('The queue changed. Check the current selection.', '队列已变化，请查看最新可追加题目。'))
           return
