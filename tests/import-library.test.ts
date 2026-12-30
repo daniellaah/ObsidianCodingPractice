@@ -54,11 +54,11 @@ function vault() {
 describe('first library import', () => {
   it('creates one local note per problem across the full interview catalog and can be rerun', async () => {
     const { run, index, files } = vault()
-    expect(await run()).toEqual({ created: 600, reused: 0, conflictCount: 0, conflicts: [] })
+    expect(await run()).toEqual({ created: 607, reused: 0, conflictCount: 0, conflicts: [] })
     const problems = index()
-    expect(new Set(problems.map(p => p.id)).size).toBe(600)
+    expect(new Set(problems.map(p => p.id)).size).toBe(607)
     expect(['Blind75', 'NeetCode150', 'NeetCode250'].map(list => problems.filter(p => p.problemSets.includes(list)).length)).toEqual([75, 150, 250])
-    expect(new Set(builtInProblems.map(p => p.url)).size).toBe(600)
+    expect(new Set(builtInProblems.map(p => p.url)).size).toBe(607)
     expect(problems.every(p => p.url?.startsWith('https://leetcode.com/problems/') && !p.attempts.length)).toBe(true)
     for (const text of files.values()) {
       const note = splitNote(text)!
@@ -69,7 +69,7 @@ describe('first library import', () => {
       expect(properties).not.toHaveProperty('practice_status')
     }
     const before = new Map(files)
-    expect(await run()).toEqual({ created: 0, reused: 600, conflictCount: 0, conflicts: [] })
+    expect(await run()).toEqual({ created: 0, reused: 607, conflictCount: 0, conflicts: [] })
     expect(files).toEqual(before)
   })
 
@@ -81,7 +81,7 @@ describe('first library import', () => {
     files.set(conflict, 'Unrelated note')
     expect(await run(() => files.size < 10)).toBeNull()
     expect(files.size).toBe(10)
-    expect(await run()).toEqual({ created: 590, reused: 9, conflictCount: 1, conflicts: [conflict] })
+    expect(await run()).toEqual({ created: 597, reused: 9, conflictCount: 1, conflicts: [conflict] })
     expect(files.get(conflict)).toBe('Unrelated note')
     expect(files.get(path)).toContain('My solution\n')
     const existing = index().find(p => p.id === 'leetcode:1')!
@@ -103,6 +103,6 @@ it('reports the failed path and resumes a partial write without rewriting earlie
   expect(result?.failure).toEqual({ path: expect.stringContaining('LeetCode_0004'), message: 'read only' })
   const original = new Map(files)
   app.vault.create = create
-  expect(await run()).toMatchObject({ created: 597, reused: 3, conflictCount: 0 })
+  expect(await run()).toMatchObject({ created: 604, reused: 3, conflictCount: 0 })
   for (const [path, text] of original) expect(files.get(path)).toBe(text)
 })

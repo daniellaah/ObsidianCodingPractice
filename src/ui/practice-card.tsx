@@ -4,7 +4,7 @@ import { Keymap, Notice, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
 import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '../model'
 import { ratingDescription, ratingLabel, relativeDay, type Translate } from '../strings'
-import { heat, interviewEntry, studyPattern, studySkill } from '../interview'
+import { heat, interviewEntry, studyGrouping } from '../interview'
 import { Badge, Button } from './controls'
 
 function ProblemLink({ platform, url, label }: { platform: string; url: string; label: string }) {
@@ -103,6 +103,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   const last = problem.attempts.filter(attempt => attempt.scheduled && attempt.date === day).at(-1)
   const platform = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
   const copyPrompt = t('Copy practice prompt', '复制练习提示词')
+  const { pattern, skill } = studyGrouping(plugin.config.practiceScope)
   const openNoteLabel = t('Open note', '打开笔记')
   return <>
     <div className="cp-card-face">
@@ -131,7 +132,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
       {problem.track === 'algorithm' && plugin.config.studyMode === 'sprint' && <SprintTimer key={problem.id} t={t}/>}
       {!plugin.config.hideHints && problem.track === 'algorithm' && interviewEntry(problem) &&
         <details key={'hints-' + problem.id} className="cp-muted"><summary>{t('Study hints', '查看题型提示')}</summary>
-          {studyPattern(problem)} · {studySkill(problem)} · {t('Companies', '公司数')} {heat(problem)}
+          {pattern(problem)} · {skill(problem)} · {t('Companies', '公司数')} {heat(problem)}
         </details>}
     </div>
     <div className="cp-rating-bar" aria-busy={busy}>

@@ -1,9 +1,9 @@
-import { interviewEntry } from './interview'
+import { designSkill, inOriginalCatalog, interviewEntry } from './interview'
 import type { Problem } from './model'
 import type { Translate } from './strings'
 
 export const DSA_LISTS = {
-  leetcode: 'LeetCode All', core: 'LeetCode Core', hot: 'LeetCode Hot',
+  leetcode: 'LeetCode All', core: 'LeetCode Core', hot: 'LeetCode Hot', design: 'LeetCode Design',
   lc75: 'LeetCode 75', hot100: 'LeetCode 100', top150: 'LeetCode 150',
   blind75: 'Blind 75', neetcode150: 'NeetCode 150', neetcode250: 'NeetCode 250',
 } as const
@@ -37,8 +37,9 @@ export function inList(problem: Problem, list: List) {
   const track = ML_SCOPES.some(key => key === list) ? 'ml' : 'algorithm'
   if (problem.track !== track) return false
   if (list === 'leetcode') return problem.source === list
+  if (list === 'catalog') return inOriginalCatalog(problem)
+  if (list === 'design') return !!designSkill(problem)
   const entry = interviewEntry(problem)
-  if (list === 'catalog') return !!entry
   if (list === 'hot') return !!entry && entry.companies.length >= 5
   if (list === 'core') return !!entry && (entry.companies.length >= 5 || entry.lists.length > 0)
   if (list === 'hot100' || list === 'lc75' || list === 'top150') return !!entry?.lists.includes(SETS[list])

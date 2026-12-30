@@ -1,9 +1,19 @@
-import interview from '../catalog/interview.json'
+import design from '../catalog/design.json'
+import base from '../catalog/interview.json'
 import original from '../catalog/problems.json'
 import type { Limits, Problem } from './model'
 
 export const STUDY_MODES = ['maintenance', 'first-pass', 'consolidate', 'sprint'] as const
 export type StudyMode = typeof STUDY_MODES[number]
+
+const interview: typeof base = [...base, ...design.additional]
+const originalIds = new Set(base.map(row => 'leetcode:' + row.number))
+export const inOriginalCatalog = (p: Problem) => originalIds.has(p.id)
+
+// Secondary Design skills extend the library without changing the primary technique in other plans.
+const designSkills = new Map([...interview.filter(row => row.pattern === 'Design'), ...design.related]
+  .map(row => ['leetcode:' + row.number, row.skill]))
+export const designSkill = (p: Problem) => p.track === 'algorithm' ? designSkills.get(p.id) : undefined
 
 const entries = new Map(interview.map(row => ['leetcode:' + row.number, row]))
 export const interviewEntry = (p: Pick<Problem, 'id'>) => entries.get(p.id)
@@ -13,6 +23,14 @@ export const companiesFor = (p: Problem) =>
   [...new Set([...p.companies, ...(interviewEntry(p)?.companies ?? [])].map(name => name.toLowerCase()))]
 export const studyPattern = (p: Problem) => interviewEntry(p)?.pattern ?? p.patterns[0] ?? ''
 export const studySkill = (p: Problem) => interviewEntry(p)?.skill ?? p.subpatterns[0] ?? ''
+
+export function studyGrouping(scope: Limits['practiceScope']) {
+  if (scope !== 'design') return { pattern: studyPattern, skill: studySkill }
+  return {
+    pattern: (p: Problem) => designSkill(p) ? 'Design' : studyPattern(p),
+    skill: (p: Problem) => designSkill(p) ?? studySkill(p),
+  }
+}
 
 // Keep the three pinned NeetCode snapshots intact. Store only additional references in the extension.
 const extension = interview.flatMap(row => row.slug && row.title && row.difficulty ? [{
@@ -40,9 +58,10 @@ function band(n: number) { return n >= 10 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0 }
 export function interviewPicks(fresh: Problem[], count: number, rules: Limits, history: Problem[], reserved: Problem[]) {
   if (count <= 0) return []
   const last = new Map<string, string>(), lastSkill = new Map<string, string>()
-  const key = (p: Problem) => JSON.stringify([studyPattern(p), studySkill(p)])
+  const group = studyGrouping(rules.practiceScope)
+  const key = (p: Problem) => JSON.stringify([group.pattern(p), group.skill(p)])
   const credit = (p: Problem, at: string) => {
-    const pattern = studyPattern(p), skill = key(p)
+    const pattern = group.pattern(p), skill = key(p)
     if (at > (last.get(pattern) ?? '')) last.set(pattern, at)
     if (at > (lastSkill.get(skill) ?? '')) lastSkill.set(skill, at)
   }
@@ -51,11 +70,11 @@ export function interviewPicks(fresh: Problem[], count: number, rules: Limits, h
     if (a && a.date >= rules.rotationFrom)
       credit(p, a.date + (a.time ?? ''))
   }
-  const used = new Set(reserved.map(studyPattern).filter(Boolean))
+  const used = new Set(reserved.map(group.pattern).filter(Boolean))
   reserved.forEach(p => credit(p, 'z'))
   const candidates = fresh.map(p => {
     const score = rules.hotFirst ? heat(p) : 0
-    return { p, pattern: studyPattern(p), skill: key(p), score,
+    return { p, pattern: group.pattern(p), skill: key(p), score,
       priority: Number(targetMatch(p, rules)) * 4 + band(score),
       lists: rules.hotFirst ? interviewEntry(p)?.lists.length ?? 0 : 0 }
   })

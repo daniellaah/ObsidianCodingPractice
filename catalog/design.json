@@ -1,0 +1,24 @@
+{
+  "additional": [
+    {"number":346,"pattern":"Design","skill":"时间窗口设计","lists":[],"companies":["google","meta","spotify"],"title":"Moving Average from Data Stream","slug":"moving-average-from-data-stream","difficulty":"Easy"},
+    {"number":432,"pattern":"Design","skill":"频次桶与排名","lists":[],"companies":["amazon","apple","optum","tiktok"],"title":"All O`one Data Structure","slug":"all-oone-data-structure","difficulty":"Hard"},
+    {"number":588,"pattern":"Design","skill":"前缀与路径索引","lists":[],"companies":["snowflake","uber"],"title":"Design In-Memory File System","slug":"design-in-memory-file-system","difficulty":"Hard"},
+    {"number":642,"pattern":"Design","skill":"前缀与路径索引","lists":[],"companies":["google","pinterest","roblox"],"title":"Design Search Autocomplete System","slug":"design-search-autocomplete-system","difficulty":"Hard"},
+    {"number":1244,"pattern":"Design","skill":"频次桶与排名","lists":[],"companies":["bloomberg","pinterest","uber"],"title":"Design A Leaderboard","slug":"design-a-leaderboard","difficulty":"Medium"},
+    {"number":1396,"pattern":"Design","skill":"增量维护状态","lists":[],"companies":["axon","bloomberg","mercari"],"title":"Design Underground System","slug":"design-underground-system","difficulty":"Medium"},
+    {"number":1472,"pattern":"Design","skill":"导航与历史记录","lists":[],"companies":["amazon","bloomberg","chime","snowflake"],"title":"Design Browser History","slug":"design-browser-history","difficulty":"Medium"}
+  ],
+  "related": [
+    {"number":173,"skill":"惰性迭代器"},
+    {"number":208,"skill":"前缀与路径索引"},
+    {"number":211,"skill":"前缀与路径索引"},
+    {"number":295,"skill":"数据流统计"},
+    {"number":307,"skill":"区间更新与查询"},
+    {"number":355,"skill":"动态信息流"},
+    {"number":703,"skill":"数据流统计"},
+    {"number":901,"skill":"数据流统计"},
+    {"number":933,"skill":"时间窗口设计"},
+    {"number":981,"skill":"版本化查询"},
+    {"number":2013,"skill":"增量维护状态"}
+  ]
+}

@@ -1,11 +1,12 @@
 import type CodingPlugin from '../main'
-import { heat, inCurrentPass, studyPattern, studySkill } from '../interview'
+import { heat, inCurrentPass, studyGrouping } from '../interview'
 import { review, type Problem } from '../model'
 import { inList, LISTS, scopeLabel } from '../problem-lists'
 import { Progress } from './controls'
 
 export function InterviewProgress({ plugin }: { plugin: CodingPlugin }) {
   const { t, config } = plugin
+  const { pattern, skill } = studyGrouping(config.practiceScope)
   const eligible = plugin.problems().filter(p => p.track === 'algorithm' && !p.suspended)
   const pool = eligible.filter(p => inList(p, config.practiceScope))
   if (!pool.length) return null
@@ -31,7 +32,7 @@ export function InterviewProgress({ plugin }: { plugin: CodingPlugin }) {
     <p>{t('Rated across active lists', '未暂停题的评级覆盖')} · {LISTS.hot} {counts(eligible.filter(p => heat(p) >= 5))}
       {' · '}{LISTS.core} {counts(eligible.filter(p => inList(p, 'core')))}</p>
     <p>{t('At least one Good or Easy in scope', '当前范围内至少一题最近评为良好或轻松')}
-      {' · Pattern '}{grouped(studyPattern)}{' · Sub-pattern '}{grouped(p => studySkill(p) && studyPattern(p) + '/' + studySkill(p))}</p>
+      {' · Pattern '}{grouped(pattern)}{' · Sub-pattern '}{grouped(p => skill(p) && pattern(p) + '/' + skill(p))}</p>
     <details><summary>{t('Again or Hard', '重来或吃力')} · {weak.length}</summary>
       {weak.sort((a,b) => heat(b) - heat(a)).map(p => <div key={p.id}>
         <button className="cp-button" onClick={() => plugin.run(() => plugin.openNote(p))}>{p.number} {p.title}</button>
