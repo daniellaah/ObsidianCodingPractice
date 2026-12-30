@@ -1,4 +1,4 @@
-import { companiesFor, designSkill, heat, interviewEntry, studyPattern, studySkill } from './interview'
+import { companiesFor, designSkill, heat, interviewEntry, studyGrouping } from './interview'
 import { DIFFICULTIES, displayTitle, lastPracticed, libraryOrder, type Problem } from './model'
 
 import { inList, type List } from './problem-lists'
@@ -56,15 +56,16 @@ function sortValue(p: Problem, column: LibrarySort['column']) {
 /** The Library's rows: one list, filtered, the problems practiced longest ago first (never practiced before any
  *  practiced) unless a column sort is selected. */
 export function libraryRows(problems: Problem[], list: List, filters: LibraryFilters, sort?: LibrarySort): Problem[] {
-  return filterMembers(libraryMembers(problems, list), filters, sort)
+  return filterMembers(libraryMembers(problems, list), filters, sort, list)
 }
 
-export function filterMembers(members: Problem[], filters: LibraryFilters, sort?: LibrarySort): Problem[] {
+export function filterMembers(members: Problem[], filters: LibraryFilters, sort?: LibrarySort, list: List = 'all'): Problem[] {
+  const { pattern, skill } = studyGrouping(list)
   const query = filters.search.trim().toLowerCase().replace(/^#(?=\d)/, '')
   const words = query.split(/\s+/)
   const source = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
   function matchesSearch(problem: Problem) {
-    const text = [displayTitle(problem), source[problem.source], ...companiesFor(problem), studyPattern(problem), studySkill(problem), ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
+    const text = [displayTitle(problem), source[problem.source], ...companiesFor(problem), pattern(problem), skill(problem), ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
     return words.every(word => text.includes(word))
   }
   return members.filter(problem => (!query || matchesSearch(problem))

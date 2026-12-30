@@ -2,6 +2,7 @@ import design from '../catalog/design.json'
 import base from '../catalog/interview.json'
 import original from '../catalog/problems.json'
 import type { Limits, Problem } from './model'
+import type { List } from './problem-lists'
 
 export const STUDY_MODES = ['maintenance', 'first-pass', 'consolidate', 'sprint'] as const
 export type StudyMode = typeof STUDY_MODES[number]
@@ -10,12 +11,12 @@ export type SkillStrategy = typeof SKILL_STRATEGIES[number]
 
 const interview: typeof base = [...base, ...design.additional]
 const originalIds = new Set(base.map(row => 'leetcode:' + row.number))
-export const inOriginalCatalog = (p: Problem) => originalIds.has(p.id)
+export const inOriginalCatalog = (p: Pick<Problem, 'id'>) => originalIds.has(p.id)
 
 // Secondary Design skills extend the library without changing the primary technique in other plans.
 const designSkills = new Map([...interview.filter(row => row.pattern === 'Design'), ...design.related]
   .map(row => ['leetcode:' + row.number, row.skill]))
-export const designSkill = (p: Problem) => p.track === 'algorithm' ? designSkills.get(p.id) : undefined
+export const designSkill = (p: Pick<Problem, 'id' | 'track'>) => p.track === 'algorithm' ? designSkills.get(p.id) : undefined
 
 const entries = new Map(interview.map(row => ['leetcode:' + row.number, row]))
 export const interviewEntry = (p: Pick<Problem, 'id'>) => entries.get(p.id)
@@ -26,7 +27,7 @@ export const companiesFor = (p: Problem) =>
 export const studyPattern = (p: Problem) => interviewEntry(p)?.pattern ?? p.patterns[0] ?? ''
 export const studySkill = (p: Problem) => interviewEntry(p)?.skill ?? p.subpatterns[0] ?? ''
 
-export function studyGrouping(scope: Limits['practiceScope']) {
+export function studyGrouping(scope: List) {
   if (scope !== 'design') return { pattern: studyPattern, skill: studySkill }
   return {
     pattern: (p: Problem) => designSkill(p) ? 'Design' : studyPattern(p),

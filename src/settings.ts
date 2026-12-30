@@ -1,3 +1,4 @@
+import { skillStrategyLabels, studyModeLabels } from './strings'
 import { companyOptions } from './interview'
 import { DSA_LISTS, LISTS, scopeLabel } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
@@ -183,16 +184,20 @@ export class PracticeSettings extends PluginSettingTab {
         }
         input.inputEl.oninput = edit
       }), desc)
+    let mlScopeRow: Setting | undefined
+    const mlScopeDescription = () => draft.studyMode === 'first-pass' && draft.pauseMl
+      ? t('ML is paused for the first pass. Your limits are preserved. Resume ML in the DSA section.', '首轮期间已暂停 ML，以下配额仍会保存。可在上方 DSA 设置中恢复。')
+      : t('Choose from imported ML problems. Set both limits to 0 to pause this track.', '只从已导入的 ML 题中选题。两项上限均设为 0 即可暂停此方向。')
     const policy = <K extends 'practiceScope' | 'mlScope' | 'mixPolicy' | 'firstPassSkillStrategy' | 'sprintSkillStrategy'>(key: K, en: string, zh: string,
       desc: string, options: Record<Exclude<Limits[K], 'catalog'>, string> & { catalog?: string }) =>
-      row(en, zh, setting => setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
-        draft[key] = value as Limits[K]
-        updateSave()
-      })), desc)
-    row('Learning mode', '学习模式', setting => setting.addDropdown(d => d.addOptions({
-      'first-pass': t('First pass', '首轮覆盖'), consolidate: t('Consolidation', '薄弱巩固'),
-      maintenance: t('Maintenance', '长期保持'), sprint: t('Interview sprint', '面试冲刺'),
-    }).setValue(draft.studyMode).onChange(value => {
+      row(en, zh, setting => {
+        if (key === 'mlScope') mlScopeRow = setting
+        setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
+          draft[key] = value as Limits[K]
+          updateSave()
+        }))
+      }, desc)
+    row('Learning mode', '学习模式', setting => setting.addDropdown(d => d.addOptions(studyModeLabels(t)).setValue(draft.studyMode).onChange(value => {
       draft.studyMode = value as Limits['studyMode']
       draft.rotationFrom = this.plugin.day()
       draft.hideHints = value === 'sprint'
@@ -211,6 +216,7 @@ export class PracticeSettings extends PluginSettingTab {
       row(en, zh, setting => setting.addToggle(input => input.setValue(draft[key]).onChange(value => {
         draft[key] = value
         updateSave()
+        if (key === 'pauseMl') mlScopeRow?.setDesc(mlScopeDescription())
       })))
     if (draft.studyMode === 'first-pass') {
       row('First pass policy', '首轮策略', setting => setting.addDropdown(d => d.addOptions({
@@ -228,7 +234,7 @@ export class PracticeSettings extends PluginSettingTab {
           updateSave()
           this.refreshSettings()
         })), draft.passFrom)
-      toggle('pauseMl', 'Pause automatic ML picks during first pass', '首轮期间暂停自动选取 ML 题')
+      toggle('pauseMl', 'Pause daily and extra ML picks during first pass', '首轮期间暂停 ML 每日出题和追加练习')
     }
     if (draft.studyMode !== 'maintenance') {
       row('Prioritize company', '优先目标公司', setting => setting.addDropdown(d => {
@@ -242,11 +248,7 @@ export class PracticeSettings extends PluginSettingTab {
         const key = draft.studyMode === 'first-pass' ? 'firstPassSkillStrategy' : 'sprintSkillStrategy'
         policy(key, 'Sub-pattern strategy', 'Sub-pattern 选择策略',
           t('Applies within each pattern. Turning off interview frequency makes all strategies rotate by recency.',
-            '仅影响同一 Pattern 内的选题。关闭热门优先后，三种策略都按最久没练的子题型轮换。'), {
-            heat: t('A · Highest frequency first', 'A · 热度优先'),
-            'least-recent': t('B · Least recently practiced first', 'B · 最久未练优先'),
-            'heat-band': t('C · Rotate within frequency bands', 'C · 热度分档后轮换'),
-          })
+            '仅影响同一 Pattern 内的选题。关闭热门优先后，三种策略都按最久没练的子题型轮换。'), skillStrategyLabels(t))
       }
     }
     toggle('hideHints', 'Hide practice hints and difficulty', '练习时隐藏题型提示和难度')
@@ -272,10 +274,9 @@ export class PracticeSettings extends PluginSettingTab {
     }))
     if (draft.studyMode !== 'consolidate') patterns('patternLimit')
     rows = section('Daily practice · ML Coding', '每日出题 · ML Coding')
-    policy('mlScope', 'ML problem set', 'ML 题单',
-      t('Choose from imported ML problems. Set both limits to 0 to pause this track.', '只从已导入的 ML 题中选题。两项上限均设为 0 即可暂停此方向。'), {
-        all: t('All ML problems', '全部 ML 题目'), mlCore30: LISTS.mlCore30, mlCoding60: LISTS.mlCoding60, llmCoding20: LISTS.llmCoding20,
-      })
+    policy('mlScope', 'ML problem set', 'ML 题单', mlScopeDescription(), {
+      all: scopeLabel('all', t, 'ml'), mlCore30: LISTS.mlCore30, mlCoding60: LISTS.mlCoding60, llmCoding20: LISTS.llmCoding20,
+    })
     numeric('mlReviewLimit', 'Daily ML review limit', '每日 ML 复习题上限', 0, 10000)
     numeric('mlNewLimit', 'Daily new ML problem limit', '每日 ML 新题上限', 0, 10000)
     patterns('mlPatternLimit')

@@ -5,7 +5,7 @@ import { RATINGS, awaitsFirstSchedule, daysBetween, displayTitle, review, type P
 import type CodingPlugin from './main'
 import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
 import type { RatingReceipt } from './main'
-import { ratingLabel } from './strings'
+import { ratingLabel, showReviewInterval } from './strings'
 import { QueueHeading, SessionEnd } from './ui/queue-heading'
 import { PracticeCard } from './ui/practice-card'
 import { QueuePicker } from './queue-picker'
@@ -253,8 +253,9 @@ export class PracticeView extends ItemView {
       this.lastReceipt = undefined
     }
     const last = this.lastReceipt
-    const label = last ? [t('Rated ', '已评 ') + displayTitle(last.problem), ratingLabel(last.rating,t),
-      t('review in ' + last.days + 'd', last.days + ' 天后复习')].join(' · ') : ''
+    const label = last ? [t('Rated ', '已评 ') + displayTitle(last.problem), ratingLabel(last.rating, t),
+      showReviewInterval(last.problem.track, this.plugin.config.studyMode) && t('review in ' + last.days + 'd', last.days + ' 天后复习'),
+    ].filter(Boolean).join(' · ') : ''
     if (this.ratingStatus.textContent !== label) this.ratingStatus.setText(label)
   }
 

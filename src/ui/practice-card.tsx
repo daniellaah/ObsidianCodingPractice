@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Copy, FileText, Sparkles } from 'lucide-react'
 import { Keymap, Notice, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
 import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '../model'
-import { ratingDescription, ratingLabel, relativeDay, type Translate } from '../strings'
+import { ratingDescription, ratingLabel, relativeDay, showReviewInterval, type Translate } from '../strings'
 import { heat, interviewEntry, studyGrouping } from '../interview'
 import { Badge, Button } from './controls'
 
@@ -141,13 +141,13 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
         const description = ratingDescription(rating, t)
         const labelId = ratingLabelId + '-' + rating
         // When this rating would bring the problem back, e.g. tomorrow or in 4 days.
-        const due = reviewAfter(problem.attempts, day, rating).nextReview
+        const due = showReviewInterval(problem.track, plugin.config.studyMode) && reviewAfter(problem.attempts, day, rating).nextReview
         const next = due ? relativeDay(due, day, t) : ''
         return <Button key={rating} data-rating={rating} ref={el => { if (el) setTooltip(el, description) }}
           aria-labelledby={labelId} aria-description={description} disabled={busy} className="cp-rate" aria-keyshortcuts={String(i + 1)}
           onClick={e => { if (e.detail <= 1) rate(rating) }}>
           <span id={labelId} className="cp-rate-label">{ratingLabel(rating, t)}</span>
-          {next && !(problem.track === 'algorithm' && plugin.config.studyMode === 'first-pass') && <span className="cp-rate-next">{next}</span>}
+          {next && <span className="cp-rate-next">{next}</span>}
         </Button>
       })}</div>
     </div>

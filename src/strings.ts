@@ -1,5 +1,17 @@
-import { daysBetween, type Difficulty, type Rating, type Status } from './model'
+import type { StudyMode } from './interview'
+import { daysBetween, type Difficulty, type Rating, type Status, type Track } from './model'
 export type Translate = (en: string, zh: string) => string
+export const showReviewInterval = (track: Track, mode: StudyMode) => track !== 'algorithm' || mode !== 'first-pass'
+export const studyModeLabels = (t: Translate) => ({
+  'first-pass': t('First pass', '首轮覆盖'), consolidate: t('Consolidation', '薄弱巩固'),
+  maintenance: t('Maintenance', '长期保持'), sprint: t('Interview sprint', '面试冲刺'),
+})
+export const skillStrategyLabels = (t: Translate) => ({
+  heat: t('A · Highest frequency first', 'A · 热度优先'),
+  'least-recent': t('B · Least recently practiced first', 'B · 最久未练优先'),
+  'heat-band': t('C · Rotate within frequency bands', 'C · 热度分档后轮换'),
+})
+
 export const ratingLabel = (rating: Rating, t: Translate) => ({
   again: t('Again', '重来'), hard: t('Hard', '吃力'), good: t('Good', '良好'), easy: t('Easy', '轻松'),
 })[rating]

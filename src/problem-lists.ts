@@ -1,5 +1,5 @@
 import { designSkill, inOriginalCatalog, interviewEntry } from './interview'
-import type { Problem } from './model'
+import type { Problem, Track } from './model'
 import type { Translate } from './strings'
 
 export const DSA_LISTS = {
@@ -9,7 +9,7 @@ export const DSA_LISTS = {
 } as const
 export const DSA_LIST_KEYS = Object.keys(DSA_LISTS) as (keyof typeof DSA_LISTS)[]
 export const LISTS = {
-  all: 'All', algorithm: 'DSA', ml: 'ML Coding', catalog: DSA_LISTS.leetcode + ' (built-in only)',
+  all: 'All', algorithm: 'DSA', ml: 'ML Coding', catalog: DSA_LISTS.leetcode + ' (original 600)',
   ...DSA_LISTS,
   mlCore30: 'ML Core 30', mlCoding60: 'ML Coding 60', llmCoding20: 'LLM Coding 20',
 } as const
@@ -20,9 +20,10 @@ export const ML_SCOPES = ['all', 'mlCore30', 'mlCoding60', 'llmCoding20'] as con
 export type PracticeScope = typeof PRACTICE_SCOPES[number]
 export type MlScope = typeof ML_SCOPES[number]
 
-export function scopeLabel(scope: PracticeScope | MlScope, t: Translate) {
-  if (scope === 'all') return t('All DSA', '全部 DSA')
-  if (scope === 'catalog') return t(LISTS.catalog, DSA_LISTS.leetcode + '（仅内置题库）')
+export function scopeLabel(scope: List, t: Translate, track: Track = 'algorithm') {
+  if (scope === 'ml' || (scope === 'all' && track === 'ml')) return t('All ML problems', '全部 ML 题目')
+  if (scope === 'algorithm' || scope === 'all') return t('All DSA', '全部 DSA')
+  if (scope === 'catalog') return t(LISTS.catalog, DSA_LISTS.leetcode + '（原始 600 题）')
   return LISTS[scope]
 }
 
@@ -31,7 +32,11 @@ const SETS = {
   blind75: 'Blind75', neetcode150: 'NeetCode150', neetcode250: 'NeetCode250',
   mlCore30: 'MLCore30', mlCoding60: 'MLCoding60', llmCoding20: 'LLMCoding20',
 }
-export function inList(problem: Problem, list: List) {
+const setLabels = new Map(Object.entries(SETS).map(([key, name]) => [name, LISTS[key as keyof typeof SETS]]))
+export const setLabel = (name: string) => setLabels.get(name) ?? name
+export const isBuiltInSet = (name: string) => setLabels.has(name)
+
+export function inList<P extends Pick<Problem, 'id' | 'track' | 'source' | 'problemSets'>>(problem: P, list: List) {
   if (list === 'all') return true
   if (list === 'algorithm' || list === 'ml') return problem.track === list
   const track = ML_SCOPES.some(key => key === list) ? 'ml' : 'algorithm'
