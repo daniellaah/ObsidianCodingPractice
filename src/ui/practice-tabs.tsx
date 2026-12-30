@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'luci
 import { companiesFor, heat, interviewEntry, studyPattern, studySkill } from '../interview'
 import { InterviewProgress } from './interview-progress'
 import { catalogs } from '../import-library'
-import { ML_SCOPES, PRACTICE_SCOPES } from '../problem-lists'
+import { DSA_LIST_KEYS, ML_SCOPES, scopeLabel } from '../problem-lists'
 import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
 import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem, type Track } from '../model'
@@ -70,14 +70,14 @@ function SubpatternFilter({ label, pattern, value, names, change }: {
 }
 
 const trackLists: Record<Track, List[]> = {
-  algorithm: ['algorithm', 'leetcode', ...PRACTICE_SCOPES.slice(1)],
+  algorithm: ['algorithm', ...DSA_LIST_KEYS],
   ml: ['ml', ...ML_SCOPES.slice(1)],
 }
 
 function LibraryPanel({ plugin, track, value, active }: {
   plugin: CodingPlugin; track: Track; value: PracticeTab; active: boolean
 }) {
-  const [list, selectList] = useState<List>(track)
+  const [list, selectList] = useState<List>()
   const [visited, setVisited] = useState(false)
   useEffect(() => { if (active) setVisited(true) }, [active])
   return <TabsContent keepMounted value={value} className="cp-tab-panel cp-library-panel">
@@ -88,8 +88,8 @@ function LibraryPanel({ plugin, track, value, active }: {
 const libraryPageSize = 50
 const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b))
 
-function Library({ plugin, track, list, selectList }: {
-  plugin: CodingPlugin; track: Track; list: List; selectList: (list: List) => void
+function Library({ plugin, track, list: selected, selectList }: {
+  plugin: CodingPlugin; track: Track; list?: List; selectList: (list: List) => void
 }) {
   const { t } = plugin
   const [filters, setFilters] = useState(noLibraryFilters)
@@ -98,6 +98,15 @@ function Library({ plugin, track, list, selectList }: {
   const [limit, setLimit] = useState(libraryPageSize)
   const [facetsOpen, setFacetsOpen] = useState(false)
   const [sort, setSort] = useState<LibrarySort>()
+  const problems = plugin.problems()
+  const lists = trackLists[track]
+  const visibleLists = track === 'algorithm' ? DSA_LIST_KEYS : lists
+  const pools = useMemo(() => Object.fromEntries(lists.map(key => {
+    const rows = problems.filter(p => inList(p, key))
+    return [key, ['core', 'hot', 'hot100', 'top150', 'lc75'].includes(key) ? rows.map(interviewRow) : rows]
+  })), [lists, problems])
+  const list = selected ?? (track === 'algorithm' && pools.leetcode.length ? 'leetcode' : track)
+  const showAllDsa = track === 'algorithm' && pools.algorithm.length > pools.leetcode.length
   const columns = [
     ['problem', t('Problem', '题目')], ['pattern', 'Pattern'], ['subpattern', 'Sub-pattern'],
     ['difficulty', t('Difficulty', '难度')], ['lastPracticed', t('Last practiced', '上次练习')],
@@ -112,15 +121,9 @@ function Library({ plugin, track, list, selectList }: {
     const offset = table.getBoundingClientRect().top - panel.getBoundingClientRect().top
     if (offset < 0) panel.scrollTop += offset
   }, [list, set, filters, scope, sort])
-  const problems = plugin.problems()
   const { day, unavailable } = plugin.today()
-  const lists = trackLists[track]
-  const pools = useMemo(() => Object.fromEntries(lists.map(key => {
-    const rows = problems.filter(p => inList(p, key))
-    return [key, ['core', 'hot', 'catalog', 'hot100', 'top150', 'lc75'].includes(key) ? rows.map(interviewRow) : rows]
-  })), [lists, problems])
   const heading = track === 'ml' ? t('ML library', 'ML 题库') : t('DSA library', 'DSA 题库')
-  const label = (key: List) => key === track ? t('All', '全部') : LISTS[key]
+  const label = (key: List) => key === 'algorithm' ? scopeLabel('all', t) : key === 'ml' ? t('All', '全部') : LISTS[key]
   const ids = useMemo(() => new Set(problems.map(p => p.id)), [problems])
   const missing = catalogs[track].some(p => !ids.has(p.id))
   const pool = pools[list]
@@ -206,18 +209,24 @@ function Library({ plugin, track, list, selectList }: {
     </section>}
     <header>
       <div className="cp-page-heading"><h2>{heading}</h2>
-        <Button variant="default" onClick={() => new AddProblemModal(plugin).open()}><Plus/>{t('Add problem', '新增题目')}</Button>
+        <div className="cp-library-toolbar">
+          {showAllDsa && <Button variant="ghost" aria-pressed={list === 'algorithm'} onClick={() => switchPool('algorithm')}>
+            {label('algorithm')} · {pools.algorithm.length}
+          </Button>}
+          <Button variant="default" onClick={() => new AddProblemModal(plugin).open()}><Plus/>{t('Add problem', '新增题目')}</Button>
+        </div>
       </div>
       <section className="cp-library-summary">
         <div className="cp-library-toolbar">
-          {track === 'ml' && <div className="cp-list-switch" role="group" aria-label={t('Study list', '题单范围')}>
-            {lists.map(key =>
+          <div className="cp-list-switch" role="group" aria-label={t('Study list', '题单范围')}>
+            {visibleLists.map(key =>
               <Button key={key} variant="ghost" aria-pressed={list === key} onClick={() => switchPool(key)}>
                 {label(key)}{key === track && <span className="cp-count">{pools[key].length}</span>}
               </Button>)}
-          </div>}
-          <select className={track === 'ml' ? 'cp-compact-pool' : ''} aria-label={t('Study list', '题单范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
-            {lists.map(key => <option key={key} value={key}>{label(key)} · {pools[key].length}</option>)}
+          </div>
+          <select className="cp-compact-pool" aria-label={t('Study list', '题单范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
+            {list === 'algorithm' && <option disabled value="algorithm">{label('algorithm')}</option>}
+            {visibleLists.map(key => <option key={key} value={key}>{label(key)} · {pools[key].length}</option>)}
           </select>
           {track === 'algorithm' && <Button variant="ghost" aria-pressed={sort?.column === 'heat'}
             onClick={() => setSort(sort?.column === 'heat' ? undefined : { column: 'heat', direction: 'descending' })}>
@@ -227,7 +236,7 @@ function Library({ plugin, track, list, selectList }: {
           </Button>}
         </div>
         <div className="cp-library-progress">
-          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set || LISTS[list])}</strong>
+          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set || (list === 'algorithm' ? label(list) : LISTS[list]))}</strong>
             <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span></div>
           <Progress value={coverage} aria-label={t('Library coverage', '题库练习覆盖率')} aria-valuetext={practiced + ' / ' + members.length}/>
           <small>{t('Practiced', '已练')} {practiced} · {t('Not practiced', '未练')} {members.length - practiced}</small>

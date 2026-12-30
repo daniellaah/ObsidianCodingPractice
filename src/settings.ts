@@ -1,5 +1,5 @@
 import { companyOptions } from './interview'
-import { LISTS } from './problem-lists'
+import { DSA_LISTS, LISTS, scopeLabel } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
 import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, type Settings } from './config'
 import { practicePrompt } from './notes'
@@ -184,7 +184,7 @@ export class PracticeSettings extends PluginSettingTab {
         input.inputEl.oninput = edit
       }), desc)
     const policy = <K extends 'practiceScope' | 'mlScope' | 'mixPolicy'>(key: K, en: string, zh: string,
-      desc: string, options: Record<Limits[K], string>) =>
+      desc: string, options: Record<Exclude<Limits[K], 'catalog'>, string> & { catalog?: string }) =>
       row(en, zh, setting => setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
         draft[key] = value as Limits[K]
         updateSave()
@@ -204,8 +204,8 @@ export class PracticeSettings extends PluginSettingTab {
       '首轮只出本轮未练题。巩固只复习到期题，重来、吃力优先。长期保持按到期日复习。冲刺可提前练习，优先目标公司。'))
     policy('practiceScope', 'Daily practice scope', '每日练习范围',
       t('These limits apply only to algorithm problems.', '以下配额只用于算法题，不占用 ML 名额。'), {
-        core: LISTS.core, hot: LISTS.hot, catalog: LISTS.catalog, hot100: LISTS.hot100, top150: LISTS.top150, lc75: LISTS.lc75,
-        all: t('All', '全部'), blind75: LISTS.blind75, neetcode150: LISTS.neetcode150, neetcode250: LISTS.neetcode250,
+        ...DSA_LISTS, all: scopeLabel('all', t),
+        ...(baseline.practiceScope === 'catalog' ? { catalog: scopeLabel('catalog', t) } : {}),
       })
     const toggle = (key: 'hotFirst' | 'rotateSkills' | 'hideHints' | 'pauseMl', en: string, zh: string) =>
       row(en, zh, setting => setting.addToggle(input => input.setValue(draft[key]).onChange(value => {

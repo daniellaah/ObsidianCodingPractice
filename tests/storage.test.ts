@@ -98,7 +98,8 @@ describe('writing a practice note', () => {
     const legacy = { ...saved, practiceScope: 'blind75' as const, selectionMode: 'pattern', reviewPolicy: 'weakest',
       newPolicy: 'difficulty', mixPolicy: 'interleave' as const, reviewsPerNew: 4 }
     expect(loadSettings(legacy)).toEqual({ ...defaultSettings, reviewLimit: 0, practiceScope: 'blind75', mixPolicy: 'interleave' })
-    expect(loadSettings(JSON.parse('{"practiceScope":"leetcode","mixPolicy":"invalid"}'))).toEqual(defaultSettings)
+    expect(loadSettings(JSON.parse('{"practiceScope":"unknown","mixPolicy":"invalid"}'))).toEqual(defaultSettings)
+    expect(loadSettings({ practiceScope: 'leetcode' })).toEqual({ ...defaultSettings, practiceScope: 'leetcode' })
     expect(loadSettings(saved)).toEqual({ ...defaultSettings, reviewLimit: 0 })
     const fields = { ...defaultSettings.fields, title: 'Name', created_at: 'Created', updated_at: 'Updated' }
     expect(loadSettings({ fields }).fields).toEqual({ ...defaultSettings.fields, title: 'Name' })

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type CodingPlugin from '../main'
-import { LISTS } from '../problem-lists'
+import { LISTS, scopeLabel } from '../problem-lists'
 import { displayTitle, trackRules, type Track } from '../model'
 import { Button, Input } from './controls'
 
@@ -40,7 +40,7 @@ export function PickProblems({ plugin, close, save }: {
       onChange={e => select(e.target.value as Track)}>
       <option value="algorithm">DSA</option><option value="ml">ML Coding</option>
     </select></label>}
-    <p className="cp-muted">{t('Active practice scope', '当前练习范围')} · {scope === 'all' ? LISTS[track] : LISTS[scope]}</p>
+    <p className="cp-muted">{t('Active practice scope', '当前练习范围')} · {track === 'ml' && scope === 'all' ? LISTS.ml : scopeLabel(scope, t)}</p>
     <label>{t('Number of problems', '追加题数')}<Input autoFocus type="number" min="1" step="1" value={quantity}
       onChange={e => setQuantity(e.target.value)} aria-invalid={!valid}/></label>
     <span role="status">{status}</span>
