@@ -1,7 +1,7 @@
 import type CodingPlugin from '../main'
 import { heat, inCurrentPass, studyPattern, studySkill } from '../interview'
 import { review, type Problem } from '../model'
-import { inList, LISTS } from '../problem-lists'
+import { inList, LISTS, scopeLabel } from '../problem-lists'
 import { Progress } from './controls'
 
 export function InterviewProgress({ plugin }: { plugin: CodingPlugin }) {
@@ -22,14 +22,14 @@ export function InterviewProgress({ plugin }: { plugin: CodingPlugin }) {
     return solved.size + ' / ' + total.size
   }
   return <section className="cp-calendar-card">
-    <h3>{t('Interview preparation', '面试备战')} · {LISTS[config.practiceScope]}</h3>
+    <h3>{t('Interview preparation', '面试备战')} · {scopeLabel(config.practiceScope, t)}</h3>
     <p>{pass ? t('Current pass', '本轮覆盖') : t('Rated', '已评级')} · {covered} / {pool.length}
       {pass && days !== null && t(' · ' + days + ' practice days left', ' · 预计还需 ' + days + ' 个练习日')}</p>
     {pass && covered === pool.length && <p>{t('Pass complete. Choose consolidation or expand your scope in settings.',
       '本轮已完成。可在设置中切换到薄弱巩固，或扩大练习范围。')}</p>}
     <Progress value={100 * covered / pool.length} aria-label={t('Coverage', '覆盖率')}/>
-    <p>{t('Rated across active lists', '未暂停题的评级覆盖')} · Hot {counts(eligible.filter(p => heat(p) >= 5))}
-      {' · '}Core {counts(eligible.filter(p => inList(p, 'core')))}</p>
+    <p>{t('Rated across active lists', '未暂停题的评级覆盖')} · {LISTS.hot} {counts(eligible.filter(p => heat(p) >= 5))}
+      {' · '}{LISTS.core} {counts(eligible.filter(p => inList(p, 'core')))}</p>
     <p>{t('At least one Good or Easy in scope', '当前范围内至少一题最近评为良好或轻松')}
       {' · Pattern '}{grouped(studyPattern)}{' · Sub-pattern '}{grouped(p => studySkill(p) && studyPattern(p) + '/' + studySkill(p))}</p>
     <details><summary>{t('Again or Hard', '重来或吃力')} · {weak.length}</summary>

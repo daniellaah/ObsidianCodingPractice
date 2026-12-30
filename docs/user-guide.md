@@ -22,7 +22,7 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 In **Settings → Coding Practice**, choose the learning mode and DSA scope, save the rules and choose whether to replan today. Upgrades keep maintenance mode unless you choose a different mode. The [catalog notes](../catalog/README.md) describe the company snapshot and lists.
 
-- **First pass** picks only unrated problems in scope. Try Interview Core 412, five new problems a day and pause automatic ML picks. Choose LeetCode 600 for every catalog problem. A restart counts ratings on or after the chosen start day and preserves older attempts. Ratings still schedule reviews for later modes. Completing the pass leaves it complete until you change the mode, scope or start date.
+- **First pass** picks only unrated problems in scope. Try LeetCode Core, five new problems a day and pause automatic ML picks. Choose LeetCode All for all imported and manually added LeetCode problems. A restart counts ratings on or after the chosen start day and preserves older attempts. Ratings still schedule reviews for later modes. Completing the pass leaves it complete until you change the mode, scope or start date.
 - **Consolidation** picks due DSA reviews only, prioritizing Again and then Hard.
 - **Maintenance** restores regular due dates and the original pattern rotation.
 - **Interview sprint** includes early reviews, offers a stopwatch and initially hides hints and difficulty. It gives priority to reviews not yet tried since the sprint began. ML quotas resume outside the first pass.
@@ -87,6 +87,8 @@ Each rating button shows when that rating would bring the problem back, such as 
 Focus the active **Practice**, **DSA**, **ML** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. With a queue row focused, **J / K** and the arrows move focus between rows. **Enter** or **Space** selects the row. **Esc** focuses the card, and rating, copy and open-original shortcuts always act on the card. You can use **Shift + F10** on a focused library title to open its actions.
 
 ## Browse the library and add a problem
+
+**LeetCode Core** covers 412 interview problems. **LeetCode Hot** covers 240 problems seen across at least five companies. **LeetCode 100** is the Hot 100 study plan and **LeetCode 150** is Top Interview 150. If you also have problems from other sources, use **All DSA** beside **Add problem** to include them. If your daily plan previously used LeetCode 600, it appears as **LeetCode All (built-in only)** until you save another scope. It still excludes manually added problems outside the catalog.
 
 Open **DSA** for data structures and algorithms or **ML** for machine learning. Choose a study list above the coverage bar. Each tab keeps its own search and filters while you switch between them. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to put it first in today’s pending queue.
 

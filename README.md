@@ -24,7 +24,7 @@ You can complete the whole session in the queue with a problem note and a rating
 
 ## Interview preparation
 
-For a first pass, set **Learning mode** to **First pass**, select **Interview Core 412** and choose a daily new problem limit. The queue rotates patterns and favors problems seen across more companies. Choose **LeetCode 600** for full coverage. Ratings still update the review schedule. Switch to **Consolidation** for weak due problems, **Maintenance** for regular reviews or **Interview sprint** for timed practice. [How the lists and company counts work](catalog/README.md)
+For a first pass, set **Learning mode** to **First pass**, select **LeetCode Core** and choose a daily new problem limit. The queue rotates patterns and favors problems seen across more companies. Choose **LeetCode All** for full coverage. Ratings still update the review schedule. Switch to **Consolidation** for weak due problems, **Maintenance** for regular reviews or **Interview sprint** for timed practice. [How the lists and company counts work](catalog/README.md)
 
 ## ML Coding
 

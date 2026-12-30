@@ -1,0 +1,74 @@
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { expect, it, vi } from 'vitest'
+import type { Setting } from 'obsidian'
+import type CodingPlugin from '../src/main'
+import { defaultSettings } from '../src/config'
+import { parseProblem } from '../src/model'
+import { PracticeSettings } from '../src/settings'
+import { PracticeTabs } from '../src/ui/practice-tabs'
+
+vi.mock('obsidian', () => ({ Modal: class {}, Menu: class {}, Notice: class {}, PluginSettingTab: class {} }))
+
+const labels = ['LeetCode All', 'LeetCode Core', 'LeetCode Hot', 'LeetCode 75', 'LeetCode 100', 'LeetCode 150',
+  'Blind 75', 'NeetCode 150', 'NeetCode 250']
+
+it.each(['core', 'neetcode250', 'catalog'] as const)('renders the same daily scope choices with %s saved', practiceScope => {
+  const plugin = {
+    t: (_en: string, zh: string) => zh,
+    config: { ...defaultSettings, practiceScope },
+  } as unknown as CodingPlugin
+  const rows = new PracticeSettings(plugin).getSettingDefinitions().flatMap(section => section.items)
+  const dropdown = { addOptions: vi.fn().mockReturnThis(), setValue: vi.fn().mockReturnThis(), onChange: vi.fn() }
+  const el = { querySelectorAll: () => [] }
+  rows.find(row => row.name === '每日练习范围')!.render({
+    settingEl: el, controlEl: el, addDropdown: (draw: (d: typeof dropdown) => void) => draw(dropdown),
+  } as unknown as Setting)
+  const options = dropdown.addOptions.mock.calls[0][0]
+  expect(Object.values(options)).toEqual([...labels, '全部 DSA',
+    ...(practiceScope === 'catalog' ? ['LeetCode All（仅内置题库）'] : [])])
+  expect(dropdown.setValue).toHaveBeenCalledWith(practiceScope)
+  expect(options.hot100).toBe('LeetCode 100')
+  expect(options.top150).toBe('LeetCode 150')
+})
+
+it('shares the nine study lists across wide and compact navigation and keeps other DSA notes reachable', async () => {
+  const dom = new Window()
+  for (const key of ['window','document','navigator','HTMLElement','Element','Node','ResizeObserver','MutationObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'] as const)
+    vi.stubGlobal(key, key === 'window' ? dom : dom[key])
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const root = createRoot(document.body.appendChild(document.createElement('div')))
+  const problems = ['leetcode:1', 'leetcode:99999', 'custom:mine'].map(id => {
+    const p = parseProblem(id + '.md', { problem_id: id, title: id })
+    if (typeof p === 'string') throw Error(p)
+    return p
+  })
+  const plugin = {
+    t: (en: string) => en, ready: true, problems: () => problems, identities: { conflicts: () => new Map() },
+    today: () => ({ day: '2026-12-30', unavailable: new Map() }),
+  } as unknown as CodingPlugin
+  try {
+    await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'dsa', change: vi.fn() })))
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.cp-list-switch button')]
+    const compact = document.querySelector<HTMLSelectElement>('.cp-compact-pool')!
+    expect(buttons.map(b => b.textContent)).toEqual(labels)
+    expect([...compact.options].map(o => o.textContent!.split(' · ')[0])).toEqual(labels)
+    const count = () => document.querySelectorAll('.cp-note-link').length
+    expect(count()).toBe(2)
+    await act(() => buttons[1].click())
+    expect(compact.value).toBe('core')
+    expect(count()).toBe(1)
+    await act(() => {
+      compact.value = 'hot100'
+      compact.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    expect(buttons[4].getAttribute('aria-pressed')).toBe('true')
+    await act(() => document.querySelector<HTMLButtonElement>('.cp-page-heading button[aria-pressed]')!.click())
+    expect(count()).toBe(3)
+    expect(compact.value).toBe('algorithm')
+  } finally {
+    await act(() => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})

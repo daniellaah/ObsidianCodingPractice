@@ -27,6 +27,20 @@ describe('interview preparation', () => {
     expect(problem(1).problemSets).toEqual([])
   })
 
+  it('keeps catalog-only plans distinct from LeetCode All and all DSA', () => {
+    const extra = problem(99999)
+    const other = { ...extra, id: 'custom:mine', source: 'custom' as const }
+    const items = [problem(1), extra, other]
+    for (const practiceScope of ['catalog', 'leetcode', 'all'] as const) {
+      const config = loadSettings({ ...first, practiceScope })
+      expect(config.practiceScope).toBe(practiceScope)
+      const picked = plan(items, config).fresh
+      expect(picked).toContain(items[0])
+      expect(picked.includes(extra)).toBe(practiceScope !== 'catalog')
+      expect(picked.includes(other)).toBe(practiceScope === 'all')
+    }
+  })
+
   it('rotates primary patterns by band and takes the hottest available problem first within each pattern', () => {
     const picked = plan(all, { newLimit: 600, practiceScope: 'catalog' }).fresh
     expect(picked).toHaveLength(600)
