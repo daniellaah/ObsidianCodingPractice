@@ -162,6 +162,17 @@ describe('interview preparation', () => {
     expect(numbers(plan(items,{ firstPassSkillStrategy: 'heat-band' }).fresh)).toEqual([981,875,34,4,74])
   })
 
+  it('breaks ties between primary patterns independently of the sub-pattern choice', () => {
+    const items = [problem(34,'good'),problem(72,'good'),problem(981),problem(4),problem(5)]
+    for (const strategy of ['heat','least-recent','heat-band'] as const) {
+      const options = { firstPassSkillStrategy: strategy, sprintSkillStrategy: strategy, newLimit: 1 }
+      // Binary Search leads DP on heat (15 vs 12), even when B picks its unseen 9-company skill.
+      const expected = strategy === 'least-recent' ? 4 : 981
+      expect(numbers(plan(items, options).fresh)).toEqual([expected])
+      expect(numbers(plan(items, { ...options, studyMode: 'sprint' }).fresh)).toEqual([expected])
+    }
+  })
+
   it('keeps company preference and parent rotation ahead of each sub-pattern strategy', () => {
     for (const firstPassSkillStrategy of ['heat','least-recent','heat-band'] as const) {
       const items = [problem(155,'good'),problem(146),problem(362),problem(72)]
