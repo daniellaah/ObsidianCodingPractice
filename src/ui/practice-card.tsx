@@ -130,7 +130,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
       </div>
       {problem.track === 'algorithm' && plugin.config.studyMode === 'sprint' && <SprintTimer key={problem.id} t={t}/>}
       {!plugin.config.hideHints && problem.track === 'algorithm' && interviewEntry(problem) &&
-        <details key={problem.id} className="cp-muted"><summary>{t('Study hints', '查看题型提示')}</summary>
+        <details key={'hints-' + problem.id} className="cp-muted"><summary>{t('Study hints', '查看题型提示')}</summary>
           {studyPattern(problem)} · {studySkill(problem)} · {t('Companies', '公司数')} {heat(problem)}
         </details>}
     </div>

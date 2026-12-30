@@ -342,7 +342,7 @@ export class PracticeView extends ItemView {
 
   private queueRow(parent: HTMLElement, p: Problem, reason?: Reason, done = false) {
     const row = parent.createDiv({ cls: 'cp-line', attr: { draggable: String(!done), 'data-row-id': p.id } })
-    const difficulty = p.difficulty === 'Unknown' ? '' : p.difficulty
+    const difficulty = this.plugin.config.hideHints || p.difficulty === 'Unknown' ? '' : p.difficulty
     // The visible title, difficulty and reason name the button. An aria-label would also show a tooltip.
     const label = done ? row.createDiv({ cls: 'cp-line-label' })
       : row.createEl('button', { cls: 'cp-line-label cp-line-select', attr: { 'data-id': p.id } })

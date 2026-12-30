@@ -81,6 +81,10 @@ it('keeps first-pass hints collapsed and hides review predictions until review m
   expect(document.querySelector('details')).toBeNull()
   expect(document.querySelector('.cp-difficulty')).toBeNull()
   expect(document.querySelector('[role="timer"]')?.textContent).toBe('0:00')
+  plugin.config.hideHints = false
+  await show(leetcode)
+  expect(document.querySelector('details')?.open).toBe(false)
+  expect(document.querySelectorAll('[role="timer"]')).toHaveLength(1)
 })
 
 it('leaves out an unknown difficulty', async () => {
