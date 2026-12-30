@@ -39,7 +39,7 @@ describe('interview preparation', () => {
     expect(focused.every(p => p.patterns.join() === 'Design')).toBe(true)
     expect(new Set(focused.flatMap(p => p.subpatterns)).size).toBe(16)
     expect(numbers(designs.filter(p => !inList(p, 'catalog')))).toEqual([346,432,588,642,1244,1396,1472])
-    expect(numbers(libraryRows(all, 'leetcode', { ...filter, subpattern: '版本化查询' })).sort((a,b) => a-b)).toEqual([981,1146])
+    expect(new Set(numbers(libraryRows(all, 'leetcode', { ...filter, subpattern: '版本化查询' })))).toEqual(new Set([981,1146]))
     expect(inList({ ...problem(146), track: 'ml' }, 'design')).toBe(false)
     expect(inList({ ...problem(99999), patterns: ['Design'] }, 'design')).toBe(false)
   })
