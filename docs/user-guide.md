@@ -27,7 +27,11 @@ In **Settings → Coding Practice**, choose the learning mode and DSA scope, sav
 - **Maintenance** restores regular due dates and the original pattern rotation.
 - **Interview sprint** includes early reviews, offers a stopwatch and initially hides hints and difficulty. It gives priority to reviews not yet tried since the sprint began. ML quotas resume outside the first pass.
 
-For interview new problems, an optional company preference comes first. With popularity enabled, the queue rotates primary patterns within bands of 10+, 5–9, 3–4 and 0–2 companies, starting with the highest band. Within a pattern, higher counts win, with optional skill rotation on ties. A company preference still allows other companies. Check **Activity** for rated coverage, remaining practice days and the latest Again or Hard results. The DSA interview lists show primary techniques. Other views retain note labels.
+**First pass** picks unpracticed primary patterns first, then the least recently practiced. Rotation uses all scheduled ratings on active problems in scope, including those from before a mode switch or restart. The pass start date only determines which questions count as completed. With five new slots and five eligible patterns, you get five different patterns unless you set a lower pattern cap. Patterns repeat only when the eligible choices run out. Within a pattern or when patterns have equal recency, the selected company takes priority, followed by company count if enabled. Sub-patterns can rotate on ties.
+
+**Interview sprint** still prioritizes the selected company for new questions. With popularity enabled, it rotates primary patterns within bands of 10+, 5–9, 3–4 and 0–2 companies, starting with the highest band.
+
+Check **Activity** for rated coverage, remaining practice days and the latest Again or Hard results. The DSA interview lists show primary techniques. Other views retain note labels.
 
 ## What a new note contains
 

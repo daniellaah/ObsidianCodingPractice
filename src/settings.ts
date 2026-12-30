@@ -200,8 +200,8 @@ export class PracticeSettings extends PluginSettingTab {
       if (value === 'consolidate' && !draft.reviewLimit) draft.reviewLimit = 5
       updateSave()
       this.refreshSettings()
-    })), t('First pass only covers new picks. Consolidation reviews due problems, weakest first. Maintenance uses due dates. Sprint can rehearse not-yet-due problems.',
-      '首轮只出本轮未练题。巩固只复习到期题，重来、吃力优先。长期保持按到期日复习。冲刺可提前练习，优先目标公司。'))
+    })), t('First pass rotates the least recently practiced patterns before choosing new questions within them. Consolidation reviews due problems, weakest first. Maintenance uses due dates. Sprint can rehearse not-yet-due problems.',
+      '首轮从本轮未练题中先选最久没练的 Pattern，每个先出一道。巩固只复习到期题，重来、吃力优先。长期保持按到期日复习。冲刺可提前练习，优先目标公司。'))
     policy('practiceScope', 'Daily practice scope', '每日练习范围',
       t('These limits apply only to algorithm problems.', '以下配额只用于算法题，不占用 ML 名额。'), {
         ...DSA_LISTS, all: scopeLabel('all', t),

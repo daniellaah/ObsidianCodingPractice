@@ -53,10 +53,11 @@ export function targetMatch(p: Problem, rules: Limits) {
 
 function band(n: number) { return n >= 10 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0 }
 
-/** One round uses one primary technique per problem. A company's pool has priority,
- * then rotate parents within a heat band. Never award heat for personal tags. */
+/** First pass rotates primary patterns before ranking questions. Sprint keeps
+ * company and heat bands first. Personal company tags never increase heat. */
 export function interviewPicks(fresh: Problem[], count: number, rules: Limits, history: Problem[], reserved: Problem[]) {
   if (count <= 0) return []
+  const firstPass = rules.studyMode === 'first-pass'
   const last = new Map<string, string>(), lastSkill = new Map<string, string>()
   const group = studyGrouping(rules.practiceScope)
   const key = (p: Problem) => JSON.stringify([group.pattern(p), group.skill(p)])
@@ -67,7 +68,8 @@ export function interviewPicks(fresh: Problem[], count: number, rules: Limits, h
   }
   for (const p of history) {
     const a = p.attempts.filter(a => a.scheduled).at(-1)
-    if (a && a.date >= rules.rotationFrom)
+    // The pass start controls eligibility. Switching modes must not reset first-pass rotation.
+    if (a && (firstPass || a.date >= rules.rotationFrom))
       credit(p, a.date + (a.time ?? ''))
   }
   const used = new Set(reserved.map(group.pattern).filter(Boolean))
@@ -80,8 +82,11 @@ export function interviewPicks(fresh: Problem[], count: number, rules: Limits, h
   })
   type Pick = typeof candidates[number]
   function compare(a: Pick, b: Pick) {
-    return b.priority - a.priority ||
-      (last.get(a.pattern) ?? '').localeCompare(last.get(b.pattern) ?? '') ||
+    const priority = b.priority - a.priority
+    // Reserved and newly picked patterns have a later timestamp than any rating.
+    // Comparing recency first exhausts distinct eligible patterns before reusing one.
+    const recency = (last.get(a.pattern) ?? '').localeCompare(last.get(b.pattern) ?? '')
+    return (firstPass ? recency || priority : priority || recency) ||
       b.score - a.score ||
       (rules.rotateSkills && a.pattern === b.pattern
         ? (lastSkill.get(a.skill) ?? '').localeCompare(lastSkill.get(b.skill) ?? '') : 0) ||
@@ -96,6 +101,9 @@ export function interviewPicks(fresh: Problem[], count: number, rules: Limits, h
       if (head === undefined || compare(item, candidates[head]) < 0) heads.set(item.pattern, i)
     }
     if (!heads.size) break
+    // An untagged note can fill a spare slot, but it cannot cover a new pattern.
+    if (firstPass && heads.has('') && [...heads.keys()].some(pattern => pattern && !used.has(pattern)))
+      heads.delete('')
     const best = [...heads.values()].sort((a, b) => compare(candidates[a], candidates[b]))[0]
     const [item] = candidates.splice(best, 1)
     result.push(item.p)
