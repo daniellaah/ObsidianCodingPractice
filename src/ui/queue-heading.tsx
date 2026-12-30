@@ -1,5 +1,5 @@
 import { catalogs } from '../import-library'
-import { LISTS } from '../problem-lists'
+import { inList, LISTS } from '../problem-lists'
 import type { Track } from '../model'
 import { BookOpenCheck, Check, CircleCheck, Plus } from 'lucide-react'
 import { Button, Progress } from './controls'
@@ -23,16 +23,19 @@ export function QueueHeading({ t, pending, done, skipped, queueId, ml }: {
 }
 
 export function StarterLibrary({ t, folder, add, settings }: { t: Translate; folder: string; add: (track: Track) => void; settings: () => void }) {
+  const count = (key: 'core' | 'hot' | 'design') => catalogs.algorithm.filter(p => inList({ ...p, track: 'algorithm' }, key)).length
   return <>
     <dl className="cp-starter-lists">
       <div><dt><a href="https://www.techinterviewhandbook.org/best-practice-questions/" target="_blank" rel="noopener noreferrer">Blind 75</a></dt><dd>Yangshun Tay</dd></div>
       {[150, 250].map(size => <div key={size}><dt><a href={'https://neetcode.io/practice/practice/neetcode' + size} target="_blank" rel="noopener noreferrer">NeetCode {size}</a></dt><dd>NeetCode</dd></div>)}
-      <div><dt>{LISTS.core} · 412</dt><dd>{LISTS.lc75} · {LISTS.hot100} · {LISTS.top150}</dd></div>
-      <div><dt><a href="https://www.deep-ml.com/problems" target="_blank" rel="noopener noreferrer">ML Core 30 · ML Coding 60 · LLM Coding 20</a></dt><dd>Deep-ML</dd></div>
+      <div><dt>{LISTS.leetcode} · {catalogs.algorithm.length}</dt><dd>{LISTS.lc75} · {LISTS.hot100} · {LISTS.top150}</dd></div>
+      <div><dt>{LISTS.core} · {count('core')}</dt><dd>{LISTS.hot} · {count('hot')}</dd></div>
+      <div><dt>{LISTS.design} · {count('design')}</dt><dd>LeetCode</dd></div>
+      <div><dt><a href="https://www.deep-ml.com/problems" target="_blank" rel="noopener noreferrer">{LISTS.mlCore30} · {LISTS.mlCoding60} · {LISTS.llmCoding20}</a></dt><dd>Deep-ML</dd></div>
     </dl>
     <p className="cp-starter-folder">{t('Problem folder', '题库目录')}<code>{folder}</code></p>
     <div className="cp-toolbar"><Button variant="default" onClick={() => add('algorithm')}><Plus/>{t(`Import ${catalogs.algorithm.length} algorithms`, `导入 ${catalogs.algorithm.length} 道算法题`)}</Button>
-      <Button onClick={() => add('ml')}><Plus/>{t('Import 75 ML problems', '导入 75 道 ML 题')}</Button>
+      <Button onClick={() => add('ml')}><Plus/>{t(`Import ${catalogs.ml.length} ML problems`, `导入 ${catalogs.ml.length} 道 ML 题`)}</Button>
       <Button onClick={settings}>{t('Choose problem folder', '选择题库目录')}</Button></div>
   </>
 }

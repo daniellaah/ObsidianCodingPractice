@@ -6,7 +6,7 @@ import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, 
 import { practicePrompt } from './notes'
 import { PracticeSettings } from './settings'
 import { nextReviewProperty, ratingConflict, ratingFields, removeRating, splitNote, trackReviewAliases, updateNote, writeProperties, type NoteChange, type RatingMappings } from './storage'
-import { errorText, queueStatusLabel, ratingLabel } from './strings'
+import { errorText, queueStatusLabel, ratingLabel, showReviewInterval } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
 import { readQueue, replanQueue, startQueue, type DayQueue, type QueueRow, type Skip } from './queue'
@@ -145,7 +145,7 @@ export default class CodingPlugin extends Plugin {
     command('open', 'Open practice', '打开练习', () => this.open())
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
     command('import-library', `Import ${catalogs.algorithm.length} algorithm problems`, `导入 ${catalogs.algorithm.length} 道算法题`, () => this.importBuiltIn(), true)
-    command('import-ml', 'Import 75 ML problems from Deep-ML', '导入 75 道 Deep-ML 题目', () => this.importBuiltIn('ml'), true)
+    command('import-ml', `Import ${catalogs.ml.length} ML problems from Deep-ML`, `导入 ${catalogs.ml.length} 道 Deep-ML 题目`, () => this.importBuiltIn('ml'), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
     command('rebuild-properties', 'Rebuild properties from history', '由记录重算属性', () => this.rebuild(), true)
     current('import-legacy-ratings', 'Import legacy ratings from current note', '从当前题导入旧版评级', p => this.importLegacyRatings(p))
@@ -502,7 +502,7 @@ export default class CodingPlugin extends Plugin {
     return { file, before, after, fields }
   }
 
-  /** The notice names the next review and can take the rating back while the entry is identifiable. */
+  /** The notice can take the rating back while the entry is identifiable. */
   async rate(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void) {
     return this.locks.run(p.id, () => this.recordRating(p, rating, onRecorded))
   }
@@ -521,7 +521,7 @@ export default class CodingPlugin extends Plugin {
     }
     if (onRecorded) onRecorded({ day, days, problem: p, rating, undo, canUndo: () => this.ratings.get(file.path)?.at(-1) === entry })
     else this.undoNotice(t('Recorded', '已记录') + ' · ' + displayTitle(p) + ' · ' + ratingLabel(rating, t)
-      + (next ? ' · ' + t(`next review ${next} (in ${days}d)`, `下次复习 ${next}（${days} 天后）`) : ''), undo)
+      + (next && showReviewInterval(p.track, this.config.studyMode) ? ' · ' + t(`next review ${next} (in ${days}d)`, `下次复习 ${next}（${days} 天后）`) : ''), undo)
     this.renderCurrent()
   }
 

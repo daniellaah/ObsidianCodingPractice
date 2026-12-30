@@ -22,7 +22,7 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 In **Settings → Coding Practice**, choose the learning mode and DSA scope, save the rules and choose whether to replan today. Upgrades keep maintenance mode unless you choose a different mode. The [catalog notes](../catalog/README.md) describe the company snapshot and lists.
 
-- **First pass** picks only unrated problems in scope. Try LeetCode Core, five new problems a day and pause automatic ML picks. Choose LeetCode All for all imported and manually added LeetCode problems. A restart counts ratings on or after the chosen start day and preserves older attempts. Ratings still schedule reviews for later modes. Completing the pass leaves it complete until you change the mode, scope or start date.
+- **First pass** picks only unrated problems in scope. Try LeetCode Core, five new problems a day and pause daily and extra ML picks. Your saved ML limits stay in place. Choose LeetCode All for all imported and manually added LeetCode problems. A restart counts ratings on or after the chosen start day and preserves older attempts. Ratings still schedule reviews for later modes. First-pass DSA ratings hide the interval. Completing the pass leaves it complete until you change the mode, scope or start date.
 - **Consolidation** picks due DSA reviews only, prioritizing Again and then Hard.
 - **Maintenance** restores regular due dates and the original pattern rotation.
 - **Interview sprint** includes early reviews, offers a stopwatch and initially hides hints and difficulty. It gives priority to reviews not yet tried since the sprint began. ML quotas resume outside the first pass.
@@ -67,14 +67,14 @@ For early practice, **Good** and **Easy** use the days since your last review, b
 
 For late reviews, **Good** and **Easy** add half the overdue days (rounded down) to the previous interval, counting at most twice that interval as days remembered. All intervals are capped at 180 days. Only the last rating of each day affects scheduling.
 
-Hover over a rating to read its description, or use its numbered shortcut. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the rated problem, rating and review interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
+Hover over a rating to read its description, or use its numbered shortcut. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the problem and rating. They also announce the review interval except for first-pass DSA problems. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
 ![Practice card with the source and number above the title, copy icons, and four rating shortcuts](screenshots/practice.png)
 
 <details>
 <summary>Practice card in a narrow pane with the dark theme</summary>
 
-Each rating button shows when that rating would bring the problem back, such as **tomorrow** or **in 7d**. At smaller widths the buttons wrap into two columns. **1–4** still rate.
+Except during first-pass DSA practice, rating buttons show the next review time, such as **tomorrow** or **in 7d**. At smaller widths the buttons wrap into two columns. **1–4** still rate.
 
 ![Practice card in a narrow pane with the dark theme](screenshots/practice-narrow-dark.png)
 
@@ -102,7 +102,7 @@ Focus the active **Practice**, **DSA**, **ML** or **Activity** tab and use **←
 
 ## Browse the library and add a problem
 
-**LeetCode Core** covers 412 interview problems. **LeetCode Hot** covers 240 problems seen across at least five companies. **LeetCode 100** is the Hot 100 study plan and **LeetCode 150** is Top Interview 150. If you also have problems from other sources, use **All DSA** beside **Add problem** to include them. If your daily plan previously used LeetCode 600, it appears as **LeetCode All (built-in only)** until you save another scope. It stays limited to the original 600 IDs.
+**LeetCode Core** covers 412 interview problems. **LeetCode Hot** covers 240 problems seen across at least five companies. **LeetCode 100** is the Hot 100 study plan and **LeetCode 150** is Top Interview 150. If you also have problems from other sources, use **All DSA** beside **Add problem** to include them. If your daily plan previously used LeetCode 600, it appears as **LeetCode All (original 600)** until you save another scope. It stays limited to the original 600 IDs.
 
 Select **LeetCode Design** in DSA or daily practice settings for 40 design problems. Run **Import 607 algorithm problems** once to add the seven new references to an existing 600-problem library. The other 33 appear automatically by ID. In **LeetCode All**, filter by **Design** and then a sub-pattern to find problems such as Time Based Key-Value Store alongside their original tags. The filter also includes personal Design tags. The curated list shares notes and ratings with other lists.
 
