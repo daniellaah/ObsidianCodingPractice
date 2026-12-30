@@ -84,7 +84,7 @@ it('shares the study lists across wide and compact navigation and keeps other DS
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const root = createRoot(document.body.appendChild(document.createElement('div')))
   const problems = ['leetcode:981', 'leetcode:99999', 'custom:mine'].map(id => {
-    const p = parseProblem(id + '.md', { problem_id: id, title: id, problem_sets: ['NeetCode250', 'Custom'] })
+    const p = parseProblem(id + '.md', { problem_id: id, title: id, problem_sets: ['NeetCode250', 'NeetCode 250', 'Custom'] })
     if (typeof p === 'string') throw Error(p)
     return p
   })
@@ -118,6 +118,7 @@ it('shares the study lists across wide and compact navigation and keeps other DS
     await act(() => buttons[1].click())
     expect(hint()).toBe('Binary Search · 左右边界')
     expect(document.querySelector('option[value="NeetCode250"]')?.textContent).toBe('NeetCode 250')
+    expect(document.querySelector('option[value="NeetCode 250"]')?.textContent).toBe('NeetCode 250 (custom)')
     expect(document.querySelector('option[value="Custom"]')?.textContent).toBe('Custom')
     expect(compact.value).toBe('core')
     expect(count()).toBe(1)

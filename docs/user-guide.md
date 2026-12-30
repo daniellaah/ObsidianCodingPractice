@@ -67,14 +67,14 @@ For early practice, **Good** and **Easy** use the days since your last review, b
 
 For late reviews, **Good** and **Easy** add half the overdue days (rounded down) to the previous interval, counting at most twice that interval as days remembered. All intervals are capped at 180 days. Only the last rating of each day affects scheduling.
 
-Hover over a rating to read its description, or use its numbered shortcut. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the rated problem, rating and review interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
+Hover over a rating to read its description, or use its numbered shortcut. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the problem and rating. They also announce the review interval except for first-pass DSA problems. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
 ![Practice card with the source and number above the title, copy icons, and four rating shortcuts](screenshots/practice.png)
 
 <details>
 <summary>Practice card in a narrow pane with the dark theme</summary>
 
-Each rating button shows when that rating would bring the problem back, such as **tomorrow** or **in 7d**. At smaller widths the buttons wrap into two columns. **1–4** still rate.
+Except during first-pass DSA practice, rating buttons show the next review time, such as **tomorrow** or **in 7d**. At smaller widths the buttons wrap into two columns. **1–4** still rate.
 
 ![Practice card in a narrow pane with the dark theme](screenshots/practice-narrow-dark.png)
 

@@ -33,8 +33,11 @@ const SETS = {
   mlCore30: 'MLCore30', mlCoding60: 'MLCoding60', llmCoding20: 'LLMCoding20',
 }
 const setLabels = new Map(Object.entries(SETS).map(([key, name]) => [name, LISTS[key as keyof typeof SETS]]))
-export const setLabel = (name: string) => setLabels.get(name) ?? name
+const reservedLabels = new Set<string>(Object.values(LISTS))
 export const isBuiltInSet = (name: string) => setLabels.has(name)
+export function setLabel(name: string, t: Translate) {
+  return setLabels.get(name) ?? (reservedLabels.has(name) ? name + t(' (custom)', '（自定义）') : name)
+}
 
 export function inList<P extends Pick<Problem, 'id' | 'track' | 'source' | 'problemSets'>>(problem: P, list: List) {
   if (list === 'all') return true

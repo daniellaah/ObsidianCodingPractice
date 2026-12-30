@@ -234,7 +234,7 @@ function Library({ plugin, track, list: selected, selectList }: {
           </Button>}
         </div>
         <div className="cp-library-progress">
-          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set ? setLabel(set) : label(list))}</strong>
+          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set ? setLabel(set, t) : label(list))}</strong>
             <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span></div>
           <Progress value={coverage} aria-label={t('Library coverage', '题库练习覆盖率')} aria-valuetext={practiced + ' / ' + members.length}/>
           <small>{t('Practiced', '已练')} {practiced} · {t('Not practiced', '未练')} {members.length - practiced}</small>
@@ -265,7 +265,7 @@ function Library({ plugin, track, list: selected, selectList }: {
           <select aria-label={t('Review status', '复习状态')} value={scope} onChange={e => { chooseScope(e.target.value); setLimit(libraryPageSize) }}>
             <option value="">{t('All review statuses', '全部复习状态')}</option><option value="unscheduled">{t('Awaiting first schedule','待首次排期')}</option><option value="due">{t('Due', '到期')}</option><option value="new">{t('Unpracticed', '未练过')}</option><option value="weak">{t('Again or Hard','重来或吃力')}</option><option value="suspended">{t('Suspended', '已暂停')}</option></select>
           {sets.some(s => !isBuiltInSet(s)) && <select aria-label={t('Problem set','题单')} value={set} onChange={e => switchPool(list, e.target.value)}>
-            <option value="">{t('All sets','全部题单')}</option>{sets.map(s => <option key={s} value={s}>{setLabel(s)}</option>)}</select>}
+            <option value="">{t('All sets','全部题单')}</option>{sets.map(s => <option key={s} value={s}>{setLabel(s, t)}</option>)}</select>}
         </div>
       </div>
       {filtered && <div className="cp-filter-chips" aria-label={t('Active filters','已用筛选')}>
@@ -276,7 +276,7 @@ function Library({ plugin, track, list: selected, selectList }: {
           </Button>
         })}
         {scope && <Button onClick={() => chooseScope('')}>{{weak:t('Again or Hard','重来或吃力'),unscheduled:t('Awaiting first schedule','待首次排期'),due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
-        {set && <Button onClick={() => switchPool(list)}>{setLabel(set)} ×</Button>}
+        {set && <Button onClick={() => switchPool(list)}>{setLabel(set, t)} ×</Button>}
       </div>}
       <p className="cp-muted" role="status">{t(matches.length + ' shown', '匹配 ' + matches.length + ' 道题')}</p>
     </header>
