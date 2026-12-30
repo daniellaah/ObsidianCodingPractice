@@ -80,11 +80,56 @@ describe('interview preparation', () => {
     }
   })
 
-  it('rotates primary patterns by band and takes the hottest available problem first within each pattern', () => {
+  it('fills five distinct first-pass patterns even when hotter problems share a pattern', () => {
+    const items = [155, 362, 127, 875, 34, 443, 72].map(n => problem(n))
+    const picked = plan(items).fresh
+    expect(new Set(picked.map(studyPattern)).size).toBe(5)
+    expect(numbers(picked)).toContain(72)
+    expect(numbers(picked)).toContain(875)
+    expect(plan(items, { newLimit: 7 }).fresh).toHaveLength(7)
+    const sprint = plan(items, { studyMode: 'sprint' }).fresh
+    expect(sprint.every(p => heat(p) >= 10)).toBe(true)
+  })
+
+  it('keeps all five patterns when untagged notes are also eligible', () => {
+    const library = [99999, 155, 127, 875, 443, 72].map(n => problem(n))
+    library.push(problem(146,'good'))
+    const options = { practiceScope: 'leetcode' } as const
+    const picked = plan(library, options).fresh
+    expect(new Set(picked.map(studyPattern))).toEqual(new Set(['Design','Graph','Binary Search','Two Pointers','Dynamic Programming']))
+    expect(plan(library, { ...options, newLimit: 6 }).fresh.at(-1)?.number).toBe(99999)
+  })
+
+  it('uses prior ratings across mode switches before company preference and heat', () => {
+    const items = [
+      problem(981,'good','2026-12-29'), problem(146,'good','2026-12-28'),
+      problem(34), problem(362), problem(72),
+    ]
+    const options = { rotationFrom: day, targetCompany: 'openai' }
+    expect(numbers(plan(items, options).fresh)).toEqual([72,362,34])
+    expect(numbers(plan(items, { ...options, hotFirst: false }).fresh)).toEqual([72,362,34])
+    // A restart makes old questions eligible again, without erasing their pattern history.
+    expect(numbers(plan(items, { ...options, passFrom: day, newLimit: 3 }).fresh)).toEqual([72,362,981])
+  })
+
+  it('reserves completed and skipped patterns on replan and reuses them only when necessary', () => {
+    const items = [problem(155,'good',day), problem(981), problem(362), problem(875), problem(72), problem(136)]
+    const queue = { day, folder: 'A', rows: [
+      { id: 'leetcode:155', kind: 'fresh' as const },
+      { id: 'leetcode:981', kind: 'fresh' as const, skipped: true },
+    ] }
+    const rows = replanQueue(items,queue,{...first,newLimit:3})
+    expect(rows.slice(0,2)).toEqual(queue.rows)
+    expect(rows.slice(2).map(row => row.id)).toEqual(['leetcode:72','leetcode:136'])
+    expect(replanQueue(items,queue,{...first,newLimit:5})).toHaveLength(6)
+  })
+
+  it('rotates primary patterns before repeating and takes the hottest available problem within each', () => {
     const picked = plan(all, { newLimit: 600, practiceScope: 'catalog' }).fresh
     expect(picked).toHaveLength(600)
     expect(new Set(numbers(picked)).size).toBe(600)
     expect(numbers(picked.slice(0,5))).toEqual([146,3,56,1,200])
+    expect(new Set(picked.slice(0,17).map(studyPattern)).size).toBe(17)
     const last = new Map<string,number>()
     for (const p of picked) {
       expect(heat(p)).toBeLessThanOrEqual(last.get(studyPattern(p)) ?? Infinity)
