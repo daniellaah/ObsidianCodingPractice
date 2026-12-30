@@ -144,7 +144,7 @@ export default class CodingPlugin extends Plugin {
       } })
     command('open', 'Open practice', '打开练习', () => this.open())
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
-    command('import-library', 'Import 600 algorithm problems', '导入 600 道算法题', () => this.importBuiltIn(), true)
+    command('import-library', `Import ${catalogs.algorithm.length} algorithm problems`, `导入 ${catalogs.algorithm.length} 道算法题`, () => this.importBuiltIn(), true)
     command('import-ml', 'Import 75 ML problems from Deep-ML', '导入 75 道 Deep-ML 题目', () => this.importBuiltIn('ml'), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
     command('rebuild-properties', 'Rebuild properties from history', '由记录重算属性', () => this.rebuild(), true)

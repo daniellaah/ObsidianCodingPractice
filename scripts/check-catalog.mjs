@@ -33,9 +33,18 @@ for (const [list, [size, digest]] of lists) {
 
 const interview = read('catalog/interview.json')
 assert.equal(interview.length, 600)
+const { additional, related } = read('catalog/design.json')
+const algorithms = [...interview, ...additional]
+assert.equal(additional.length, 7)
+assert.ok(additional.every(row => row.pattern === 'Design' && !row.lists.length && row.companies.length < 5))
+const cross = new Set(interview.filter(row => row.pattern !== 'Design').map(row => row.number))
+assert.ok(related.every(row => cross.has(row.number) && row.skill.trim()))
+const design = [...algorithms.filter(row => row.pattern === 'Design'), ...related]
+assert.equal(design.length, 40)
+assert.equal(new Set(design.map(row => row.number)).size, 40)
 const original = new Map(catalog.map(row => [Number(row.problem_id.slice(9)), row]))
 const urls = new Set()
-for (const row of interview) {
+for (const row of algorithms) {
   assert.ok(Number.isSafeInteger(row.number) && row.number > 0)
   assert.deepEqual(Object.keys(row).sort(), ['number','pattern','skill','lists','companies',
     ...(original.has(row.number) ? [] : ['title','slug','difficulty'])].sort())
@@ -51,10 +60,10 @@ for (const row of interview) {
   }
   urls.add(original.get(row.number)?.source ?? 'https://leetcode.com/problems/' + row.slug + '/')
 }
-assert.equal(urls.size, 600)
+assert.equal(urls.size, 607)
 assert.equal(new Set(interview.map(row => row.pattern)).size, 17)
 assert.equal(new Set(interview.map(row => JSON.stringify([row.pattern,row.skill]))).size, 155)
-assert.equal(new Set(interview.map(row => row.number)).size, 600)
+assert.equal(new Set(algorithms.map(row => row.number)).size, 607)
 assert.equal(interview.filter(row => row.companies.length >= 5).length, 240)
 assert.equal(interview.filter(row => row.companies.length >= 5 || row.lists.length).length, 412)
 for (const [set, size] of Object.entries({ LeetCode75: 75, TopInterview150: 150, Hot100: 100, NeetCode250: 250 }))
@@ -79,4 +88,4 @@ const pkg = read('package.json')
 const lock = read('package-lock.json')
 for (const version of [pkg.version, lock.version, lock.packages[''].version]) assert.equal(version, manifest.version)
 assert.equal(read('versions.json')[manifest.version], manifest.minAppVersion)
-console.log('Verified 600 algorithm and 75 ML problems, list memberships and release versions.')
+console.log('Verified 607 algorithm (40 Design) and 75 ML problems, list memberships and release versions.')

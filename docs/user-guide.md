@@ -7,8 +7,8 @@
 1. In Obsidian desktop 1.10.3 or later, open **Settings → Community plugins**. If prompted, enable community plugins. Select **Browse**, search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
 2. Click the **Coding Practice** code icon in the ribbon or the remaining-problem count in the status bar to open the plugin.
 3. The **Practice** tab shows the destination folder. A new vault uses `Coding/Problems`. To use another location, create a folder in the vault, select **Choose problem folder** and enter its path in settings.
-4. Select **Import 600 algorithms** or **Import 75 ML problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. Use **DSA** or **ML** to switch tracks and choose a list. Practice history starts empty. If today’s saved queue is empty, select **Add practice problems** to start a batch after import.
-5. If you already have problem notes or an import was interrupted, run **Import 600 algorithm problems** or **Import 75 ML problems from Deep-ML** from the command palette. It fills in missing problems and list memberships. Your configured folder takes precedence.
+4. Select **Import 607 algorithms** or **Import 75 ML problems**. The offline catalog creates one note per unique problem and records matching source lists in its `problem_sets` property. Use **DSA** or **ML** to switch tracks and choose a list. Practice history starts empty. If today’s saved queue is empty, select **Add practice problems** to start a batch after import.
+5. If you already have problem notes or an import was interrupted, run **Import 607 algorithm problems** or **Import 75 ML problems from Deep-ML** from the command palette. It fills in missing problems and list memberships. Your configured folder takes precedence.
 
 The ML import creates 75 notes in the **Deep-ML** subfolder. ML Core 30 is included in ML Coding 60. LLM Coding 20 shares five problems with the 60. Open Deep-ML from a card, sign in there to solve the problem, and rate it back in Obsidian. Imports preserve the saved queue for today.
 
@@ -88,7 +88,9 @@ Focus the active **Practice**, **DSA**, **ML** or **Activity** tab and use **←
 
 ## Browse the library and add a problem
 
-**LeetCode Core** covers 412 interview problems. **LeetCode Hot** covers 240 problems seen across at least five companies. **LeetCode 100** is the Hot 100 study plan and **LeetCode 150** is Top Interview 150. If you also have problems from other sources, use **All DSA** beside **Add problem** to include them. If your daily plan previously used LeetCode 600, it appears as **LeetCode All (built-in only)** until you save another scope. It still excludes manually added problems outside the catalog.
+**LeetCode Core** covers 412 interview problems. **LeetCode Hot** covers 240 problems seen across at least five companies. **LeetCode 100** is the Hot 100 study plan and **LeetCode 150** is Top Interview 150. If you also have problems from other sources, use **All DSA** beside **Add problem** to include them. If your daily plan previously used LeetCode 600, it appears as **LeetCode All (built-in only)** until you save another scope. It stays limited to the original 600 IDs.
+
+Select **LeetCode Design** in DSA or daily practice settings for 40 design problems. Run **Import 607 algorithm problems** once to add the seven new references to an existing 600-problem library. The other 33 appear automatically by ID. In **LeetCode All**, filter by **Design** and then a sub-pattern to find problems such as Time Based Key-Value Store alongside their original tags. The filter also includes personal Design tags. The curated list shares notes and ratings with other lists.
 
 Open **DSA** for data structures and algorithms or **ML** for machine learning. Choose a study list above the coverage bar. Each tab keeps its own search and filters while you switch between them. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to put it first in today’s pending queue.
 

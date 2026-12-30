@@ -1,4 +1,4 @@
-import { companiesFor, heat, interviewEntry, studyPattern, studySkill } from './interview'
+import { companiesFor, designSkill, heat, interviewEntry, studyPattern, studySkill } from './interview'
 import { DIFFICULTIES, displayTitle, lastPracticed, libraryOrder, type Problem } from './model'
 
 import { inList, type List } from './problem-lists'
@@ -10,6 +10,28 @@ export function interviewRow(problem: Problem) {
   if (!entry) return problem
   const { pattern, skill } = entry
   return { ...problem, patterns: [pattern], subpatterns: [skill], goals: [{ pattern, name: skill }] }
+}
+
+// Include the curated skill beside native tags. Never write inferred goals back to the note.
+function withDesign(problem: Problem): Problem {
+  const name = designSkill(problem)
+  if (!name) return problem
+  const tagged = problem.goals.some(g => g.pattern === 'Design' && g.name === name)
+  if (tagged && problem.patterns.includes('Design')) return problem
+  return { ...problem,
+    patterns: [...new Set([...problem.patterns, 'Design'])],
+    subpatterns: [...new Set([...problem.subpatterns, name])],
+    goals: tagged ? problem.goals : [...problem.goals, { pattern: 'Design', name }],
+  }
+}
+
+export function libraryMembers(problems: Problem[], list: List) {
+  const primary = ['core', 'hot', 'hot100', 'top150', 'lc75'].includes(list)
+  return problems.filter(p => inList(p, list)).map(p => {
+    const name = list === 'design' && designSkill(p)
+    if (name) return { ...p, patterns: ['Design'], subpatterns: [name], goals: [{ pattern: 'Design', name }] }
+    return withDesign(primary ? interviewRow(p) : p)
+  })
 }
 
 export type LibraryFilters = { search: string; difficulty: string; pattern: string; subpattern: string; company: string }
@@ -34,6 +56,10 @@ function sortValue(p: Problem, column: LibrarySort['column']) {
 /** The Library's rows: one list, filtered, the problems practiced longest ago first (never practiced before any
  *  practiced) unless a column sort is selected. */
 export function libraryRows(problems: Problem[], list: List, filters: LibraryFilters, sort?: LibrarySort): Problem[] {
+  return filterMembers(libraryMembers(problems, list), filters, sort)
+}
+
+export function filterMembers(members: Problem[], filters: LibraryFilters, sort?: LibrarySort): Problem[] {
   const query = filters.search.trim().toLowerCase().replace(/^#(?=\d)/, '')
   const words = query.split(/\s+/)
   const source = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
@@ -41,8 +67,7 @@ export function libraryRows(problems: Problem[], list: List, filters: LibraryFil
     const text = [displayTitle(problem), source[problem.source], ...companiesFor(problem), studyPattern(problem), studySkill(problem), ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
     return words.every(word => text.includes(word))
   }
-  return problems.filter(problem => inList(problem, list)
-    && (!query || matchesSearch(problem))
+  return members.filter(problem => (!query || matchesSearch(problem))
     && (!filters.difficulty || problem.difficulty === filters.difficulty)
     && (!filters.company || companiesFor(problem).includes(filters.company.toLowerCase()))
     && (!filters.pattern || problem.patterns.includes(filters.pattern))

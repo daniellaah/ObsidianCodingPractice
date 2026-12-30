@@ -11,10 +11,10 @@ import { PracticeTabs } from '../src/ui/practice-tabs'
 
 vi.mock('obsidian', () => ({ Modal: class {}, Menu: class {}, Notice: class {}, PluginSettingTab: class {} }))
 
-const labels = ['LeetCode All', 'LeetCode Core', 'LeetCode Hot', 'LeetCode 75', 'LeetCode 100', 'LeetCode 150',
+const labels = ['LeetCode All', 'LeetCode Core', 'LeetCode Hot', 'LeetCode Design', 'LeetCode 75', 'LeetCode 100', 'LeetCode 150',
   'Blind 75', 'NeetCode 150', 'NeetCode 250']
 
-it.each(['core', 'neetcode250', 'catalog'] as const)('renders the same daily scope choices with %s saved', practiceScope => {
+it.each(['core', 'design', 'neetcode250', 'catalog'] as const)('renders the same daily scope choices with %s saved', practiceScope => {
   const plugin = {
     t: (_en: string, zh: string) => zh,
     config: { ...defaultSettings, practiceScope },
@@ -33,13 +33,13 @@ it.each(['core', 'neetcode250', 'catalog'] as const)('renders the same daily sco
   expect(options.top150).toBe('LeetCode 150')
 })
 
-it('shares the nine study lists across wide and compact navigation and keeps other DSA notes reachable', async () => {
+it('shares the study lists across wide and compact navigation and keeps other DSA notes reachable', async () => {
   const dom = new Window()
   for (const key of ['window','document','navigator','HTMLElement','Element','Node','ResizeObserver','MutationObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'] as const)
     vi.stubGlobal(key, key === 'window' ? dom : dom[key])
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const root = createRoot(document.body.appendChild(document.createElement('div')))
-  const problems = ['leetcode:1', 'leetcode:99999', 'custom:mine'].map(id => {
+  const problems = ['leetcode:146', 'leetcode:99999', 'custom:mine'].map(id => {
     const p = parseProblem(id + '.md', { problem_id: id, title: id })
     if (typeof p === 'string') throw Error(p)
     return p
@@ -56,6 +56,19 @@ it('shares the nine study lists across wide and compact navigation and keeps oth
     expect([...compact.options].map(o => o.textContent!.split(' · ')[0])).toEqual(labels)
     const count = () => document.querySelectorAll('.cp-note-link').length
     expect(count()).toBe(2)
+    const pattern = document.querySelector<HTMLSelectElement>('select[aria-label="All patterns"]')!
+    await act(() => {
+      pattern.value = 'Design'
+      pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    expect(count()).toBe(1)
+    await act(() => buttons[labels.indexOf('LeetCode Design')].click())
+    expect(compact.value).toBe('design')
+    expect(count()).toBe(1)
+    await act(() => {
+      pattern.value = ''
+      pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
     await act(() => buttons[1].click())
     expect(compact.value).toBe('core')
     expect(count()).toBe(1)
@@ -63,7 +76,7 @@ it('shares the nine study lists across wide and compact navigation and keeps oth
       compact.value = 'hot100'
       compact.dispatchEvent(new window.Event('change', { bubbles: true }))
     })
-    expect(buttons[4].getAttribute('aria-pressed')).toBe('true')
+    expect(buttons[labels.indexOf('LeetCode 100')].getAttribute('aria-pressed')).toBe('true')
     await act(() => document.querySelector<HTMLButtonElement>('.cp-page-heading button[aria-pressed]')!.click())
     expect(count()).toBe(3)
     expect(compact.value).toBe('algorithm')

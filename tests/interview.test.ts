@@ -21,10 +21,49 @@ const plan = (items: Problem[], changes: Partial<Limits> = {}) => dailyPlan(item
 
 describe('interview preparation', () => {
   it('matches the audited scopes without modifying the note properties', () => {
-    for (const [list,n] of [['catalog',600],['core',412],['hot',240],['hot100',100],['top150',150],['lc75',75]] as const)
+    for (const [list,n] of [['leetcode',607],['design',40],['catalog',600],['core',412],['hot',240],['hot100',100],['top150',150],['lc75',75]] as const)
       expect(all.filter(p => inList(p,list))).toHaveLength(n)
     expect(inList(problem(99999), 'catalog')).toBe(false)
     expect(problem(1).problemSets).toEqual([])
+  })
+
+  it('finds the same 40 designs by list or pattern, including IDs with no note tags', () => {
+    const designs = all.filter(p => inList(p, 'design'))
+    const filter = { ...noLibraryFilters(), pattern: 'Design' }
+    for (const scope of ['all', 'algorithm', 'leetcode', 'core', 'hot', 'design', 'lc75', 'hot100', 'top150'] as const) {
+      const rows = libraryRows(all, scope, filter)
+      expect(new Set(numbers(rows))).toEqual(new Set(numbers(designs.filter(p => inList(p, scope)))))
+      expect(rows.every(p => p.goals.some(g => g.pattern === 'Design'))).toBe(true)
+    }
+    const focused = libraryRows(all, 'design', noLibraryFilters())
+    expect(focused.every(p => p.patterns.join() === 'Design')).toBe(true)
+    expect(new Set(focused.flatMap(p => p.subpatterns)).size).toBe(16)
+    expect(numbers(designs.filter(p => !inList(p, 'catalog')))).toEqual([346,432,588,642,1244,1396,1472])
+    expect(numbers(libraryRows(all, 'leetcode', { ...filter, subpattern: '版本化查询' })).sort((a,b) => a-b)).toEqual([981,1146])
+    expect(inList({ ...problem(146), track: 'ml' }, 'design')).toBe(false)
+    expect(inList({ ...problem(99999), patterns: ['Design'] }, 'design')).toBe(false)
+  })
+
+  it('keeps a cross-listed problem searchable by its other tags without duplicating Design goals', () => {
+    const saved = { ...problem(981), patterns: ['Personal'], subpatterns: ['My skill'],
+      goals: [{ pattern: 'Personal', name: 'My skill' }] }
+    const rows = libraryRows([saved], 'leetcode', { ...noLibraryFilters(), pattern: 'Personal', subpattern: 'My skill' })
+    expect(rows[0].patterns).toEqual(['Personal', 'Design'])
+    expect(libraryRows(rows, 'all', noLibraryFilters())[0].goals).toEqual([
+      ...saved.goals, { pattern: 'Design', name: '版本化查询' },
+    ])
+    expect(saved.patterns).toEqual(['Personal'])
+    expect(libraryRows([saved], 'core', { ...noLibraryFilters(), pattern: 'Binary Search' })).toHaveLength(1)
+    expect(studyPattern(saved)).toBe('Binary Search')
+  })
+
+  it('groups the entire Design first pass under one pattern and respects practice history', () => {
+    const options = { practiceScope: 'design', newLimit: 50, patternLimit: 1 } as const
+    const fresh = plan(all, options).fresh
+    expect(fresh).toHaveLength(40)
+    expect(fresh.every(p => inList(p, 'design'))).toBe(true)
+    expect(fresh.map(heat)).toEqual(fresh.map(heat).sort((a,b) => b - a))
+    expect(numbers(plan([problem(1),problem(146,'good'),problem(981)], options).fresh)).toEqual([981])
   })
 
   it('keeps catalog-only plans distinct from LeetCode All and all DSA', () => {

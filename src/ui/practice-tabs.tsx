@@ -8,7 +8,7 @@ import { DSA_LIST_KEYS, ML_SCOPES, scopeLabel } from '../problem-lists'
 import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
 import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem, type Track } from '../model'
-import { LISTS, inList, interviewRow, libraryRows, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
+import { LISTS, filterMembers, libraryMembers, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
 import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
 import { AddProblemModal } from '../add'
 import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigger } from './controls'
@@ -101,10 +101,7 @@ function Library({ plugin, track, list: selected, selectList }: {
   const problems = plugin.problems()
   const lists = trackLists[track]
   const visibleLists = track === 'algorithm' ? DSA_LIST_KEYS : lists
-  const pools = useMemo(() => Object.fromEntries(lists.map(key => {
-    const rows = problems.filter(p => inList(p, key))
-    return [key, ['core', 'hot', 'hot100', 'top150', 'lc75'].includes(key) ? rows.map(interviewRow) : rows]
-  })), [lists, problems])
+  const pools = useMemo(() => Object.fromEntries(lists.map(key => [key, libraryMembers(problems, key)])), [lists, problems])
   const list = selected ?? (track === 'algorithm' && pools.leetcode.length ? 'leetcode' : track)
   const showAllDsa = track === 'algorithm' && pools.algorithm.length > pools.leetcode.length
   const columns = [
@@ -134,7 +131,7 @@ function Library({ plugin, track, list: selected, selectList }: {
   const patterns = useMemo(() => unique(members.flatMap(p => p.patterns)), [members])
   const companies = useMemo(() => unique(members.flatMap(companiesFor)), [members])
   const subpatterns = useMemo(() => unique(members.flatMap(p => p.goals.filter(g => g.pattern === filters.pattern).map(g => g.name))), [members, filters.pattern])
-  const matches = useMemo(() => libraryRows(members, 'all', filters, sort).filter(p => {
+  const matches = useMemo(() => filterMembers(members, filters, sort).filter(p => {
     if (scope === 'unscheduled') return !p.suspended && awaitsFirstSchedule(p)
     if (scope === 'new') return !p.attempts.length
     if (scope === 'weak') return !p.suspended && ['again','hard'].includes(review(p.attempts).lastRating ?? '') && !awaitsFirstSchedule(p)
@@ -232,7 +229,7 @@ function Library({ plugin, track, list: selected, selectList }: {
             onClick={() => setSort(sort?.column === 'heat' ? undefined : { column: 'heat', direction: 'descending' })}>
             <ArrowDown size={14}/>{t('Most companies first', '按公司数降序')}</Button>}
           {missing && <Button onClick={() => plugin.run(() => plugin.importBuiltIn(track))}>
-            <Plus/>{track === 'ml' ? t('Import 75 ML problems', '导入 75 道 ML 题') : t('Import 600 algorithms', '导入 600 道算法题')}
+            <Plus/>{track === 'ml' ? t('Import 75 ML problems', '导入 75 道 ML 题') : t(`Import ${catalogs.algorithm.length} algorithms`, `导入 ${catalogs.algorithm.length} 道算法题`)}
           </Button>}
         </div>
         <div className="cp-library-progress">
