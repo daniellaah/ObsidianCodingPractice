@@ -108,6 +108,26 @@ describe('requesting extra practice', () => {
 })
 
 describe('saving daily rules', () => {
+  it('migrates the skill toggle and saves the two mode choices without replanning', async () => {
+    const { plugin, data } = await load(day, {
+      settings: { studyMode: 'first-pass', rotateSkills: true },
+      scheduledRules: { from: tomorrow, rules: { studyMode: 'first-pass', rotateSkills: false } },
+    })
+    expect(plugin.config.firstPassSkillStrategy).toBe('least-recent')
+    expect(plugin.config.sprintSkillStrategy).toBe('heat')
+    expect(plugin.scheduledRules?.rules.firstPassSkillStrategy).toBe('heat')
+    const before = plugin.pending()
+    const next = { ...queueRules(plugin.config), firstPassSkillStrategy: 'heat-band' as const,
+      sprintSkillStrategy: 'least-recent' as const }
+    expect(await plugin.saveRules(next, day)).toBe(true)
+    const reopened = (await load(day, data())).plugin
+    expect(queueRules(reopened.config)).toEqual(next)
+    expect(reopened.pending()).toEqual(before)
+    expect(data().settings).not.toHaveProperty('rotateSkills')
+    const invalid = await load(day, { settings: { firstPassSkillStrategy: 'other', sprintSkillStrategy: null } })
+    expect(queueRules(invalid.plugin.config)).toEqual(queueRules(defaultSettings))
+  })
+
   it('upgrades active and pending legacy rules and preserves a saved random order across restart', async () => {
     const legacy = { selectionMode: 'pattern', newPolicy: 'difficulty', reviewPolicy: 'weakest', reviewsPerNew: 4 }
     const { plugin, data } = await load(day, {

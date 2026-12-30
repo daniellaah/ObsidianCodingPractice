@@ -5,6 +5,8 @@ import type { Limits, Problem } from './model'
 
 export const STUDY_MODES = ['maintenance', 'first-pass', 'consolidate', 'sprint'] as const
 export type StudyMode = typeof STUDY_MODES[number]
+export const SKILL_STRATEGIES = ['heat', 'least-recent', 'heat-band'] as const
+export type SkillStrategy = typeof SKILL_STRATEGIES[number]
 
 const interview: typeof base = [...base, ...design.additional]
 const originalIds = new Set(base.map(row => 'leetcode:' + row.number))
@@ -58,6 +60,7 @@ function band(n: number) { return n >= 10 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0 }
 export function interviewPicks(fresh: Problem[], count: number, rules: Limits, history: Problem[], reserved: Problem[]) {
   if (count <= 0) return []
   const firstPass = rules.studyMode === 'first-pass'
+  const strategy = firstPass ? rules.firstPassSkillStrategy : rules.sprintSkillStrategy
   const last = new Map<string, string>(), lastSkill = new Map<string, string>()
   const group = studyGrouping(rules.practiceScope)
   const key = (p: Problem) => JSON.stringify([group.pattern(p), group.skill(p)])
@@ -77,35 +80,47 @@ export function interviewPicks(fresh: Problem[], count: number, rules: Limits, h
   const candidates = fresh.map(p => {
     const score = rules.hotFirst ? heat(p) : 0
     return { p, pattern: group.pattern(p), skill: key(p), score,
-      priority: Number(targetMatch(p, rules)) * 4 + band(score),
+      target: Number(targetMatch(p, rules)), band: band(score),
       lists: rules.hotFirst ? interviewEntry(p)?.lists.length ?? 0 : 0 }
   })
   type Pick = typeof candidates[number]
-  function compare(a: Pick, b: Pick) {
-    const priority = b.priority - a.priority
+  function tieBreak(a: Pick, b: Pick) {
+    return b.lists - a.lists || (a.p.number ?? Infinity) - (b.p.number ?? Infinity) || a.p.id.localeCompare(b.p.id)
+  }
+  // Only compare skill history inside one primary pattern.
+  function withinPattern(a: Pick, b: Pick, policy: SkillStrategy) {
+    const heatPriority = policy === 'heat' ? b.score - a.score : policy === 'heat-band' ? b.band - a.band : 0
+    return b.target - a.target || heatPriority ||
+      (lastSkill.get(a.skill) ?? '').localeCompare(lastSkill.get(b.skill) ?? '') ||
+      b.score - a.score || tieBreak(a, b)
+  }
+  function betweenPatterns(a: Pick, b: Pick) {
+    const priority = b.target - a.target || b.band - a.band
     // Reserved and newly picked patterns have a later timestamp than any rating.
-    // Comparing recency first exhausts distinct eligible patterns before reusing one.
     const recency = (last.get(a.pattern) ?? '').localeCompare(last.get(b.pattern) ?? '')
-    return (firstPass ? recency || priority : priority || recency) ||
-      b.score - a.score ||
-      (rules.rotateSkills && a.pattern === b.pattern
-        ? (lastSkill.get(a.skill) ?? '').localeCompare(lastSkill.get(b.skill) ?? '') : 0) ||
-      b.lists - a.lists || (a.p.number ?? Infinity) - (b.p.number ?? Infinity) || a.p.id.localeCompare(b.p.id)
+    return (firstPass ? recency || priority : priority || recency) || b.score - a.score || tieBreak(a, b)
   }
   const result: Problem[] = []
   while (result.length < count && candidates.length) {
-    const heads = new Map<string, number>()
+    // Keep the original frequency-first representative for ranking each pattern.
+    // A different skill choice must not change which pattern wins a recency tie.
+    const heads = new Map<string, { representative: Pick; choice: number }>()
     for (const [i, item] of candidates.entries()) {
       if (rules.patternLimit && used.size >= rules.patternLimit && item.pattern && !used.has(item.pattern)) continue
       const head = heads.get(item.pattern)
-      if (head === undefined || compare(item, candidates[head]) < 0) heads.set(item.pattern, i)
+      if (!head) {
+        heads.set(item.pattern, { representative: item, choice: i })
+        continue
+      }
+      if (withinPattern(item, head.representative, 'heat') < 0) head.representative = item
+      if (withinPattern(item, candidates[head.choice], strategy) < 0) head.choice = i
     }
     if (!heads.size) break
     // An untagged note can fill a spare slot, but it cannot cover a new pattern.
     if (firstPass && heads.has('') && [...heads.keys()].some(pattern => pattern && !used.has(pattern)))
       heads.delete('')
-    const best = [...heads.values()].sort((a, b) => compare(candidates[a], candidates[b]))[0]
-    const [item] = candidates.splice(best, 1)
+    const best = [...heads.values()].sort((a, b) => betweenPatterns(a.representative, b.representative))[0]
+    const [item] = candidates.splice(best.choice, 1)
     result.push(item.p)
     if (item.pattern) used.add(item.pattern)
     credit(item.p, 'z' + String(result.length).padStart(6, '0'))

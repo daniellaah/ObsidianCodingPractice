@@ -27,9 +27,19 @@ In **Settings → Coding Practice**, choose the learning mode and DSA scope, sav
 - **Maintenance** restores regular due dates and the original pattern rotation.
 - **Interview sprint** includes early reviews, offers a stopwatch and initially hides hints and difficulty. It gives priority to reviews not yet tried since the sprint began. ML quotas resume outside the first pass.
 
-**First pass** picks unpracticed primary patterns first, then the least recently practiced. Rotation uses all scheduled ratings on active problems in scope, including those from before a mode switch or restart. The pass start date only determines which questions count as completed. With five new slots and five eligible patterns, you get five different patterns unless you set a lower pattern cap. Patterns repeat only when the eligible choices run out. Within a pattern or when patterns have equal recency, the selected company takes priority, followed by company count if enabled. Sub-patterns can rotate on ties.
+**First pass** picks unpracticed primary patterns first, then the least recently practiced. Rotation uses all scheduled ratings on active problems in scope, including those from before a mode switch or restart. The pass start date only determines which questions count as completed. With five new slots and five eligible patterns, you get five different patterns unless you set a lower pattern cap. Patterns repeat only when the eligible choices run out. When patterns have equal recency, a target company match and then frequency can break the tie.
 
 **Interview sprint** still prioritizes the selected company for new questions. With popularity enabled, it rotates primary patterns within bands of 10+, 5–9, 3–4 and 0–2 companies, starting with the highest band.
+
+Under **Daily practice · DSA**, choose a **Sub-pattern strategy** for new problems. First pass and sprint remember separate choices. Within each primary pattern, matches for your target company come first. The selected strategy then ranks the candidates.
+
+| Strategy | Order within a pattern |
+| --- | --- |
+| A · Highest frequency first (sprint default) | Pick the highest company count. Rotate sub-patterns on ties. |
+| B · Least recently practiced first (first-pass default) | Start with unseen sub-patterns, then the least recently practiced. Choose the highest company count when practice times tie. |
+| C · Rotate within frequency bands | Choose the highest available band above, then use B within that band. |
+
+Turning off **Prioritize interview frequency** removes company counts and bands from all three strategies. All then rotate by recency. Upgrading from the old rotation toggle uses the defaults unless rotation was explicitly off, in which case first pass also starts on A. Saved queues stay in place until the next day or an explicit replan.
 
 Check **Activity** for rated coverage, remaining practice days and the latest Again or Hard results. The DSA interview lists show primary techniques. Other views retain note labels.
 
