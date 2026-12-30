@@ -1,5 +1,5 @@
 import { ML_SCOPES, PRACTICE_SCOPES } from './problem-lists'
-import { STUDY_MODES, type StudyMode } from './interview'
+import { SKILL_STRATEGIES, STUDY_MODES, type SkillStrategy, type StudyMode } from './interview'
 import { MIX_POLICIES, type Limits } from './model'
 
 export const fieldNames = ['problem_id', 'title', 'source', 'track', 'difficulty', 'patterns', 'subpatterns', 'companies', 'problem_sets',
@@ -56,7 +56,8 @@ const knownPracticeDefaults = new Map([
 export const legacyFolder = 'Job-Search/Coding/Problems'
 export const defaultSettings = {
   studyMode: 'maintenance' as StudyMode, targetCompany: '', passFrom: '', rotationFrom: '',
-  hotFirst: true, rotateSkills: true, hideHints: false, pauseMl: false,
+  hotFirst: true, hideHints: false, pauseMl: false,
+  firstPassSkillStrategy: 'least-recent' as SkillStrategy, sprintSkillStrategy: 'heat' as SkillStrategy,
   folder: 'Coding/Problems', fields: defaultFields, reviewLimit: 10, newLimit: 2, patternLimit: 0,
   mlScope: 'all' as Limits['mlScope'], mlReviewLimit: 2, mlNewLimit: 1, mlPatternLimit: 0,
   practiceScope: 'all' as Limits['practiceScope'],
@@ -72,22 +73,27 @@ export function promptTemplate(settings: Settings, t: (en: string, zh: string) =
 /** A daily-rule draft must never include unrelated plugin settings. */
 export function queueRules(settings: Limits): Limits {
   const { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy, mlScope, mlNewLimit, mlReviewLimit, mlPatternLimit } = settings
-  const { studyMode, targetCompany, passFrom, rotationFrom, hotFirst, rotateSkills, hideHints, pauseMl } = settings
+  const { studyMode, targetCompany, passFrom, rotationFrom, hotFirst, firstPassSkillStrategy, sprintSkillStrategy, hideHints, pauseMl } = settings
   return { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy, mlScope, mlNewLimit, mlReviewLimit, mlPatternLimit,
-    studyMode, targetCompany, passFrom, rotationFrom, hotFirst, rotateSkills, hideHints, pauseMl }
+    studyMode, targetCompany, passFrom, rotationFrom, hotFirst, firstPassSkillStrategy, sprintSkillStrategy, hideHints, pauseMl }
 }
 
 export function sameRules(a: Limits, b: Limits) {
   return (Object.keys(queueRules(a)) as (keyof Limits)[]).every(key => a[key] === b[key])
 }
 /** Only supported options are written back to the vault. */
-export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; practice?: string } = {}): Settings {
+export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; rotateSkills?: boolean; practice?: string } = {}): Settings {
   const config = { ...defaultSettings }
   for (const key of Object.keys(defaultSettings) as (keyof Settings)[]) {
     if (saved[key] !== undefined) Object.assign(config, { [key]: saved[key] })
   }
   if (!STUDY_MODES.includes(config.studyMode)) config.studyMode = 'maintenance'
-  for (const key of ['hotFirst', 'rotateSkills', 'hideHints', 'pauseMl'] as const)
+  // Preserve an explicit opt-out of skill rotation as a preference for heat.
+  if (saved.firstPassSkillStrategy === undefined && saved.rotateSkills === false)
+    config.firstPassSkillStrategy = 'heat'
+  for (const key of ['firstPassSkillStrategy', 'sprintSkillStrategy'] as const)
+    if (!SKILL_STRATEGIES.includes(config[key])) config[key] = defaultSettings[key]
+  for (const key of ['hotFirst', 'hideHints', 'pauseMl'] as const)
     if (typeof config[key] !== 'boolean') config[key] = defaultSettings[key]
   config.targetCompany = typeof config.targetCompany === 'string' ? config.targetCompany.trim().toLowerCase() : ''
   for (const key of ['passFrom', 'rotationFrom'] as const)

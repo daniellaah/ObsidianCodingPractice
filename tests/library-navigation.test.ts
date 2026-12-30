@@ -33,6 +33,30 @@ it.each(['core', 'design', 'neetcode250', 'catalog'] as const)('renders the same
   expect(options.top150).toBe('LeetCode 150')
 })
 
+it.each(['first-pass','sprint','maintenance','consolidate'] as const)('shows the correct sub-pattern strategy for %s', studyMode => {
+  const plugin = {
+    t: (_en: string, zh: string) => zh,
+    config: { ...defaultSettings, studyMode },
+  } as unknown as CodingPlugin
+  const tab = new PracticeSettings(plugin)
+  const render = () => tab.getSettingDefinitions().flatMap(section => section.items)
+    .find(row => row.name === 'Sub-pattern 选择策略')
+  if (studyMode === 'maintenance' || studyMode === 'consolidate') {
+    expect(render()).toBeUndefined()
+    return
+  }
+  const dropdown = { addOptions: vi.fn().mockReturnThis(), setValue: vi.fn().mockReturnThis(), onChange: vi.fn() }
+  const el = { querySelectorAll: () => [] }
+  const setting = { settingEl: el, controlEl: el, addDropdown: (draw: (d: typeof dropdown) => void) => draw(dropdown) } as unknown as Setting
+  render()!.render(setting)
+  expect(Object.keys(dropdown.addOptions.mock.calls[0][0])).toEqual(['heat','least-recent','heat-band'])
+  expect(dropdown.setValue).toHaveBeenCalledWith(studyMode === 'first-pass' ? 'least-recent' : 'heat')
+  dropdown.onChange.mock.calls[0][0]('heat-band')
+  render()!.render(setting)
+  expect(dropdown.setValue).toHaveBeenLastCalledWith('heat-band')
+  expect(plugin.config.firstPassSkillStrategy).toBe('least-recent')
+})
+
 it('shares the study lists across wide and compact navigation and keeps other DSA notes reachable', async () => {
   const dom = new Window()
   for (const key of ['window','document','navigator','HTMLElement','Element','Node','ResizeObserver','MutationObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'] as const)

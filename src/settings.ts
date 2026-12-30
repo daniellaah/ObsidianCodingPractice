@@ -183,7 +183,7 @@ export class PracticeSettings extends PluginSettingTab {
         }
         input.inputEl.oninput = edit
       }), desc)
-    const policy = <K extends 'practiceScope' | 'mlScope' | 'mixPolicy'>(key: K, en: string, zh: string,
+    const policy = <K extends 'practiceScope' | 'mlScope' | 'mixPolicy' | 'firstPassSkillStrategy' | 'sprintSkillStrategy'>(key: K, en: string, zh: string,
       desc: string, options: Record<Exclude<Limits[K], 'catalog'>, string> & { catalog?: string }) =>
       row(en, zh, setting => setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
         draft[key] = value as Limits[K]
@@ -207,7 +207,7 @@ export class PracticeSettings extends PluginSettingTab {
         ...DSA_LISTS, all: scopeLabel('all', t),
         ...(baseline.practiceScope === 'catalog' ? { catalog: scopeLabel('catalog', t) } : {}),
       })
-    const toggle = (key: 'hotFirst' | 'rotateSkills' | 'hideHints' | 'pauseMl', en: string, zh: string) =>
+    const toggle = (key: 'hotFirst' | 'hideHints' | 'pauseMl', en: string, zh: string) =>
       row(en, zh, setting => setting.addToggle(input => input.setValue(draft[key]).onChange(value => {
         draft[key] = value
         updateSave()
@@ -238,7 +238,16 @@ export class PracticeSettings extends PluginSettingTab {
       }), t('Company counts come from a July 2026 snapshot. Other companies remain eligible.',
         '公司覆盖数来自 2026 年 7 月公开快照。目标公司优先，仍会选其他题。'))
       toggle('hotFirst', 'Prioritize interview frequency', '优先跨公司热门题')
-      if (draft.studyMode !== 'consolidate') toggle('rotateSkills', 'Rotate sub-patterns on ties', '热度相同时轮换子题型')
+      if (draft.studyMode === 'first-pass' || draft.studyMode === 'sprint') {
+        const key = draft.studyMode === 'first-pass' ? 'firstPassSkillStrategy' : 'sprintSkillStrategy'
+        policy(key, 'Sub-pattern strategy', 'Sub-pattern 选择策略',
+          t('Applies within each pattern. Turning off interview frequency makes all strategies rotate by recency.',
+            '仅影响同一 Pattern 内的选题。关闭热门优先后，三种策略都按最久没练的子题型轮换。'), {
+            heat: t('A · Highest frequency first', 'A · 热度优先'),
+            'least-recent': t('B · Least recently practiced first', 'B · 最久未练优先'),
+            'heat-band': t('C · Rotate within frequency bands', 'C · 热度分档后轮换'),
+          })
+      }
     }
     toggle('hideHints', 'Hide practice hints and difficulty', '练习时隐藏题型提示和难度')
     if (draft.studyMode !== 'first-pass') numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,

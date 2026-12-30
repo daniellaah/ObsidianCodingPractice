@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings, loadSettings, queueRules } from '../src/config'
 import { builtInProblems } from '../src/import-library'
-import { heat, inCurrentPass, studyPattern } from '../src/interview'
+import { heat, inCurrentPass, studyGrouping, studyPattern } from '../src/interview'
 import { dailyPlan, orderedPending, parseProblem, type Limits, type Problem, type Rating } from '../src/model'
 import { interviewRow, libraryRows, noLibraryFilters } from '../src/library'
 import { inList } from '../src/problem-lists'
@@ -62,7 +62,9 @@ describe('interview preparation', () => {
     const fresh = plan(all, options).fresh
     expect(fresh).toHaveLength(40)
     expect(fresh.every(p => inList(p, 'design'))).toBe(true)
-    expect(fresh.map(heat)).toEqual(fresh.map(heat).sort((a,b) => b - a))
+    expect(new Set(fresh.slice(0,16).map(studyGrouping('design').skill)).size).toBe(16)
+    const hottest = plan(all, { ...options, firstPassSkillStrategy: 'heat' }).fresh.map(heat)
+    expect(hottest).toEqual([...hottest].sort((a,b) => b - a))
     expect(numbers(plan([problem(1),problem(146,'good'),problem(981)], options).fresh)).toEqual([981])
   })
 
@@ -124,8 +126,8 @@ describe('interview preparation', () => {
     expect(replanQueue(items,queue,{...first,newLimit:5})).toHaveLength(6)
   })
 
-  it('rotates primary patterns before repeating and takes the hottest available problem within each', () => {
-    const picked = plan(all, { newLimit: 600, practiceScope: 'catalog' }).fresh
+  it('rotates primary patterns before repeating and takes the hottest available problem within each in A', () => {
+    const picked = plan(all, { newLimit: 600, practiceScope: 'catalog', firstPassSkillStrategy: 'heat' }).fresh
     expect(picked).toHaveLength(600)
     expect(new Set(numbers(picked)).size).toBe(600)
     expect(numbers(picked.slice(0,5))).toEqual([146,3,56,1,200])
@@ -139,6 +141,32 @@ describe('interview preparation', () => {
     expect(new Set(plan(all,{patternLimit: 2}).fresh.map(studyPattern)).size).toBe(2)
     expect(numbers(plan([problem(34),problem(875),problem(981)]).fresh)).toEqual([981,875,34])
     expect(numbers(plan([problem(1),problem(362)],{targetCompany:'openai'}).fresh)).toEqual([362,1])
+  })
+
+  it('chooses by frequency, skill recency or frequency band within the same pattern', () => {
+    // Binary search: boundaries (15 companies), answer search (13), partitioning (9).
+    const items = [problem(34,'good','2026-12-29'),problem(69,'hard','2026-12-15'),
+      problem(981),problem(875),problem(4)]
+    const pick = (changes: Partial<Limits>) => numbers(plan(items, { rotationFrom: day, ...changes }).fresh)
+    expect(pick({})).toEqual([4,875,981])
+    expect(pick({ firstPassSkillStrategy: 'heat' })).toEqual([981,875,4])
+    expect(pick({ firstPassSkillStrategy: 'heat-band' })).toEqual([875,981,4])
+    expect(pick({ firstPassSkillStrategy: 'heat-band', hotFirst: false })).toEqual([4,875,981])
+    expect(pick({ studyMode: 'sprint', rotationFrom: '' })).toEqual([981,875,4])
+    expect(pick({ studyMode: 'sprint', rotationFrom: '', sprintSkillStrategy: 'least-recent' })).toEqual([4,875,981])
+  })
+
+  it('rotates equal-age skills by heat and credits each automatic slot before picking the next', () => {
+    const items = [981,34,875,4,74].map(n => problem(n))
+    expect(numbers(plan(items).fresh)).toEqual([981,875,4,74,34])
+    expect(numbers(plan(items,{ firstPassSkillStrategy: 'heat-band' }).fresh)).toEqual([981,875,34,4,74])
+  })
+
+  it('keeps company preference and parent rotation ahead of each sub-pattern strategy', () => {
+    for (const firstPassSkillStrategy of ['heat','least-recent','heat-band'] as const) {
+      const items = [problem(155,'good'),problem(146),problem(362),problem(72)]
+      expect(numbers(plan(items,{ targetCompany: 'openai', firstPassSkillStrategy }).fresh)).toEqual([72,362,146])
+    }
   })
 
   it('excludes due, paused and out-of-scope rows, but accepts backfill and honors an explicit pass start', () => {

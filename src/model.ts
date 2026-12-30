@@ -1,6 +1,6 @@
 /** What a problem note says, and what follows from it. Nothing here touches Obsidian, so it runs in tests. */
 
-import { heat, interviewPicks, inCurrentPass, targetMatch, type StudyMode } from './interview'
+import { heat, interviewPicks, inCurrentPass, targetMatch, type SkillStrategy, type StudyMode } from './interview'
 import { classifyProblem } from './classification'
 import { inList, type MlScope, type PracticeScope } from './problem-lists'
 
@@ -307,7 +307,8 @@ export function awaitsFirstSchedule(problem: Problem) {
 export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave', 'random'] as const
 export type Limits = {
   studyMode: StudyMode; targetCompany: string; passFrom: string; rotationFrom: string
-  hotFirst: boolean; rotateSkills: boolean; hideHints: boolean; pauseMl: boolean
+  hotFirst: boolean; hideHints: boolean; pauseMl: boolean
+  firstPassSkillStrategy: SkillStrategy; sprintSkillStrategy: SkillStrategy
   mlScope: MlScope; mlReviewLimit: number; mlNewLimit: number; mlPatternLimit: number
   practiceScope: PracticeScope
   reviewLimit: number; newLimit: number; patternLimit: number
