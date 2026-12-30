@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { defaultSettings, loadSettings, queueRules } from '../src/config'
+import { builtInProblems } from '../src/import-library'
+import { heat, inCurrentPass, studyPattern } from '../src/interview'
+import { dailyPlan, orderedPending, parseProblem, type Limits, type Problem, type Rating } from '../src/model'
+import { interviewRow, libraryRows, noLibraryFilters } from '../src/library'
+import { inList } from '../src/problem-lists'
+import { readQueue, replanQueue, startQueue } from '../src/queue'
+
+const day = '2026-12-30'
+const first: Limits = { ...queueRules(defaultSettings), studyMode: 'first-pass', practiceScope: 'core', newLimit: 5, pauseMl: true }
+function problem(n: number, grade?: Rating, date = '2026-12-01') {
+  const note = parseProblem(n + '.md', { title: String(n), problem_id: 'leetcode:' + n,
+    practice_log: grade ? [date + ' ' + grade] : [] })
+  if (typeof note === 'string') throw Error(note)
+  return note
+}
+const all = builtInProblems.map(p => problem(p.number!))
+const numbers = (items: Problem[]) => items.map(p => p.number)
+const plan = (items: Problem[], changes: Partial<Limits> = {}) => dailyPlan(items, [], day, { ...first, ...changes })
+
+describe('interview preparation', () => {
+  it('matches the audited scopes without modifying the note properties', () => {
+    for (const [list,n] of [['catalog',600],['core',412],['hot',240],['hot100',100],['top150',150],['lc75',75]] as const)
+      expect(all.filter(p => inList(p,list))).toHaveLength(n)
+    expect(inList(problem(99999), 'catalog')).toBe(false)
+    expect(problem(1).problemSets).toEqual([])
+  })
+
+  it('rotates primary patterns by band and takes the hottest available problem first within each pattern', () => {
+    const picked = plan(all, { newLimit: 600, practiceScope: 'catalog' }).fresh
+    expect(picked).toHaveLength(600)
+    expect(new Set(numbers(picked)).size).toBe(600)
+    expect(numbers(picked.slice(0,5))).toEqual([146,3,56,1,200])
+    const last = new Map<string,number>()
+    for (const p of picked) {
+      expect(heat(p)).toBeLessThanOrEqual(last.get(studyPattern(p)) ?? Infinity)
+      last.set(studyPattern(p), heat(p))
+    }
+    expect(last.size).toBe(17)
+    expect(new Set(plan(all,{patternLimit: 2}).fresh.map(studyPattern)).size).toBe(2)
+    expect(numbers(plan([problem(34),problem(875),problem(981)]).fresh)).toEqual([981,875,34])
+    expect(numbers(plan([problem(1),problem(362)],{targetCompany:'openai'}).fresh)).toEqual([362,1])
+  })
+
+  it('excludes due, paused and out-of-scope rows, but accepts backfill and honors an explicit pass start', () => {
+    const old = problem(1,'again'), paused = { ...problem(2), suspended:true }
+    const backfill = problem(3,'hard')
+    backfill.attempts[0].scheduled = false
+    const items = [old,paused,backfill,problem(99999),problem(4,'easy','2026-12-29')]
+    expect(numbers(orderedPending(plan(items)))).toEqual([3])
+    const options = { ...first, passFrom: '2026-12-29' }
+    expect(numbers(plan(items, options).fresh)).toEqual([3,1])
+    expect(inCurrentPass(old,options)).toBe(false)
+    const rated = { ...old, attempts: [...old.attempts,...problem(1,'good',day).attempts] }
+    expect(inCurrentPass(rated, options)).toBe(true)
+    const q = startQueue(items,[],day,'A',options,[],[])
+    expect(readQueue([rated,...items.slice(1)],q).plan.done).toEqual([rated])
+    expect(replanQueue([rated,...items.slice(1)],q,{...options,newLimit:1})).toEqual([{id:old.id,kind:'fresh'}])
+    expect(dailyPlan(items,[],day,first,new Map(),10).due).toHaveLength(0)
+  })
+
+  it('isolates ML budgets and prioritizes weak reviews, while sprint can rehearse early', () => {
+    const ml = { ...problem(99), id:'deepml:1',track:'ml' as const,source:'deepml' as const }
+    const items = [problem(1,'good'),problem(12,'hard'),problem(525,'again'),problem(2,'easy','2026-12-29'),problem(146)]
+    expect(plan([ml,...items]).fresh).toEqual([items[4]])
+    expect(plan([ml],{pauseMl:false}).fresh).toEqual([ml])
+    const weak = plan(items,{studyMode:'consolidate'})
+    expect(numbers(weak.due)).toEqual([525,12,1])
+    expect(weak.fresh).toEqual([])
+    expect(plan(items,{studyMode:'maintenance'}).due).not.toContain(items[3])
+    expect(plan(items,{studyMode:'sprint'}).due).toContain(items[3])
+  })
+
+  it('filters primary skills and sorts by company count without changing custom tags', () => {
+    const items = [problem(34), problem(875), problem(981)]
+    const tagged = items.map(interviewRow)
+    const filters = { ...noLibraryFilters(), pattern: 'Binary Search' }
+    expect(numbers(libraryRows(tagged, 'catalog', filters, {column:'heat', direction:'descending'}))).toEqual([981,875,34])
+    expect(items[0].patterns).toEqual([])
+    expect(interviewRow(items[0]).goals).toEqual([{pattern:'Binary Search', name:'左右边界'}])
+  })
+
+  it('avoids repeating yesterday’s target company reviews ahead of untouched sprint problems', () => {
+    const items = [problem(362,'again','2026-12-29'),problem(1,'good')]
+    const sprint = {studyMode:'sprint',rotationFrom:'2026-12-28',targetCompany:'openai',reviewLimit:1} as const
+    expect(numbers(plan(items,sprint).due)).toEqual([1])
+  })
+
+  it('normalizes saved rules and retains round boundaries', () => {
+    const config = loadSettings({...first, targetCompany:' Meta ', passFrom: day, rotationFrom: day})
+    expect(queueRules(config)).toMatchObject({studyMode:'first-pass',targetCompany:'meta',passFrom:day,rotationFrom:day})
+    expect(loadSettings({passFrom:'bad',newLimit:-1})).toMatchObject({passFrom:'',newLimit:2})
+  })
+})

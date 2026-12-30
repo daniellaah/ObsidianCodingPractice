@@ -1,4 +1,4 @@
-import entries from '../catalog/problems.json'
+import { algorithmCatalog as entries } from './interview'
 import type { Problem } from './model'
 import { parseLink, type Link } from './notes'
 

@@ -1,3 +1,4 @@
+import { companyOptions } from './interview'
 import { LISTS } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
 import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, type Settings } from './config'
@@ -188,13 +189,61 @@ export class PracticeSettings extends PluginSettingTab {
         draft[key] = value as Limits[K]
         updateSave()
       })), desc)
+    row('Learning mode', '学习模式', setting => setting.addDropdown(d => d.addOptions({
+      'first-pass': t('First pass', '首轮覆盖'), consolidate: t('Consolidation', '薄弱巩固'),
+      maintenance: t('Maintenance', '长期保持'), sprint: t('Interview sprint', '面试冲刺'),
+    }).setValue(draft.studyMode).onChange(value => {
+      draft.studyMode = value as Limits['studyMode']
+      draft.rotationFrom = this.plugin.day()
+      draft.hideHints = value === 'sprint'
+      if (value === 'first-pass' && !draft.newLimit) draft.newLimit = 5
+      if (value === 'consolidate' && !draft.reviewLimit) draft.reviewLimit = 5
+      updateSave()
+      this.refreshSettings()
+    })), t('First pass only covers new picks. Consolidation reviews due problems, weakest first. Maintenance uses due dates. Sprint can rehearse not-yet-due problems.',
+      '首轮只出本轮未练题。巩固只复习到期题，重来、吃力优先。长期保持按到期日复习。冲刺可提前练习，优先目标公司。'))
     policy('practiceScope', 'Daily practice scope', '每日练习范围',
       t('These limits apply only to algorithm problems.', '以下配额只用于算法题，不占用 ML 名额。'), {
+        core: LISTS.core, hot: LISTS.hot, catalog: LISTS.catalog, hot100: LISTS.hot100, top150: LISTS.top150, lc75: LISTS.lc75,
         all: t('All', '全部'), blind75: LISTS.blind75, neetcode150: LISTS.neetcode150, neetcode250: LISTS.neetcode250,
       })
-    numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
-      t('Reviews start with the earliest due date.', '先选到期日最早的复习题。'))
-    numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000)
+    const toggle = (key: 'hotFirst' | 'rotateSkills' | 'hideHints' | 'pauseMl', en: string, zh: string) =>
+      row(en, zh, setting => setting.addToggle(input => input.setValue(draft[key]).onChange(value => {
+        draft[key] = value
+        updateSave()
+      })))
+    if (draft.studyMode === 'first-pass') {
+      row('First pass policy', '首轮策略', setting => setting.addDropdown(d => d.addOptions({
+        unseen: t('Unrated only', '仅未正式评级'), restart: t('Cover all since start date', '从起始日重新覆盖全部'),
+      }).setValue(draft.passFrom ? 'restart' : 'unseen').onChange(value => {
+        draft.passFrom = value === 'restart' ? this.plugin.day() : ''
+        draft.rotationFrom = this.plugin.day()
+        updateSave()
+        this.refreshSettings()
+      })), t('A restart counts ratings from the start day, including today. Your earlier history stays intact.',
+        '重过一遍时，从起始日（含当天）开始计算本轮完成数，保留此前的练习历史。'))
+      if (draft.passFrom) row('Round started', '本轮起始日', setting => setting.addButton(button =>
+        button.setButtonText(t('Start today', '从今天重算')).onClick(() => {
+          draft.passFrom = draft.rotationFrom = this.plugin.day()
+          updateSave()
+          this.refreshSettings()
+        })), draft.passFrom)
+      toggle('pauseMl', 'Pause automatic ML picks during first pass', '首轮期间暂停自动选取 ML 题')
+    }
+    if (draft.studyMode !== 'maintenance') {
+      row('Prioritize company', '优先目标公司', setting => setting.addDropdown(d => {
+        d.addOption('', t('All companies', '不限公司'))
+        for (const key of companyOptions) d.addOption(key, key)
+        d.setValue(draft.targetCompany).onChange(value => { draft.targetCompany = value; updateSave() })
+      }), t('Company counts come from a July 2026 snapshot. Other companies remain eligible.',
+        '公司覆盖数来自 2026 年 7 月公开快照。目标公司优先，仍会选其他题。'))
+      toggle('hotFirst', 'Prioritize interview frequency', '优先跨公司热门题')
+      if (draft.studyMode !== 'consolidate') toggle('rotateSkills', 'Rotate sub-patterns on ties', '热度相同时轮换子题型')
+    }
+    toggle('hideHints', 'Hide practice hints and difficulty', '练习时隐藏题型提示和难度')
+    if (draft.studyMode !== 'first-pass') numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
+      draft.studyMode === 'maintenance' ? t('Reviews start with the earliest due date.', '先选到期日最早的复习题。') : undefined)
+    if (draft.studyMode !== 'consolidate') numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000)
     const patterns = (key: 'patternLimit' | 'mlPatternLimit') => row('Maximum patterns for new problems', '每日新题最多覆盖几个 Pattern', setting => setting.addText(input => {
       input.inputEl.type = 'number'
       input.inputEl.min = '1'
@@ -212,7 +261,7 @@ export class PracticeSettings extends PluginSettingTab {
         updateSave()
       })
     }))
-    patterns('patternLimit')
+    if (draft.studyMode !== 'consolidate') patterns('patternLimit')
     rows = section('Daily practice · ML Coding', '每日出题 · ML Coding')
     policy('mlScope', 'ML problem set', 'ML 题单',
       t('Choose from imported ML problems. Set both limits to 0 to pause this track.', '只从已导入的 ML 题中选题。两项上限均设为 0 即可暂停此方向。'), {

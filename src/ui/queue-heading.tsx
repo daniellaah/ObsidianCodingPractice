@@ -25,10 +25,11 @@ export function StarterLibrary({ t, folder, add, settings }: { t: Translate; fol
     <dl className="cp-starter-lists">
       <div><dt><a href="https://www.techinterviewhandbook.org/best-practice-questions/" target="_blank" rel="noopener noreferrer">Blind 75</a></dt><dd>Yangshun Tay</dd></div>
       {[150, 250].map(size => <div key={size}><dt><a href={'https://neetcode.io/practice/practice/neetcode' + size} target="_blank" rel="noopener noreferrer">NeetCode {size}</a></dt><dd>NeetCode</dd></div>)}
+      <div><dt>Interview Core · 412</dt><dd>Hot 100 · Top Interview 150 · LeetCode 75</dd></div>
       <div><dt><a href="https://www.deep-ml.com/problems" target="_blank" rel="noopener noreferrer">ML Core 30 · ML Coding 60 · LLM Coding 20</a></dt><dd>Deep-ML</dd></div>
     </dl>
     <p className="cp-starter-folder">{t('Problem folder', '题库目录')}<code>{folder}</code></p>
-    <div className="cp-toolbar"><Button variant="default" onClick={() => add('algorithm')}><Plus/>{t('Import 250 algorithms', '导入 250 道算法题')}</Button>
+    <div className="cp-toolbar"><Button variant="default" onClick={() => add('algorithm')}><Plus/>{t('Import 600 algorithms', '导入 600 道算法题')}</Button>
       <Button onClick={() => add('ml')}><Plus/>{t('Import 75 ML problems', '导入 75 道 ML 题')}</Button>
       <Button onClick={settings}>{t('Choose problem folder', '选择题库目录')}</Button></div>
   </>

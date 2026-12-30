@@ -1,9 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { ArrowUpRight, Check, Copy, FileText, Sparkles } from 'lucide-react'
 import { Keymap, Notice, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
 import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '../model'
 import { ratingDescription, ratingLabel, relativeDay, type Translate } from '../strings'
+import { heat, interviewEntry, studyPattern, studySkill } from '../interview'
 import { Badge, Button } from './controls'
 
 function ProblemLink({ platform, url, label }: { platform: string; url: string; label: string }) {
@@ -76,6 +77,22 @@ function CopyTitleButton({ title, t }: { title: string; t: Translate }) {
   </>
 }
 
+function SprintTimer({ t }: { t: Translate }) {
+  const [start, setStart] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    if (!start) return
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [start])
+  return <div className="cp-toolbar">
+    <span role="timer">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</span>
+    <Button variant="ghost" onClick={() => setStart(start ? 0 : Date.now() - elapsed * 1000)}>
+      {start ? t('Pause', '暂停') : t('Start timer', '开始计时')}</Button>
+    <Button variant="ghost" onClick={() => { setStart(0); setElapsed(0) }}>{t('Reset', '重置')}</Button>
+  </div>
+}
+
 export function PracticeCard({ plugin, problem, openNote, rate }: {
   plugin: CodingPlugin; problem: Problem; openNote: (newTab: boolean) => void; rate: (rating: Rating) => void
 }) {
@@ -94,7 +111,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
           <h2 className="cp-title">{displayTitle(problem)}</h2>
           {problem.url && <CopyTitleButton title={problem.title} t={t}/>}
         </div>
-        {problem.difficulty !== 'Unknown' && <Badge className={'cp-difficulty cp-difficulty-' + problem.difficulty.toLowerCase()}>{problem.difficulty}</Badge>}
+        {!plugin.config.hideHints && problem.difficulty !== 'Unknown' && <Badge className={'cp-difficulty cp-difficulty-' + problem.difficulty.toLowerCase()}>{problem.difficulty}</Badge>}
       </div>
       <div className="cp-card-tags">
         {problem.url
@@ -111,6 +128,11 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
           </Button>
         </div>
       </div>
+      {problem.track === 'algorithm' && plugin.config.studyMode === 'sprint' && <SprintTimer key={problem.id} t={t}/>}
+      {!plugin.config.hideHints && problem.track === 'algorithm' && interviewEntry(problem) &&
+        <details key={problem.id} className="cp-muted"><summary>{t('Study hints', '查看题型提示')}</summary>
+          {studyPattern(problem)} · {studySkill(problem)} · {t('Companies', '公司数')} {heat(problem)}
+        </details>}
     </div>
     <div className="cp-rating-bar" aria-busy={busy}>
       {last && <p className="cp-rated-today">{t('Rated today', '今天已评')} · {ratingLabel(last.rating,t)} · {t('Rating again adds a record.', '再次评级将追加一条记录。')}</p>}
@@ -124,7 +146,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
           aria-labelledby={labelId} aria-description={description} disabled={busy} className="cp-rate" aria-keyshortcuts={String(i + 1)}
           onClick={e => { if (e.detail <= 1) rate(rating) }}>
           <span id={labelId} className="cp-rate-label">{ratingLabel(rating, t)}</span>
-          {next && <span className="cp-rate-next">{next}</span>}
+          {next && !(problem.track === 'algorithm' && plugin.config.studyMode === 'first-pass') && <span className="cp-rate-next">{next}</span>}
         </Button>
       })}</div>
     </div>

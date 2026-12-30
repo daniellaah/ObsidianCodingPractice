@@ -5,7 +5,7 @@
 [![Obsidian desktop 1.10.3 or later](https://img.shields.io/badge/Obsidian_desktop-1.10.3%2B-7C3AED)](https://community.obsidian.md/plugins/coding-practice)
 [![MIT license](https://img.shields.io/github/license/daniellaah/ObsidianCodingPractice)](LICENSE)
 
-Practice coding interview problems in Obsidian. Choose from 250 algorithm problems and 75 ML coding problems, keep your solutions in Markdown, and rate each attempt to schedule the next review.
+Practice coding interview problems in Obsidian. Choose from 600 algorithm problems and 75 ML coding problems, keep your solutions in Markdown, and rate each attempt to schedule the next review.
 
 <a id="中文使用指南"></a>
 
@@ -16,11 +16,15 @@ Practice coding interview problems in Obsidian. Choose from 250 algorithm proble
 ## Quick start
 
 1. Open **Settings → Community plugins → Browse** in Obsidian desktop. Search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
-2. Click the **Coding Practice** code icon in the ribbon. Check the destination folder and choose **Import 250 algorithms** or **Import 75 ML problems**. Import either track offline. To add the other later, open its **DSA** or **ML** tab. Overlapping problems share one note and one review history.
-3. In **Practice**, open the original problem to solve it. Use the note icon below the title to record your approach. Back on the practice card, choose **Again**, **Hard**, **Good** or **Easy**. Each rating shows when the problem comes back; hover over it to read its description. After you rate, the card advances. If you rate from a problem note instead, its notification offers **Undo**.
+2. Click the **Coding Practice** code icon in the ribbon. Check the destination folder and choose **Import 600 algorithms** or **Import 75 ML problems**. Import either track offline. To add the other later, open its **DSA** or **ML** tab. Overlapping problems share one note and one review history.
+3. In **Practice**, open the original problem to solve it. Use the note icon below the title to record your approach. Back on the practice card, choose **Again**, **Hard**, **Good** or **Easy**. Hover over a rating to read its description. After you rate, the card advances. If you rate from a problem note instead, its notification offers **Undo**.
 4. To grow the library, select **Add problem** on the **DSA** or **ML** tab, paste a LeetCode, Deep-ML or FastPrep link and click **Create note**. Leave **Add to today** checked to practice it immediately.
 
 You can complete the whole session in the queue with a problem note and a rating. For example, you might revise a handwritten solution twice, or ask an external assistant to summarize a mock interview twice. In either case, choosing **Hard** once records one attempt and schedules one review. The assistant prompt and the FSRS trial are optional. You choose the recap wording, language and headings in your template or vault rules.
+
+## Interview preparation
+
+For a first pass, set **Learning mode** to **First pass**, select **Interview Core 412** and choose a daily new problem limit. The queue rotates patterns and favors problems seen across more companies. Choose **LeetCode 600** for full coverage. Ratings still update the review schedule. Switch to **Consolidation** for weak due problems, **Maintenance** for regular reviews or **Interview sprint** for timed practice. [How the lists and company counts work](catalog/README.md)
 
 ## ML Coding
 

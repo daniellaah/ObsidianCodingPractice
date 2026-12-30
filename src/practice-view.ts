@@ -84,6 +84,10 @@ export class PracticeView extends ItemView {
   private reason(p: Problem, plan: Today, day: string): Reason {
     const { t } = this.plugin
     if (awaitsFirstSchedule(p)) return { kind: 'awaiting', text: t('Awaiting first schedule', '待首次排期') }
+    if (p.track === 'algorithm' && this.plugin.config.studyMode === 'sprint' && plan.due.some(item => item.id === p.id))
+      return { kind: 'review', text: t('Sprint', '冲刺') }
+    if (plan.fresh.some(item => item.id === p.id) && p.attempts.some(a => a.scheduled))
+      return { kind: 'review', text: t('New round', '本轮重练') }
     if (plan.fresh.some(item => item.id === p.id)) return { kind: 'new', text: t('New', '新题') }
     // A due problem says so even when it was added by hand.
     const next = review(p.attempts).nextReview
