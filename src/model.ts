@@ -1,5 +1,6 @@
 /** What a problem note says, and what follows from it. Nothing here touches Obsidian, so it runs in tests. */
 
+import { heat, interviewPicks, inCurrentPass, targetMatch, type StudyMode } from './interview'
 import { classifyProblem } from './classification'
 import { inList, type MlScope, type PracticeScope } from './problem-lists'
 
@@ -209,10 +210,14 @@ export function practiceDay(date = new Date()): string {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 }
 
-/** again 1 day, hard 3 days, good doubles and easy triples the days actually remembered (at least 7 and 14), up to 180. */
-export function nextInterval(rating: Rating, remembered: number): number {
-  const days = rating === 'again' ? 1 : rating === 'hard' ? 3 : rating === 'good' ? Math.max(7, remembered * 2) : Math.max(14, remembered * 3)
-  return Math.min(days, MAX_INTERVAL)
+/** Hard halves the previous interval. Good and Easy keep it as a floor, so an early
+ *  success cannot shorten the interval or get growth credit for days still ahead. */
+export function nextInterval(rating: Rating, elapsed: number, scheduled: number): number {
+  if (rating === 'again') return 1
+  if (rating === 'hard') return Math.max(3, Math.floor(scheduled / 2))
+  const base = remembered(elapsed, scheduled)
+  const days = rating === 'good' ? Math.max(7, base * 2) : Math.max(14, base * 3)
+  return Math.min(MAX_INTERVAL, Math.max(scheduled, days))
 }
 
 /** The days an item was actually remembered. An early review counts the days that passed; a late one counts its
@@ -231,8 +236,9 @@ export function review(attempts: Attempt[]): Review {
   for (const attempt of attempts) {
     if (!attempt.scheduled || !DAY.test(attempt.date)) continue
     if (last?.date !== attempt.date) before = last
-    const base: number = before ? remembered(daysBetween(before.date, attempt.date), before.interval) : 0
-    last = { date: attempt.date, interval: nextInterval(attempt.rating, base), rating: attempt.rating }
+    const elapsed = before ? daysBetween(before.date, attempt.date) : 0
+    const interval = nextInterval(attempt.rating, elapsed, before?.interval ?? 0)
+    last = { date: attempt.date, interval, rating: attempt.rating }
   }
   if (!last) {
     const backfilled = attempts[attempts.length - 1]
@@ -300,6 +306,8 @@ export function awaitsFirstSchedule(problem: Problem) {
 }
 export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave', 'random'] as const
 export type Limits = {
+  studyMode: StudyMode; targetCompany: string; passFrom: string; rotationFrom: string
+  hotFirst: boolean; rotateSkills: boolean; hideHints: boolean; pauseMl: boolean
   mlScope: MlScope; mlReviewLimit: number; mlNewLimit: number; mlPatternLimit: number
   practiceScope: PracticeScope
   reviewLimit: number; newLimit: number; patternLimit: number
@@ -485,14 +493,18 @@ function shuffleKey(day: string, id: string) {
 }
 
 export function trackRules(options: Limits, track: Track) {
-  return track === 'ml'
-    ? { practiceScope: options.mlScope, newLimit: options.mlNewLimit, reviewLimit: options.mlReviewLimit, patternLimit: options.mlPatternLimit }
-    : { practiceScope: options.practiceScope, newLimit: options.newLimit, reviewLimit: options.reviewLimit, patternLimit: options.patternLimit }
+  if (track === 'ml') {
+    const paused = options.studyMode === 'first-pass' && options.pauseMl
+    return { practiceScope: options.mlScope, newLimit: paused ? 0 : options.mlNewLimit,
+      reviewLimit: paused ? 0 : options.mlReviewLimit, patternLimit: options.mlPatternLimit }
+  }
+  return { practiceScope: options.practiceScope, newLimit: options.studyMode === 'consolidate' ? 0 : options.newLimit,
+    reviewLimit: options.studyMode === 'first-pass' ? 0 : options.reviewLimit, patternLimit: options.patternLimit }
 }
 
 function trackPool(options: Limits, track: Track) {
   return {
-    rules: trackRules(options, track),
+    track, rules: trackRules(options, track), history: [] as Problem[],
     recency: new Map<string, string>(), subRecency: new Map<string, string>(),
     due: [] as DueCandidate[], fresh: [] as Problem[], reserved: [] as Problem[],
     doneNew: 0, doneDue: 0, skippedNew: 0, skippedDue: 0,
@@ -511,8 +523,11 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     const pool = pools[problem.track]
     const { recency, subRecency, reserved, due, fresh, rules } = pool
     const attempts = problem.attempts
+    const firstPass = problem.track === 'algorithm' && options.studyMode === 'first-pass'
+    const sprint = problem.track === 'algorithm' && options.studyMode === 'sprint'
     const lastDay = lastPracticed(problem)
     const inScope = inList(problem, rules.practiceScope)
+    if (inScope && lastDay && !problem.suspended) pool.history.push(problem)
     if (lastDay) for (const key of parentPatterns(problem)) {
       for (const sub of subpatternKeys(problem, key)) {
         if (lastDay > (subRecency.get(sub) ?? '')) subRecency.set(sub, lastDay)
@@ -524,8 +539,9 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     if (firstToday !== -1) {
       plan.done.push(problem)
       if (manual.has(problem.id)) continue
-      if (!attempts.slice(0, firstToday).some(a => a.scheduled)) pool.doneNew++
-      else if (batch === 'replan') pool.doneDue++
+      if (firstPass && (!inScope || problem.suspended)) continue
+      if (!attempts.slice(0, firstToday).some(a => a.scheduled && (!firstPass || a.date >= options.passFrom))) pool.doneNew++
+      else if (batch === 'replan' || sprint) pool.doneDue++
       else {
         const prior = review(attempts.slice(0, firstToday)).nextReview
         if (prior && prior <= today) pool.doneDue++
@@ -538,8 +554,12 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       continue
     }
     if (!inScope) continue
+    if (firstPass) {
+      if (!inCurrentPass(problem, options)) fresh.push(problem)
+      continue
+    }
     const next = review(attempts).nextReview
-    if (next && next <= today) due.push({ problem, date: next })
+    if (next && (sprint || next <= today)) due.push({ problem, date: next })
     else if (!next) fresh.push(problem)
   }
   for (const id of manual) {
@@ -555,6 +575,25 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
       if (kind === 'fresh') pool.skippedNew++
     }
   }
+  const reviewOrder = (a: DueCandidate, b: DueCandidate) => {
+    if (options.studyMode === 'maintenance' || options.studyMode === 'first-pass') return byDueDate(a, b)
+    if (a.problem.track !== b.problem.track) return a.problem.track === 'algorithm' ? -1 : 1
+    if (a.problem.track === 'ml') return byDueDate(a, b)
+    const weak = (p: Problem) => {
+      const grade = p.attempts.filter(item => item.scheduled).at(-1)?.rating
+      return grade === 'again' ? 2 : grade === 'hard' ? 1 : 0
+    }
+    const target = Number(targetMatch(b.problem, options)) - Number(targetMatch(a.problem, options))
+    const weakness = weak(b.problem) - weak(a.problem)
+    const popularity = options.hotFirst ? heat(b.problem) - heat(a.problem) : 0
+    if (options.studyMode === 'sprint') {
+      // Spread a sprint over the pool before returning to recently rehearsed problems.
+      const practiced = (p: Problem) => p.attempts.filter(t => t.scheduled && t.date >= options.rotationFrom).at(-1)?.date ?? ''
+      const left = practiced(a.problem), right = practiced(b.problem)
+      return Number(!!left) - Number(!!right) || target || left.localeCompare(right) || weakness || popularity || byDueDate(a, b)
+    }
+    return weakness || target || popularity || byDueDate(a, b)
+  }
   const reviews: DueCandidate[] = []
   let priorDue = 0, priorNew = 0
   // The picker requests one track. Keep a single count even for a mixed library.
@@ -563,19 +602,21 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     const { rules, due, fresh, recency, subRecency, reserved, doneNew, doneDue, skippedNew, skippedDue } = pool
     const maxFresh = remaining === undefined ? Math.max(0, rules.newLimit - doneNew - skippedNew)
       : rules.newLimit ? remaining : 0
-    const selected = selectNewProblems(fresh, maxFresh, recency, subRecency, rules.patternLimit, reserved)
+    const selected = pool.track === 'algorithm' && options.studyMode !== 'maintenance'
+      ? interviewPicks(fresh, maxFresh, options, pool.history, reserved)
+      : selectNewProblems(fresh, maxFresh, recency, subRecency, rules.patternLimit, reserved)
     const { reviewSlots, newSlots } = remaining === undefined
       ? { reviewSlots: Math.max(0, rules.reviewLimit - doneDue - skippedDue), newSlots: maxFresh }
       : extraSlots(remaining, rules, due.length, selected.length)
     if (remaining !== undefined) remaining -= reviewSlots + newSlots
-    reviews.push(...due.sort(byDueDate).slice(0, reviewSlots))
+    reviews.push(...due.sort(reviewOrder).slice(0, reviewSlots))
     plan.fresh.push(...selected.slice(0, newSlots))
     if (batch === undefined) {
       priorDue += doneDue + skippedDue
       priorNew += doneNew + skippedNew
     }
   }
-  plan.due = reviews.sort(byDueDate).map(entry => entry.problem)
+  plan.due = reviews.sort(reviewOrder).map(entry => entry.problem)
   if (options.mixPolicy === 'random') {
     plan.automaticOrder = [...plan.due, ...plan.fresh]
       .map(({ id }) => ({ id, key: shuffleKey(today, id) }))

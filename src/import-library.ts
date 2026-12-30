@@ -1,6 +1,6 @@
 import type { App } from 'obsidian'
 import mlEntries from '../catalog/deep-ml.json'
-import entries from '../catalog/problems.json'
+import { algorithmCatalog as entries } from './interview'
 import type { Fields } from './config'
 import { DIFFICULTIES, type Problem, type Track } from './model'
 import { problemUrl } from './identity'

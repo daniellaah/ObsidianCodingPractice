@@ -84,6 +84,10 @@ export class PracticeView extends ItemView {
   private reason(p: Problem, plan: Today, day: string): Reason {
     const { t } = this.plugin
     if (awaitsFirstSchedule(p)) return { kind: 'awaiting', text: t('Awaiting first schedule', '待首次排期') }
+    if (p.track === 'algorithm' && this.plugin.config.studyMode === 'sprint' && plan.due.some(item => item.id === p.id))
+      return { kind: 'review', text: t('Sprint', '冲刺') }
+    if (plan.fresh.some(item => item.id === p.id) && p.attempts.some(a => a.scheduled))
+      return { kind: 'review', text: t('New round', '本轮重练') }
     if (plan.fresh.some(item => item.id === p.id)) return { kind: 'new', text: t('New', '新题') }
     // A due problem says so even when it was added by hand.
     const next = review(p.attempts).nextReview
@@ -338,7 +342,7 @@ export class PracticeView extends ItemView {
 
   private queueRow(parent: HTMLElement, p: Problem, reason?: Reason, done = false) {
     const row = parent.createDiv({ cls: 'cp-line', attr: { draggable: String(!done), 'data-row-id': p.id } })
-    const difficulty = p.difficulty === 'Unknown' ? '' : p.difficulty
+    const difficulty = this.plugin.config.hideHints || p.difficulty === 'Unknown' ? '' : p.difficulty
     // The visible title, difficulty and reason name the button. An aria-label would also show a tooltip.
     const label = done ? row.createDiv({ cls: 'cp-line-label' })
       : row.createEl('button', { cls: 'cp-line-label cp-line-select', attr: { 'data-id': p.id } })

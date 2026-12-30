@@ -1,4 +1,5 @@
 import { ML_SCOPES, PRACTICE_SCOPES } from './problem-lists'
+import { STUDY_MODES, type StudyMode } from './interview'
 import { MIX_POLICIES, type Limits } from './model'
 
 export const fieldNames = ['problem_id', 'title', 'source', 'track', 'difficulty', 'patterns', 'subpatterns', 'companies', 'problem_sets',
@@ -54,6 +55,8 @@ const knownPracticeDefaults = new Map([
 ])
 export const legacyFolder = 'Job-Search/Coding/Problems'
 export const defaultSettings = {
+  studyMode: 'maintenance' as StudyMode, targetCompany: '', passFrom: '', rotationFrom: '',
+  hotFirst: true, rotateSkills: true, hideHints: false, pauseMl: false,
   folder: 'Coding/Problems', fields: defaultFields, reviewLimit: 10, newLimit: 2, patternLimit: 0,
   mlScope: 'all' as Limits['mlScope'], mlReviewLimit: 2, mlNewLimit: 1, mlPatternLimit: 0,
   practiceScope: 'all' as Limits['practiceScope'],
@@ -69,7 +72,9 @@ export function promptTemplate(settings: Settings, t: (en: string, zh: string) =
 /** A daily-rule draft must never include unrelated plugin settings. */
 export function queueRules(settings: Limits): Limits {
   const { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy, mlScope, mlNewLimit, mlReviewLimit, mlPatternLimit } = settings
-  return { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy, mlScope, mlNewLimit, mlReviewLimit, mlPatternLimit }
+  const { studyMode, targetCompany, passFrom, rotationFrom, hotFirst, rotateSkills, hideHints, pauseMl } = settings
+  return { practiceScope, reviewLimit, newLimit, patternLimit, mixPolicy, mlScope, mlNewLimit, mlReviewLimit, mlPatternLimit,
+    studyMode, targetCompany, passFrom, rotationFrom, hotFirst, rotateSkills, hideHints, pauseMl }
 }
 
 export function sameRules(a: Limits, b: Limits) {
@@ -81,8 +86,14 @@ export function loadSettings(saved: Partial<Settings> & { rotate?: boolean; prac
   for (const key of Object.keys(defaultSettings) as (keyof Settings)[]) {
     if (saved[key] !== undefined) Object.assign(config, { [key]: saved[key] })
   }
+  if (!STUDY_MODES.includes(config.studyMode)) config.studyMode = 'maintenance'
+  for (const key of ['hotFirst', 'rotateSkills', 'hideHints', 'pauseMl'] as const)
+    if (typeof config[key] !== 'boolean') config[key] = defaultSettings[key]
+  config.targetCompany = typeof config.targetCompany === 'string' ? config.targetCompany.trim().toLowerCase() : ''
+  for (const key of ['passFrom', 'rotationFrom'] as const)
+    if (typeof config[key] !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(config[key])) config[key] = ''
   if (!ML_SCOPES.includes(config.mlScope)) config.mlScope = 'all'
-  for (const key of ['mlReviewLimit', 'mlNewLimit', 'mlPatternLimit'] as const) {
+  for (const key of ['reviewLimit', 'newLimit', 'mlReviewLimit', 'mlNewLimit', 'mlPatternLimit'] as const) {
     if (!Number.isSafeInteger(config[key]) || config[key] < 0 || (key !== 'mlPatternLimit' && config[key] > 10000))
       config[key] = defaultSettings[key]
   }

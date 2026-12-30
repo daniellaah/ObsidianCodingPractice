@@ -1,18 +1,28 @@
+import { companiesFor, heat, interviewEntry, studyPattern, studySkill } from './interview'
 import { DIFFICULTIES, displayTitle, lastPracticed, libraryOrder, type Problem } from './model'
 
 import { inList, type List } from './problem-lists'
 export { inList, LISTS, type List } from './problem-lists'
 
+/** Interview scopes use the same primary technique as the scheduler. Keep custom tags in all other views. */
+export function interviewRow(problem: Problem) {
+  const entry = interviewEntry(problem)
+  if (!entry) return problem
+  const { pattern, skill } = entry
+  return { ...problem, patterns: [pattern], subpatterns: [skill], goals: [{ pattern, name: skill }] }
+}
+
 export type LibraryFilters = { search: string; difficulty: string; pattern: string; subpattern: string; company: string }
 export const noLibraryFilters = (): LibraryFilters => ({ search: '', difficulty: '', pattern: '', subpattern: '', company: '' })
 
 export type LibrarySort = {
-  column: 'problem' | 'pattern' | 'subpattern' | 'difficulty' | 'lastPracticed'
+  column: 'heat' | 'problem' | 'pattern' | 'subpattern' | 'difficulty' | 'lastPracticed'
   direction: 'ascending' | 'descending'
 }
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 function sortValue(p: Problem, column: LibrarySort['column']) {
   switch (column) {
+    case 'heat': return interviewEntry(p) ? heat(p) : ''
     case 'problem': return displayTitle(p)
     case 'pattern': return p.patterns.join(' · ')
     case 'subpattern': return p.subpatterns.join(' · ')
@@ -28,13 +38,13 @@ export function libraryRows(problems: Problem[], list: List, filters: LibraryFil
   const words = query.split(/\s+/)
   const source = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
   function matchesSearch(problem: Problem) {
-    const text = [displayTitle(problem), source[problem.source], ...problem.companies, ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
+    const text = [displayTitle(problem), source[problem.source], ...companiesFor(problem), studyPattern(problem), studySkill(problem), ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
     return words.every(word => text.includes(word))
   }
   return problems.filter(problem => inList(problem, list)
     && (!query || matchesSearch(problem))
     && (!filters.difficulty || problem.difficulty === filters.difficulty)
-    && (!filters.company || problem.companies.includes(filters.company))
+    && (!filters.company || companiesFor(problem).includes(filters.company.toLowerCase()))
     && (!filters.pattern || problem.patterns.includes(filters.pattern))
     && (!filters.subpattern || problem.goals.some(goal => goal.name === filters.subpattern && (!filters.pattern || goal.pattern === filters.pattern))))
     .sort((a, b) => {

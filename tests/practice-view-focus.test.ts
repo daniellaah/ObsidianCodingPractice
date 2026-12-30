@@ -2,6 +2,7 @@ import { Window } from 'happy-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { WorkspaceLeaf } from 'obsidian'
 import type CodingPlugin from '../src/main'
+import { defaultSettings } from '../src/config'
 import { parseProblem, type Problem } from '../src/model'
 import { PracticeView } from '../src/practice-view'
 
@@ -26,6 +27,7 @@ beforeEach(() => {
   vi.stubGlobal('document', dom.document)
   pending = [...problems]
   const plugin = {
+    config: { ...defaultSettings },
     problems: () => problems, pending: () => pending,
     today: () => ({ plan: { done: problems.filter(p => !pending.includes(p)) } }),
     t: (en: string) => en,
@@ -87,6 +89,17 @@ function installRowHelpers() {
     createSpan(this: HTMLElement, options: Options) { return createEl.call(this, 'span', options) },
   })
 }
+
+it.each([true, false])('applies hideHints to both pending and completed queue rows (hidden: %s)', hidden => {
+  installRowHelpers()
+  view['plugin'].config.studyMode = 'sprint'
+  view['plugin'].config.hideHints = hidden
+  const list = view['list']
+  view['queueRow'](list, { ...problems[0], difficulty: 'Medium' }, { kind: 'new', text: 'New' })
+  view['queueRow'](list, { ...problems[1], difficulty: 'Easy' }, undefined, true)
+  expect(list.querySelectorAll('.cp-difficulty')).toHaveLength(hidden ? 0 : 2)
+  expect(list.querySelector('.cp-reason')?.textContent).toBe('New')
+})
 
 it.each([true, false])('keeps the current card when clicking a completed title (pending: %s)', hasPending => {
   installRowHelpers()

@@ -31,6 +31,35 @@ for (const [list, [size, digest]] of lists) {
   assert.equal(createHash('sha256').update(urls.join('\n')).digest('hex'), digest, list + ' membership changed')
 }
 
+const interview = read('catalog/interview.json')
+assert.equal(interview.length, 600)
+const original = new Map(catalog.map(row => [Number(row.problem_id.slice(9)), row]))
+const urls = new Set()
+for (const row of interview) {
+  assert.ok(Number.isSafeInteger(row.number) && row.number > 0)
+  assert.deepEqual(Object.keys(row).sort(), ['number','pattern','skill','lists','companies',
+    ...(original.has(row.number) ? [] : ['title','slug','difficulty'])].sort())
+  assert.ok(row.pattern && row.skill)
+  assert.equal(new Set(row.lists).size, row.lists.length)
+  assert.ok(row.lists.every(s => ['LeetCode75', 'TopInterview150', 'Hot100', 'NeetCode250'].includes(s)))
+  assert.equal(new Set(row.companies).size, row.companies.length)
+  assert.ok(row.companies.every(c => c && c.toLowerCase() === c))
+  assert.equal(row.lists.includes('NeetCode250'), original.has(row.number))
+  if (!original.has(row.number)) {
+    assert.ok(row.title && ['Easy','Medium','Hard'].includes(row.difficulty))
+    assert.match(row.slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  }
+  urls.add(original.get(row.number)?.source ?? 'https://leetcode.com/problems/' + row.slug + '/')
+}
+assert.equal(urls.size, 600)
+assert.equal(new Set(interview.map(row => row.pattern)).size, 17)
+assert.equal(new Set(interview.map(row => JSON.stringify([row.pattern,row.skill]))).size, 155)
+assert.equal(new Set(interview.map(row => row.number)).size, 600)
+assert.equal(interview.filter(row => row.companies.length >= 5).length, 240)
+assert.equal(interview.filter(row => row.companies.length >= 5 || row.lists.length).length, 412)
+for (const [set, size] of Object.entries({ LeetCode75: 75, TopInterview150: 150, Hot100: 100, NeetCode250: 250 }))
+  assert.equal(interview.filter(row => row.lists.includes(set)).length, size)
+
 const ml = read('catalog/deep-ml.json')
 const mlLists = { MLCore30: 30, MLCoding60: 60, LLMCoding20: 20 }
 assert.equal(ml.length, 75)
@@ -50,4 +79,4 @@ const pkg = read('package.json')
 const lock = read('package-lock.json')
 for (const version of [pkg.version, lock.version, lock.packages[''].version]) assert.equal(version, manifest.version)
 assert.equal(read('versions.json')[manifest.version], manifest.minAppVersion)
-console.log('Verified 250 algorithm and 75 ML problems, list memberships and release versions.')
+console.log('Verified 600 algorithm and 75 ML problems, list memberships and release versions.')

@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type CodingPlugin from '../src/main'
+import { defaultSettings } from '../src/config'
 import { parseProblem } from '../src/model'
 import { PracticeCard } from '../src/ui/practice-card'
 
@@ -29,6 +30,7 @@ const leetcode = { problem_id: 'leetcode:57', title: 'Insert Interval', source: 
 const rates = () => [...document.querySelectorAll<HTMLButtonElement>('.cp-rate')]
 
 beforeEach(() => {
+  plugin.config = { ...defaultSettings }
   const dom = new Window()
   vi.stubGlobal('window', dom)
   vi.stubGlobal('document', dom.document)
@@ -66,6 +68,25 @@ it('keeps the title static, places copy beside it, and opens the problem from th
   expect(actions.every(button => !button.textContent?.trim())).toBe(true)
 })
 
+it('keeps first-pass hints collapsed and hides review predictions until review mode', async () => {
+  plugin.config.studyMode = 'first-pass'
+  await show(leetcode)
+  expect(document.querySelector('details')?.open).toBe(false)
+  expect(document.querySelector('details')?.textContent).toContain('Interval')
+  expect(document.querySelector('.cp-rate-next')).toBeNull()
+  expect(rates()).toHaveLength(4)
+  plugin.config.studyMode = 'sprint'
+  plugin.config.hideHints = true
+  await show(leetcode)
+  expect(document.querySelector('details')).toBeNull()
+  expect(document.querySelector('.cp-difficulty')).toBeNull()
+  expect(document.querySelector('[role="timer"]')?.textContent).toBe('0:00')
+  plugin.config.hideHints = false
+  await show(leetcode)
+  expect(document.querySelector('details')?.open).toBe(false)
+  expect(document.querySelectorAll('[role="timer"]')).toHaveLength(1)
+})
+
 it('leaves out an unknown difficulty', async () => {
   await show({ ...leetcode, difficulty: undefined })
   expect(document.querySelector('.cp-card-face .cp-difficulty')).toBeNull()
@@ -101,4 +122,9 @@ it('bases the review preview on earlier practice', async () => {
   // which good doubles to 16 and easy triples to 24.
   await show({ ...leetcode, practice_log: ['2026-02-19 good'] })
   expect(rates().map(button => button.querySelector('.cp-rate-next')?.textContent)).toEqual(['明天', '3 天后', '16 天后', '24 天后'])
+})
+
+it('previews the protected interval and the shorter Hard interval during early practice', async () => {
+  await show({ ...leetcode, practice_log: ['2026-01-01 good', '2026-01-08 good', '2026-01-22 good', '2026-02-19 good'] })
+  expect(rates().map(button => button.querySelector('.cp-rate-next')?.textContent)).toEqual(['明天', '28 天后', '56 天后', '56 天后'])
 })

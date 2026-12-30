@@ -11,8 +11,9 @@ export function PickProblems({ plugin, close, save }: {
   const snapshot = useSyncExternalStore(plugin.subscribeQueue, () => plugin.today())
   const tracks = new Set(plugin.problems().map(p => p.track))
   const [selection, select] = useState<Track>()
+  const algorithm = trackRules(plugin.config, 'algorithm')
   const track = selection && tracks.has(selection) ? selection
-    : tracks.has('ml') && (!tracks.has('algorithm') || (!plugin.config.reviewLimit && !plugin.config.newLimit)) ? 'ml' : 'algorithm'
+    : tracks.has('ml') && (!tracks.has('algorithm') || (!algorithm.reviewLimit && !algorithm.newLimit)) ? 'ml' : 'algorithm'
   const [quantity, setQuantity] = useState('1')
   const count = Number(quantity)
   const valid = Number.isSafeInteger(count) && count > 0
@@ -20,7 +21,7 @@ export function PickProblems({ plugin, close, save }: {
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
   const { practiceScope: scope, newLimit, reviewLimit } = trackRules(plugin.config, track)
-  const fresh = picks.filter(p => !p.attempts.some(a => a.scheduled)).length
+  const fresh = track === 'algorithm' && plugin.config.studyMode === 'first-pass' ? picks.length : picks.filter(p => !p.attempts.some(a => a.scheduled)).length
   const status = !valid ? t('Enter a positive whole number.', '请输入大于零的整数。')
     : plugin.pending().length ? t('Finish the current queue first.', '当前队列还有待练题。')
     : !newLimit && !reviewLimit ? t('Both problem types are disabled in daily rules.', '每日规则中的新题和复习题上限均为 0。')

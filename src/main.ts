@@ -144,7 +144,7 @@ export default class CodingPlugin extends Plugin {
       } })
     command('open', 'Open practice', '打开练习', () => this.open())
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
-    command('import-library', 'Import 250 algorithm problems', '导入 250 道算法题', () => this.importBuiltIn(), true)
+    command('import-library', 'Import 600 algorithm problems', '导入 600 道算法题', () => this.importBuiltIn(), true)
     command('import-ml', 'Import 75 ML problems from Deep-ML', '导入 75 道 Deep-ML 题目', () => this.importBuiltIn('ml'), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
     command('rebuild-properties', 'Rebuild properties from history', '由记录重算属性', () => this.rebuild(), true)
@@ -272,6 +272,8 @@ export default class CodingPlugin extends Plugin {
     const folder = this.folder
     const current = () => generation === this.generation && folder === this.folder
     const t = this.t
+    const firstImport = track === 'algorithm' && this.config.studyMode === 'first-pass' && !this.problems().length
+    let startFirstPass = false
     const customLinks = new Map(this.problems().filter(p => p.source === 'custom').map(p => [problemUrl(p.url), p]))
     const progress = new Notice(t('Importing problem library…', '正在导入题库…'), 0)
     try {
@@ -283,6 +285,7 @@ export default class CodingPlugin extends Plugin {
       const { created, reused, conflicts, conflictCount, failure } = result
       const summary = t(`Created ${created} · reused ${reused} · conflicts ${conflictCount}`, `新增 ${created} 道 · 复用 ${reused} 道 · 冲突 ${conflictCount} 道`)
       if (!conflictCount && !failure) {
+        startFirstPass = firstImport && created > 0
         const hint = track === 'ml' && created ? t('Today’s queue is unchanged. Add a problem from the ML tab to start now.',
           '今日队列已保留。想立即练习，可在 ML 页将题目加入今天。') : ''
         new Notice(hint ? summary + '\n' + hint : summary)
@@ -299,8 +302,13 @@ export default class CodingPlugin extends Plugin {
       new Notice(message, 0)
     } finally {
       progress.hide()
-      try { if (current()) await this.index() }
-      finally { this.importing = false }
+      try {
+        if (current()) {
+          await this.index()
+          if (startFirstPass && this.ready && folder === this.folder && this.config.studyMode === 'first-pass')
+            await this.editQueue(queue => queue.rows.length ? undefined : replanQueue(this.problems(), queue, this.config))
+        }
+      } finally { this.importing = false }
     }
   }
 

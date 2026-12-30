@@ -402,7 +402,7 @@ it.each(['missing', 'empty', 'rated'])('counts only the mapped %s log through ed
   let receipt!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'hard', r => { receipt = r })
   expect(props(v.read(path)).ratings).toHaveLength(rated ? 2 : 1)
-  expect(props(v.read(path)).next_review).toBe(addDays(day, 3))
+  expect(props(v.read(path)).next_review).toBe(addDays(day, rated ? 7 : 3))
   // Yesterday's easy rating puts the next review outside today's queue.
   expect(plugin.today().plan.done).toHaveLength(rated ? 0 : 1)
   expect(plugin.today().activity.perDay[day]).toBe(1)

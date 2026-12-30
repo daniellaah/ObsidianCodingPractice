@@ -7,8 +7,8 @@
 1. In Obsidian desktop 1.10.3 or later, open **Settings → Community plugins**. If prompted, enable community plugins. Select **Browse**, search for **Coding Practice** by Bo Gao, then select **Install** and **Enable**.
 2. Click the **Coding Practice** code icon in the ribbon or the remaining-problem count in the status bar to open the plugin.
 3. The **Practice** tab shows the destination folder. A new vault uses `Coding/Problems`. To use another location, create a folder in the vault, select **Choose problem folder** and enter its path in settings.
-4. Select **Import 250 algorithms** or **Import 75 ML problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. Use **DSA** or **ML** to switch tracks and choose a list. Practice history starts empty. If today’s saved queue is empty, select **Add practice problems** to start a batch after import.
-5. If you already have problem notes or an import was interrupted, run **Import 250 algorithm problems** or **Import 75 ML problems from Deep-ML** from the command palette. It fills in missing problems and list memberships. Your configured folder takes precedence.
+4. Select **Import 600 algorithms** or **Import 75 ML problems**. The offline catalog creates one note per unique problem and records all matching lists in its `problem_sets` property. Use **DSA** or **ML** to switch tracks and choose a list. Practice history starts empty. If today’s saved queue is empty, select **Add practice problems** to start a batch after import.
+5. If you already have problem notes or an import was interrupted, run **Import 600 algorithm problems** or **Import 75 ML problems from Deep-ML** from the command palette. It fills in missing problems and list memberships. Your configured folder takes precedence.
 
 The ML import creates 75 notes in the **Deep-ML** subfolder. ML Core 30 is included in ML Coding 60. LLM Coding 20 shares five problems with the 60. Open Deep-ML from a card, sign in there to solve the problem, and rate it back in Obsidian. Imports preserve the saved queue for today.
 
@@ -17,6 +17,17 @@ New notes include `track: algorithm` or `track: ml`. Old notes without this prop
 Blind 75 was created by Yangshun Tay. The catalog uses the edition published by NeetCode, which also created NeetCode 150 and NeetCode 250. [List sources and notices](../catalog/README.md)
 
 ![First import showing the three starter lists, destination folder and import button](screenshots/onboarding.png)
+
+## Choose an interview plan
+
+In **Settings → Coding Practice**, choose the learning mode and DSA scope, save the rules and choose whether to replan today. Upgrades keep maintenance mode unless you choose a different mode. The [catalog notes](../catalog/README.md) describe the company snapshot and lists.
+
+- **First pass** picks only unrated problems in scope. Try Interview Core 412, five new problems a day and pause automatic ML picks. Choose LeetCode 600 for every catalog problem. A restart counts ratings on or after the chosen start day and preserves older attempts. Ratings still schedule reviews for later modes. Completing the pass leaves it complete until you change the mode, scope or start date.
+- **Consolidation** picks due DSA reviews only, prioritizing Again and then Hard.
+- **Maintenance** restores regular due dates and the original pattern rotation.
+- **Interview sprint** includes early reviews, offers a stopwatch and initially hides hints and difficulty. It gives priority to reviews not yet tried since the sprint began. ML quotas resume outside the first pass.
+
+For interview new problems, an optional company preference comes first. With popularity enabled, the queue rotates primary patterns within bands of 10+, 5–9, 3–4 and 0–2 companies, starting with the highest band. Within a pattern, higher counts win, with optional skill rotation on ties. A company preference still allows other companies. Check **Activity** for rated coverage, remaining practice days and the latest Again or Hard results. The DSA interview lists show primary techniques. Other views retain note labels.
 
 ## What a new note contains
 
@@ -34,9 +45,13 @@ Open **Practice**. Your first pending problem appears with today's progress abov
 | Key | Rating | When to use it | Next review |
 | --- | --- | --- | --- |
 | 1 | Again | You needed a key hint or could not finish. | 1 day |
-| 2 | Hard | You solved it independently but got stuck along the way. | 3 days |
-| 3 | Good | You solved it independently and can explain your approach. | At least 7 days |
-| 4 | Easy | You could implement and explain the solution fluently. | At least 14 days |
+| 2 | Hard | You solved it independently but got stuck along the way. | Half the previous interval, rounded down, with a minimum of 3 days |
+| 3 | Good | You solved it independently and can explain your approach. | Twice the days remembered, at least 7 days |
+| 4 | Easy | You could implement and explain the solution fluently. | Three times the days remembered, at least 14 days |
+
+For early practice, **Good** and **Easy** use the days since your last review, but the new interval stays at least as long as the previous one. For example, if you practice again one day into a 56-day interval, **Good** and **Easy** both schedule the next review 56 days from today. **Hard** schedules it in 28 days. A first rating of **Hard** gives you 3 days.
+
+For late reviews, **Good** and **Easy** add half the overdue days (rounded down) to the previous interval, counting at most twice that interval as days remembered. All intervals are capped at 180 days. Only the last rating of each day affects scheduling.
 
 Hover over a rating to read its description, or use its numbered shortcut. Saving a rating appends to the note's `practice_log` and advances the queue. Screen readers announce the rated problem, rating and review interval. When you rate from a problem note using a command or the note menu, the notification offers **Undo**. Undo keeps subsequent edits to your solution and recalculates the review date. If the entry changed or cannot be identified, the plugin asks you to check the log.
 
@@ -109,7 +124,7 @@ Open **Settings → Coding Practice** and select **Save rules**. The new rules t
 
 ![Independent ML limits in a test vault set to two new problems and two reviews](screenshots/ml-settings.png)
 
-The two tracks share the selected queue order. When adding extra practice in a mixed library, choose one track for the batch. Reviews start with the earliest due date. For new problems, the queue selects the least recently practiced patterns and shares slots evenly among them. Within each pattern it rotates sub-patterns the same way. Never-practiced groups come first. Ratings anywhere in the same track count toward each label on the problem, so Tree / DFS and Graph / DFS have separate histories.
+The two tracks share the selected queue order. When adding extra practice in a mixed library, choose one track for the batch. In maintenance mode, reviews start with the earliest due date. For new problems, the queue selects the least recently practiced patterns and shares slots evenly among them. Within each pattern it rotates sub-patterns the same way. Never-practiced groups come first. Ratings anywhere in the same track count toward each label on the problem, so Tree / DFS and Graph / DFS have separate histories.
 
 For each track, leave **Maximum patterns for new problems** blank for unlimited coverage. For example, 20 slots across three patterns split 7/7/6 when all three have enough candidates. If one runs short, its slots go to the other selected patterns. A problem with multiple patterns must fit within the cap and is picked once. Problems without a pattern can fill remaining slots.
 
@@ -126,6 +141,6 @@ The same page contains the interface language, the practice prompt template, and
 - **Back up the vault.** Include the problem folder and `.obsidian/plugins/coding-practice/data.json`. Notes contain your solutions, ratings, list memberships and suspension state. The data file contains settings and the ordered IDs of each folder’s daily queue, including additions and skips. If your vault uses a custom configuration folder, substitute its name for `.obsidian` in these paths. Restore both from the same backup when recovering the vault.
 - **Update in Obsidian.** Open **Settings → Community plugins**, check for updates and update Coding Practice. Reopen a previously rated problem to inspect its history. For manual installation, copy `main.js`, `manifest.json` and `styles.css` from the same release into `.obsidian/plugins/coding-practice/`, restart Obsidian and enable the plugin. [Release downloads](https://github.com/daniellaah/ObsidianCodingPractice/releases)
 - **Start scheduling an old problem.** Problems with only historical `backfill` entries appear under **Awaiting first schedule** in the library. The daily queue uses a new-problem slot for their first scheduled attempt.
-- **Rebuild review properties.** Each rating appends to `practice_log` and updates `next_review`. After correcting the log, you can refresh the due date with **Coding Practice: Rebuild properties from history**. Existing `last_practiced`, `review_interval`, `practice_count` and `practice_status` values stay at their pre-upgrade values. You can remove those four properties if you no longer use them in other views.
+- **Rebuild review properties.** Each rating appends to `practice_log` and updates `next_review`. On upgrade, the plugin applies the new rules to existing ratings as it indexes the library. It updates changed `next_review` dates automatically and keeps your logs, note bodies and today's saved queue. After correcting the log, you can refresh the due date with **Coding Practice: Rebuild properties from history**. Existing `last_practiced`, `review_interval`, `practice_count` and `practice_status` values stay at their pre-upgrade values. You can remove those four properties if you no longer use them in other views.
 - **Import old ratings for one note.** Open the note and check the dates and ratings under `# Practice History`. Run **Coding Practice: Import legacy ratings from current note** to copy recognized entries if the mapped log property is missing. The command keeps the body and skips any existing log, including an empty list. You can retry after a failed write. For a mixed history, compare the body and log and add only missing entries. Earlier imports carry no reliable source marker. If you find an accidental entry, correct it in the log and rebuild the review properties.
 - **Resolve a missing or duplicate ID.** Open the affected note from the library's diagnostics section. If its source URL uniquely identifies the problem, review and confirm the suggested repair. When two notes describe the same problem, keep the working copy in the problem folder and move the archive copy outside it.

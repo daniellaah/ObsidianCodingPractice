@@ -110,9 +110,38 @@ describe('reading a note', () => {
 })
 
 describe('review dates', () => {
+  const mature = attemptsOf(['2026-01-01', '2026-01-08', '2026-01-22', '2026-02-19']
+    .map(day => rated(day, 'good')).join(''))
+
+  it('protects a 56-day interval during early practice without multiplying unelapsed days', () => {
+    expect(review(mature).interval).toBe(56)
+    for (const rating of ['good', 'easy'] as const) {
+      expect(reviewAfter(mature, '2026-02-20', rating)).toMatchObject({ interval: 56, nextReview: '2026-04-17' })
+    }
+    // After 21 days, only Easy has earned a longer interval.
+    expect(reviewAfter(mature, '2026-03-12', 'good').interval).toBe(56)
+    expect(reviewAfter(mature, '2026-03-12', 'easy').interval).toBe(63)
+    expect(reviewAfter(mature, '2026-02-20', 'again').interval).toBe(1)
+  })
+
+  it('halves the prior interval for Hard, with a three-day floor and one step per day', () => {
+    const hard = [...mature, ...attemptsOf('2026-04-16 hard')]
+    expect(review(hard)).toMatchObject({ interval: 28, nextReview: '2026-05-14' })
+    expect(reviewAfter(hard, '2026-04-16', 'hard').interval).toBe(28)
+    expect(reviewAfter(hard, '2026-04-16', 'good').interval).toBe(112)
+    expect(reviewAfter(hard, '2026-05-14', 'hard').interval).toBe(14)
+    expect(reviewAfter([], '2026-04-16', 'hard').interval).toBe(3)
+    expect(reviewAfter(attemptsOf('2026-04-01 good'), '2026-04-08', 'hard').interval).toBe(3)
+  })
+
   it('grows the days actually remembered and caps the interval', () => {
-    expect([nextInterval('again', 50), nextInterval('hard', 50), nextInterval('good', 0), nextInterval('good', 10),
-      nextInterval('easy', 2), nextInterval('easy', 10), nextInterval('easy', 100)]).toEqual([1, 3, 7, 20, 14, 30, 180])
+    expect(nextInterval('again', 50, 50)).toBe(1)
+    expect(nextInterval('hard', 50, 51)).toBe(25)
+    expect(nextInterval('good', 0, 0)).toBe(7)
+    expect(nextInterval('good', 10, 10)).toBe(20)
+    expect(nextInterval('easy', 2, 3)).toBe(14)
+    expect(nextInterval('easy', 10, 10)).toBe(30)
+    expect(nextInterval('easy', 100, 100)).toBe(180)
     // Early: the days that passed. Late: the interval plus half the days beyond it, at most twice the interval.
     expect([remembered(3, 7), remembered(7, 7), remembered(11, 7), remembered(60, 1), remembered(5, 0)]).toEqual([3, 7, 9, 2, 5])
     expect([daysBetween('2026-02-27', '2026-03-02'), addDays('2026-12-30', 3)]).toEqual([3, '2027-01-02'])
@@ -535,10 +564,10 @@ describe('the library', () => {
   it('searches number, title, source and company and filters by every field', () => {
     expect(ids('all', { search: '15' })).toEqual(['leetcode:15'])
     expect(ids('all', { search: 'fastprep' })).toEqual(['fastprep:x', 'fastprep:y'])
-    expect(ids('all', { search: 'meta' })).toEqual(['fastprep:x', 'leetcode:15'])
+    expect(ids('all', { search: 'meta' })).toEqual(['fastprep:x', 'leetcode:2', 'leetcode:15'])
     expect(ids('all', { difficulty: 'Medium' })).toEqual(['leetcode:15'])
     expect(ids('all', { pattern: 'Two Pointers', subpattern: 'Opposing scans' })).toEqual(['leetcode:15'])
     expect(ids('all', { pattern: 'Two Pointers', subpattern: 'Other' })).toEqual([])
-    expect(ids('all', { company: 'Meta' })).toEqual(['fastprep:x', 'leetcode:15'])
+    expect(ids('all', { company: 'Meta' })).toEqual(['fastprep:x', 'leetcode:2', 'leetcode:15'])
   })
 })

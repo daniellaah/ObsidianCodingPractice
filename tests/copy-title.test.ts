@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type CodingPlugin from '../src/main'
+import { defaultSettings } from '../src/config'
 import { parseProblem } from '../src/model'
 import { PracticeCard } from '../src/ui/practice-card'
 
@@ -14,6 +15,7 @@ vi.mock('obsidian', () => ({
 
 const writeText = vi.fn<(text: string) => Promise<void>>()
 const plugin = {
+  config: defaultSettings,
   t: (english: string) => english, day: () => '2026-03-01',
   locks: { subscribe: () => () => {}, busy: () => false },
 } as unknown as CodingPlugin
