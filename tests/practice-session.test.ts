@@ -1,5 +1,23 @@
-import { describe, expect, it } from 'vitest'
-import { RatingLocks } from '../src/practice-session'
+import { describe, expect, it, vi } from 'vitest'
+import { RatingLocks, Stopwatch, durationLabel } from '../src/practice-session'
+
+it('measures active time including partial seconds across pauses', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+  try {
+    const clock = new Stopwatch()
+    clock.toggle()
+    now.mockReturnValue(61500)
+    clock.toggle()
+    now.mockReturnValue(90100)
+    expect(durationLabel(clock.seconds())).toBe('1:01')
+    clock.toggle()
+    now.mockReturnValue(90600)
+    expect(clock.seconds()).toBe(62)
+    clock.reset()
+    expect(clock.running).toBe(false)
+    expect(clock.seconds()).toBe(0)
+  } finally { now.mockRestore() }
+})
 
 describe('rating locks', () => {
   it('excludes a second write for the same problem while one is in progress', async () => {

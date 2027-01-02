@@ -8,6 +8,7 @@ import type { RatingReceipt } from './main'
 import { ratingLabel, showReviewInterval } from './strings'
 import { QueueHeading, SessionEnd } from './ui/queue-heading'
 import { PracticeCard } from './ui/practice-card'
+import { Stopwatch } from './practice-session'
 import { QueuePicker } from './queue-picker'
 
 // Obsidian persists this type in saved layouts and bookmarks. Keep it stable across display-name changes.
@@ -26,6 +27,7 @@ export class PracticeView extends ItemView {
   private selectedId = ''
   private selectionDay = ''
   private selectionFolder = ''
+  private timer?: { path: string; id: string; clock: Stopwatch }
   private focused = false
   private submitting = false
   private dragged = ''
@@ -187,9 +189,10 @@ export class PracticeView extends ItemView {
     const successor = at < 0 ? undefined : pending[at + 1]
     this.submitting = true
     try {
+      const seconds = this.timer?.path === p.path && this.timer.id === p.id ? this.timer.clock.seconds() : 0
       if (!await this.plugin.rate(p, rating, receipt => {
         this.lastReceipt = receipt
-      })) return false
+      }, seconds ? { seconds } : undefined)) return false
       if (this.selectedId !== p.id || !this.desk.isConnected) return true
       // A hidden Electron window can stop delivering animation frames. The incoming card
       // animates in CSS; advancing a saved rating must only depend on queue state.
@@ -235,6 +238,7 @@ export class PracticeView extends ItemView {
     if (p) {
       this.detailRoot?.render(this.drawProblem(p))
     } else {
+      this.timer = undefined
       const card = this.plugin.ready && !this.plugin.pending().length ? createElement(SessionEnd, {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
@@ -264,7 +268,9 @@ export class PracticeView extends ItemView {
   }
 
   private drawProblem(p: Problem) {
-    return createElement(PracticeCard, { key: p.path, plugin: this.plugin, problem: p,
+    if (this.timer?.path !== p.path || this.timer.id !== p.id)
+      this.timer = { path: p.path, id: p.id, clock: new Stopwatch() }
+    return createElement(PracticeCard, { key: JSON.stringify([p.path, p.id]), clock: this.timer.clock, plugin: this.plugin, problem: p,
       rate: rating => this.plugin.run(() => this.submit(p, rating)),
       openNote: tab => this.plugin.run(() => this.revealNote(p, tab)),
     })

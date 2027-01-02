@@ -76,6 +76,27 @@ function fixture(settings: Partial<typeof defaultSettings> = {}) {
 }
 afterEach(() => vi.unstubAllGlobals())
 
+it.each([false, true])('saves timed ratings and undoes them in an empty or copied history vault (history %s)', async history => {
+  const v = fixture()
+  const path = 'Empty/Example.md'
+  if (history) {
+    const source = fixture()
+    source.put(path, note('problem_id: leetcode:9201\nratings: ["2026-01-01 hard"]\n', '# History\nPersonal notes\n'))
+    await source.start()
+    v.put(path, source.read(path))
+  }
+  if (!history) await addProblem(await v.start(), { url: 'https://leetcode.com/problems/example/', title: 'Example', difficulty: 'Easy', companies: [], queue: false })
+  const plugin = await v.start()
+  const p = plugin.problems()[0]
+  const before = v.read(p.path)
+  let receipt!: RatingReceipt
+  await plugin.rate(p, 'hard', r => { receipt = r }, { seconds: 127 })
+  expect(v.read(p.path)).toContain('seconds=127')
+  expect((await v.start()).problems()[0].attempts.at(-1)?.seconds).toBe(127)
+  await receipt.undo()
+  expect(v.read(p.path)).toBe(before)
+})
+
 it('keeps a new linked note sparse through restart, rebuild, first rating and undo', async () => {
   const v = fixture(), plugin = await v.start()
   const url = 'https://leetcode.com/problems/example/'
