@@ -8,7 +8,7 @@ import type { Grouping } from './patterns/groups'
 import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
 import { canonical, defaultSettings, loadSettings, promptTemplate, sameRules, validFields, type Field, type Fields } from './config'
-import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Limits, type Problem, type Rating } from './model'
+import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Limits, type PracticeDetails, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { problemNumber } from './leetcode'
 import { PracticeSettings } from './settings'
@@ -500,13 +500,13 @@ export default class CodingPlugin extends Plugin {
   }
 
   /** The notice can take the rating back while the entry is identifiable. */
-  async rate(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void) {
-    return this.locks.run(p.id, () => this.recordRating(p, rating, onRecorded))
+  async rate(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void, details?: PracticeDetails) {
+    return this.locks.run(p.id, () => this.recordRating(p, rating, onRecorded, details))
   }
 
-  private async recordRating(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void) {
+  private async recordRating(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void, details?: PracticeDetails) {
     const now = new Date(), day = practiceDay(now), t = this.t
-    const { file, before, after, fields } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating })
+    const { file, before, after, fields } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating, details })
     const next = review(this.byPath.get(file.path)?.attempts ?? []).nextReview
     const days = next ? daysBetween(day, next) : 0
     const stack = this.ratings.get(file.path) ?? []

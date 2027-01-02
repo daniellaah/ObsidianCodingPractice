@@ -9,7 +9,8 @@ export type Rating = (typeof RATINGS)[number]
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard', 'Unknown'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
 
-export type Attempt = { date: string; time?: string; rating: Rating; scheduled: boolean; fsrsRecall?: number }
+export type PracticeDetails = { seconds?: number }
+export type Attempt = PracticeDetails & { date: string; time?: string; rating: Rating; scheduled: boolean; fsrsRecall?: number }
 
 export type Problem = {
   id: string; path: string; title: string; number: number; url: string | null
@@ -63,6 +64,8 @@ export function parseLogEntry(value: string): Attempt | null {
   const attempt: Attempt = { date: match[1], ...(match[2] ? { time: match[2] } : {}), rating: match[3].toLowerCase() as Rating, scheduled: true }
   for (const flag of match[4].trim().split(/\s+/).filter(Boolean)) {
     if (flag.toLowerCase() === 'backfill') attempt.scheduled = false
+    const duration = /^seconds=(\d+)$/.exec(flag)
+    if (duration && Number.isSafeInteger(+duration[1]) && +duration[1] > 0) attempt.seconds = +duration[1]
     const recall = /^fsrs=(0\.\d{6}|1\.000000)$/.exec(flag)
     if (recall) attempt.fsrsRecall = Number(recall[1])
   }
@@ -71,7 +74,8 @@ export function parseLogEntry(value: string): Attempt | null {
 
 export function formatLogEntry(attempt: Attempt): string {
   return [attempt.date, attempt.time, attempt.rating, attempt.scheduled ? '' : 'backfill',
-    attempt.fsrsRecall === undefined ? '' : 'fsrs=' + attempt.fsrsRecall.toFixed(6)].filter(Boolean).join(' ')
+    attempt.fsrsRecall === undefined ? '' : 'fsrs=' + attempt.fsrsRecall.toFixed(6),
+    attempt.seconds ? 'seconds=' + attempt.seconds : ''].filter(Boolean).join(' ')
 }
 
 /** Rated practices from a practice_log value. Entries the plugin cannot read are left alone and not counted. */

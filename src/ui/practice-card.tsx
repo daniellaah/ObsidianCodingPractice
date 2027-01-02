@@ -6,6 +6,7 @@ import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '.
 import { ratingDescription, ratingLabel, relativeDay, showReviewInterval, type Translate } from '../strings'
 import { displayGrouping } from '../patterns/names'
 import { heat, interviewEntry } from '../interview'
+import { Stopwatch, durationLabel } from '../practice-session'
 import { Timeline } from './timeline'
 import { Badge, Button } from './controls'
 
@@ -81,23 +82,25 @@ function CopyTitleButton({ title, t }: { title: string; t: Translate }) {
   </>
 }
 
-function SprintTimer({ t }: { t: Translate }) {
-  const [start, setStart] = useState(0)
-  const [elapsed, setElapsed] = useState(0)
+function PracticeTimer({ t, clock }: { t: Translate; clock?: Stopwatch }) {
+  const [watch] = useState(() => clock ?? new Stopwatch())
+  const [, redraw] = useState(0)
+  const running = watch.running
   useEffect(() => {
-    if (!start) return
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000)
+    if (!running) return
+    const timer = window.setInterval(() => redraw(n => n + 1), 1000)
     return () => window.clearInterval(timer)
-  }, [start])
-  return <div className="cp-toolbar">
-    <span role="timer">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</span>
-    <Button variant="ghost" onClick={() => setStart(start ? 0 : Date.now() - elapsed * 1000)}>
-      {start ? t('Pause', '暂停') : t('Start timer', '开始计时')}</Button>
-    <Button variant="ghost" onClick={() => { setStart(0); setElapsed(0) }}>{t('Reset', '重置')}</Button>
+  }, [running])
+  return <div className="cp-toolbar cp-stopwatch">
+    <span role="timer">{durationLabel(watch.seconds())}</span>
+    <Button variant="ghost" onClick={() => { watch.toggle(); redraw(n => n + 1) }}>
+      {running ? t('Pause', '暂停') : t('Start timer', '开始计时')}</Button>
+    <Button variant="ghost" onClick={() => { watch.reset(); redraw(n => n + 1) }}>{t('Reset', '重置')}</Button>
   </div>
 }
 
-export function PracticeCard({ plugin, problem, openNote, rate }: {
+export function PracticeCard({ plugin, problem, openNote, rate, clock }: {
+  clock?: Stopwatch
   plugin: CodingPlugin; problem: Problem; openNote: (newTab: boolean) => void; rate: (rating: Rating) => void
 }) {
   const { t, locks } = plugin
@@ -132,7 +135,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
           </Button>
         </div>
       </div>
-      {plugin.config.studyMode === 'sprint' && <SprintTimer key={problem.id} t={t}/>}
+      <PracticeTimer key={problem.id} t={t} clock={clock}/>
       {!plugin.config.hideHints && interviewEntry(problem) &&
         <details key={'hints-' + problem.id} className="cp-muted"><summary>{t('Study hints', '查看题型提示')}</summary>
           {pattern(problem)} · {skill(problem)} · {t('Companies', '公司数')} {heat(problem)}

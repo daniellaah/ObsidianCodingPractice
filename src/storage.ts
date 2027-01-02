@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml'
 import { canonical, yamlKey, type Fields, type Settings } from './config'
-import { formatLogEntry, parseLog, parseProblem, review, type Problem, type Rating } from './model'
+import { formatLogEntry, parseLog, parseProblem, review, type Problem, type Rating, type PracticeDetails } from './model'
 import { forecastBeforeRating } from './shadow'
 
 export function splitNote(text: string) {
@@ -39,7 +39,7 @@ export function nextReviewProperty(problem: Problem, properties: Record<string, 
   return { next_review: review(problem.attempts).nextReview }
 }
 
-export type NoteChange = { kind: 'rate'; day: string; time: string; rating: Rating } |
+export type NoteChange = { kind: 'rate'; day: string; time: string; rating: Rating; details?: PracticeDetails } |
   { kind: 'suspend'; value: boolean } | { kind: 'sync' }
 
 /** Update only note properties inside Vault.process, keeping the Markdown body intact. */
@@ -60,7 +60,7 @@ export function updateNote(text: string, path: string, expectedId: string, setti
   if (change.kind === 'rate') {
     const { day, time, rating } = change
     const fsrsRecall = forecastBeforeRating(problem.attempts, day)
-    const attempt = { date: day, time, rating, scheduled: true, ...(fsrsRecall === undefined ? {} : { fsrsRecall }) }
+    const attempt = { ...change.details, date: day, time, rating, scheduled: true, ...(fsrsRecall === undefined ? {} : { fsrsRecall }) }
     problem.attempts = [...problem.attempts, attempt]
     const node = logNode
     const entry = formatLogEntry(attempt)
