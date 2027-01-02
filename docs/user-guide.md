@@ -48,6 +48,8 @@ Expand Similar problems on the card or the previous rating to find up to three e
 
 Compare variants in Patterns or under Similar problems. A pair appears when both notes exist and at least one matches. Open each note, discuss the changed constraint and add eligible members in the order shown.
 
+Before rating, optionally mark Independent, With hints or Unfinished. Click again to clear. Only a marked result saves an `outcome=` flag. The independent solve rate divides Independent by all marked results, including unfinished attempts. Ratings alone never imply this outcome. The time total only includes timed entries. Neither metric changes scheduling.
+
 ### Learning trends in Activity
 
 Compare the last 7 or 30 days with the preceding period of equal length. Both periods use the current daily list, excluding suspended problems and backfills. The last scheduled rating per problem per day counts. Rated problems are distinct. Newly mastered problems moved into mastery between the start and end of a period. Repeated means Again or Hard on at least two days in that period. The Good or Easy review rate excludes first attempts and requires three cross-day reviews.
@@ -186,7 +188,7 @@ NeetCode 250 problems use individual technique labels such as DFS, BST and Trave
 
 ![Activity calendar and practice records for the selected day](screenshots/activity.png)
 
-Expand **FSRS trial** to compare upcoming review counts and cross-day predictions. The trial uses FSRS-6 with a 90% target retention. The daily queue uses the review dates calculated from your practice ratings.
+The calendar covers the whole library for the last 365 days. Select a date to see each recorded time, outcome, cause and rating. Expand **FSRS trial** to compare upcoming review counts and cross-day predictions. The trial uses FSRS-6 with a 90% target retention. The daily queue uses the review dates calculated from your practice ratings.
 
 ![FSRS trial with historical predictions and upcoming due counts](screenshots/fsrs.png)
 

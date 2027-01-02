@@ -2,8 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { ArrowUpRight, Check, Copy, FileText, Sparkles } from 'lucide-react'
 import { Keymap, Notice, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
-import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '../model'
-import { ratingDescription, ratingLabel, relativeDay, showReviewInterval, type Translate } from '../strings'
+import { displayTitle, type Outcome, OUTCOMES, RATINGS, reviewAfter, type Problem, type Rating } from '../model'
+import { outcomeLabel, ratingDescription, ratingLabel, relativeDay, showReviewInterval, type Translate } from '../strings'
 import { displayGrouping } from '../patterns/names'
 import { heat, interviewEntry } from '../interview'
 import { Stopwatch, durationLabel } from '../practice-session'
@@ -100,7 +100,8 @@ function PracticeTimer({ t, clock }: { t: Translate; clock?: Stopwatch }) {
   </div>
 }
 
-export function PracticeCard({ plugin, problem, openNote, rate, clock }: {
+export function PracticeCard({ plugin, problem, openNote, rate, clock, outcome, mark }: {
+  outcome?: Outcome; mark?: (value?: Outcome) => void
   clock?: Stopwatch
   plugin: CodingPlugin; problem: Problem; openNote: (newTab: boolean) => void; rate: (rating: Rating) => void
 }) {
@@ -146,6 +147,11 @@ export function PracticeCard({ plugin, problem, openNote, rate, clock }: {
     </div>
     <div className="cp-rating-bar" aria-busy={busy}>
       {last && <p className="cp-rated-today">{t('Rated today', '今天已评')} · {ratingLabel(last.rating,t)} · {t('Rating again adds a record.', '再次评级将追加一条记录。')}</p>}
+      {mark && <div className="cp-outcomes" role="group" aria-label={t('Optional result','作答结果（可选）')}>
+        <span>{t('Result (optional)', '作答结果（可选）')}</span>
+        {OUTCOMES.map(value => <Button key={value} variant="ghost" disabled={busy} aria-pressed={outcome === value}
+          onClick={() => mark(value === outcome ? undefined : value)}>{outcomeLabel(value, t)}</Button>)}
+      </div>}
       <div className="cp-ratings" role="group" aria-label={t('Practice rating', '练习评级')}>{RATINGS.map((rating, i) => {
         const description = ratingDescription(rating, t)
         const labelId = ratingLabelId + '-' + rating

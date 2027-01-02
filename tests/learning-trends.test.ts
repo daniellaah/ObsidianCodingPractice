@@ -18,10 +18,20 @@ it('compares adjacent weeks, counting cross-day reviews and last scheduled corre
     sample(4, '12 easy backfill'),
     { ...sample(5, '10 again'), suspended: true },
   ], '2026-01-14', 7, 'leetcode', 'notes')
-  expect(previous).toEqual({ start: '2026-01-01', end: '2026-01-07', practiced: 2, repeated: 1, mastered: 0, reviews: 1, positive: 0, percent: null })
-  expect(current).toEqual({ start: '2026-01-08', end: '2026-01-14', practiced: 3, repeated: 1, mastered: 1, reviews: 5, positive: 3, percent: 60 })
+  expect(previous).toMatchObject({ start: '2026-01-01', end: '2026-01-07', practiced: 2, repeated: 1, mastered: 0, reviews: 1, positive: 0, percent: null })
+  expect(current).toMatchObject({ start: '2026-01-08', end: '2026-01-14', practiced: 3, repeated: 1, mastered: 1, reviews: 5, positive: 3, percent: 60 })
   expect(weakCount).toBe(2)
   expect(topics.map(t => [t.sections[0].name, t.problems.length])).toEqual([['BFS',2],['DFS',2]])
+})
+
+it('only uses explicitly marked outcomes and the final rating per day for quality and time', () => {
+  const { previous, current } = learningTrends([
+    sample(1, '01 good', '08 hard outcome=independent seconds=90', '09 good', '10 again outcome=unfinished'),
+    sample(2, '09 easy outcome=independent seconds=40', '09 good outcome=assisted seconds=15', '11 easy outcome=independent backfill'),
+    sample(3, '10 good outcome=unknown seconds=-1', '15 good outcome=independent'),
+  ], '2026-01-14', 7, 'leetcode', 'notes')
+  expect(previous).toMatchObject({ marked: 0, independentRate: null, seconds: 0 })
+  expect(current).toMatchObject({ marked: 3, independent: 1, independentRate: 33, seconds: 105 })
 })
 
 it('keeps future ratings out of weak topic badges and practice order without editing the source', () => {

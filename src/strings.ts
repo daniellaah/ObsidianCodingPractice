@@ -1,5 +1,5 @@
 import type { StudyMode } from './interview'
-import { daysBetween, type Cause, type Difficulty, type Rating, type Status } from './model'
+import { daysBetween, type Cause, type Outcome, type Difficulty, type Rating, type Status } from './model'
 export type Translate = (en: string, zh: string) => string
 export const showReviewInterval = (mode: StudyMode) => mode !== 'first-pass'
 export const studyModeLabels = (t: Translate) => ({
@@ -11,6 +11,10 @@ export const skillStrategyLabels = (t: Translate) => ({
   'least-recent': t('B · Least recently practiced first', 'B · 最久未练优先'),
   'heat-band': t('C · Rotate within frequency bands', 'C · 热度分档后轮换'),
 })
+
+export const outcomeLabel = (outcome: Outcome, t: Translate) => ({
+  independent: t('Independent','独立完成'), assisted: t('With hints','提示后完成'), unfinished: t('Unfinished','未完成'),
+})[outcome]
 
 export const causeLabel = (cause: Cause, t: Translate) => ({
   idea: t('No approach','没有思路'), algorithm: t('Wrong algorithm','选错算法'), edge: t('Edge cases','边界条件'),
