@@ -8,7 +8,7 @@ import { displayGrouping } from '../patterns/names'
 import { heat, interviewEntry } from '../interview'
 import { Badge, Button } from './controls'
 
-function ProblemLink({ url, label }: { url: string; label: string }) {
+export function ProblemLink({ url, label, compact }: { url: string; label: string; compact?: boolean }) {
   const press = useRef({ x: 0, y: 0, dragged: false, controlMenu: false })
   function open(link: HTMLAnchorElement) {
     link.ownerDocument.defaultView?.open(url, '_blank', 'noopener,noreferrer')
@@ -19,7 +19,8 @@ function ProblemLink({ url, label }: { url: string; label: string }) {
     if (event.detail > 1 || (event.detail > 0 && (press.current.dragged || press.current.controlMenu))) return
     open(event.currentTarget)
   }
-  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} className="cp-platform-link"
+  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}
+    className={compact ? 'cp-source-link' : 'cp-platform-link'}
     onPointerDown={e => { press.current = { x: e.clientX, y: e.clientY, dragged: false, controlMenu: false } }}
     onPointerMove={e => {
       if (e.buttons && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) >= 4) press.current.dragged = true
@@ -29,13 +30,14 @@ function ProblemLink({ url, label }: { url: string; label: string }) {
       // On macOS a Control-click produces a context menu instead of a click.
       if (e.ctrlKey && e.button === 0) {
         e.preventDefault()
+        e.stopPropagation()
         press.current.controlMenu = true
       }
     }}
     onMouseUp={e => {
       if (e.button === 0 && press.current.controlMenu && !press.current.dragged && e.detail <= 1) open(e.currentTarget)
     }}
-    onClick={activate} onAuxClick={activate}>LeetCode<ArrowUpRight size={13} aria-hidden="true"/></a>
+    onClick={activate} onAuxClick={activate}>{!compact && 'LeetCode'}<ArrowUpRight size={compact ? 16 : 13} aria-hidden="true"/></a>
 }
 
 function CopyTitleButton({ title, t }: { title: string; t: Translate }) {

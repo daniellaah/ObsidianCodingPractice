@@ -8,6 +8,7 @@ import { defaultSettings } from '../src/config'
 import { studySkill } from '../src/interview'
 import { parseProblem } from '../src/model'
 import { PracticeSettings } from '../src/settings'
+import { ProblemLink } from '../src/ui/practice-card'
 import { LearningProgress } from '../src/ui/learning-progress'
 import { PracticeTabs } from '../src/ui/practice-tabs'
 
@@ -162,9 +163,21 @@ it('shares the study lists across wide and compact navigation without a second a
   expect(document.querySelector('.cp-pattern-link')).toBeNull()
 }))
 
+it('keeps Control-click on the source link separate from the row menu', () => withLibrary(async root => {
+  const menu = vi.fn()
+  await act(() => root.render(createElement('div', { onContextMenu: menu },
+    createElement(ProblemLink, { compact: true, label: 'Source', url: 'https://leetcode.com/problems/two-sum/' }))))
+  const link = document.querySelector('.cp-source-link')!
+  link.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, ctrlKey: true, button: 0 }))
+  expect(menu).not.toHaveBeenCalled()
+  link.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, button: 2 }))
+  expect(menu).toHaveBeenCalledOnce()
+}))
+
 it('keeps mastery shortcuts, row markers and the review dropdown in sync', () => withLibrary(async root => {
   const problems = [[], ['01 again'], ['01 hard'], ['01 good'], ['01 good','08 easy']].map((log,i) => {
     const p = parseProblem(i + '.md', { problem_id: 'leetcode:' + (i + 1), title: 'Test',
+      source: i === 0 ? 'https://leetcode.com/problems/two-sum/' : undefined,
       practice_log: log.map(entry => '2026-01-' + entry) })
     if (typeof p === 'string') throw Error(p)
     return p
@@ -178,7 +191,12 @@ it('keeps mastery shortcuts, row markers and the review dropdown in sync', () =>
   const weak = document.querySelector<HTMLButtonElement>('.cp-mastery-filters [data-level="weak"]')!.closest('button')!
   const rows = () => [...document.querySelectorAll('.cp-library-title [role="img"]')].map(el => el.getAttribute('aria-label'))
   expect(rows()).toHaveLength(5)
+  const bar = document.querySelector('.cp-distribution')!
+  expect(bar.children).toHaveLength(5)
+  expect(document.querySelector('.cp-source-link')?.getAttribute('href')).toContain('/two-sum')
   await act(() => weak.click())
+  expect(bar.children).toHaveLength(5)
+  expect(document.querySelector('.cp-source-link')).toBeNull()
   expect(scope.value).toBe('weak')
   expect(rows()).toEqual(['Weak'])
   for (const [value, expected] of [['struggling',['Weak','Learning']], ['mastered',['Mastered']], ['due',['Weak']]] as const) {

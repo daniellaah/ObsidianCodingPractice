@@ -329,7 +329,14 @@
 .cp-library-progress > div:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .cp-library-progress strong { overflow-wrap: anywhere; }
 .cp-library-percent { margin-inline-start: auto; font-weight: var(--font-semibold); }
-.cp-library-progress .cp-progress { display: block; margin-block-start: 7px; }
+.cp-library-progress .cp-distribution { display: flex; height: 6px; margin-block-start: 7px; }
+.cp-distribution span { background: currentColor; }
+.cp-distribution [data-level="new"] { color: var(--cp-rule); }
+.cp-ui .cp-source-link { display: inline-flex; align-self: flex-start; padding: 4px; margin: -3px 0 -3px -4px; color: var(--text-muted); border-radius: 4px; }
+.cp-ui .cp-source-link:is(:focus-visible, :hover) { color: var(--text-normal); background: var(--background-modifier-hover); }
+@media (hover: hover) {
+  .cp-library-title:not(:hover, :focus-within) .cp-source-link { opacity: 0; }
+}
 .cp-library-facets { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
 .cp-library-facets :is(select, .cp-subpattern-select) { flex: 1 1 8.5rem; min-width: 0; text-overflow: ellipsis; }
 .cp-page.cp-library {
@@ -718,10 +725,10 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 
 /* Shared mastery legend and row markers. Shape carries the meaning without color. */
 .cp-mastery-icon { display: inline-flex; flex: none; color: var(--text-muted); }
-.cp-mastery-icon[data-level="weak"] { color: var(--text-error, #c44b51); }
-.cp-mastery-icon[data-level="learning"] { color: var(--color-orange, #ba741d); }
-.cp-mastery-icon[data-level="familiar"] { color: var(--color-blue, #397cc9); }
-.cp-mastery-icon[data-level="mastered"] { color: var(--color-green, #16846a); }
+:is(.cp-mastery-icon, .cp-distribution span)[data-level="weak"] { color: var(--text-error, #c44b51); }
+:is(.cp-mastery-icon, .cp-distribution span)[data-level="learning"] { color: var(--color-orange, #ba741d); }
+:is(.cp-mastery-icon, .cp-distribution span)[data-level="familiar"] { color: var(--color-blue, #397cc9); }
+:is(.cp-mastery-icon, .cp-distribution span)[data-level="mastered"] { color: var(--color-green, #16846a); }
 .cp-library-title { display: flex; align-items: baseline; gap: 7px; }
 .cp-library-title .cp-mastery-icon { align-self: flex-start; margin-top: 2px; }
 .cp-library-title .cp-note-link { min-width: 0; }

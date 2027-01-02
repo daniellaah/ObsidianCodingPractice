@@ -3,6 +3,7 @@ import { Select } from '@base-ui/react/select'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'lucide-react'
 import { resolveGoal, resolveProblem } from '../patterns/names'
 import { companiesFor } from '../interview'
+import { ProblemLink } from './practice-card'
 import { LearningProgress } from './learning-progress'
 import { InterviewProgress } from './interview-progress'
 import { builtInProblems } from '../import-library'
@@ -13,7 +14,7 @@ import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle
 import { filterMembers, libraryMembers, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
 import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
 import { AddProblemModal } from '../add'
-import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigger } from './controls'
+import { Badge, Button, Input, Tabs, TabsContent, TabsList, TabsTrigger } from './controls'
 
 import { levels, mastery, masterySummary } from '../mastery'
 import { MasteryIcon, masteryLabels } from './mastery'
@@ -130,7 +131,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
   }, [plugin.patternDefinitions])
   const sets = useMemo(() => unique(pool.flatMap(p => p.problemSets)), [pool])
   const members = useMemo(() => set ? pool.filter(p => p.problemSets.includes(set)) : pool, [set, pool])
-  const practiced = members.filter(p => p.attempts.length > 0).length
+  const { practiced, counts: distribution } = useMemo(() => masterySummary(members), [members])
   const coverage = members.length ? 100 * practiced / members.length : 0
   const patterns = useMemo(() => unique(members.flatMap(p => p.patterns)), [members])
   const companies = useMemo(() => unique(members.flatMap(companiesFor)), [members])
@@ -242,7 +243,12 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
             <small>{t('Practiced', '已练')} {practiced} · {t('Not practiced', '未练')} {members.length - practiced}</small>
             <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span>
           </div>
-          <Progress value={coverage} aria-label={t('Library coverage', '题库练习覆盖率')} aria-valuetext={practiced + ' / ' + members.length}/>
+          <div className="cp-progress cp-distribution" role="progressbar" aria-valuenow={Math.round(coverage)}
+            aria-label={t('Library coverage', '题库练习覆盖率')}
+            aria-valuetext={levels.map(level => labels[level] + ' ' + distribution[level]).join(', ')}>
+            {levels.map(level => distribution[level] > 0 && <span key={level} data-level={level}
+              title={labels[level] + ' · ' + distribution[level]} style={{ flexGrow: distribution[level] }}/>)}
+          </div>
         </div>
       </section>
       <div className="cp-filters">
@@ -329,6 +335,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
         <div className="cp-library-title">
           <MasteryIcon level={mastery(p)} labels={labels}/>
           <NoteLink plugin={plugin} problem={p}/>
+          {p.url && <ProblemLink compact url={p.url} label={t('Open on LeetCode', '打开 LeetCode 原题') + ' · ' + displayTitle(p)}/>}
         </div>
         <details className="cp-row-details">
           <summary>{t('Details','详情')}</summary>
