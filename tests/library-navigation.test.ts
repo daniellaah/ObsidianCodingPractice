@@ -165,6 +165,7 @@ it('shares the study lists across wide and compact navigation without a second a
 it('keeps mastery shortcuts, row markers and the review dropdown in sync', () => withLibrary(async root => {
   const problems = [[], ['01 again'], ['01 hard'], ['01 good'], ['01 good','08 easy']].map((log,i) => {
     const p = parseProblem(i + '.md', { problem_id: 'leetcode:' + (i + 1), title: 'Test',
+      source: i === 0 ? 'https://leetcode.com/problems/two-sum/' : undefined,
       practice_log: log.map(entry => '2026-01-' + entry) })
     if (typeof p === 'string') throw Error(p)
     return p
@@ -178,7 +179,12 @@ it('keeps mastery shortcuts, row markers and the review dropdown in sync', () =>
   const weak = document.querySelector<HTMLButtonElement>('.cp-mastery-filters [data-level="weak"]')!.closest('button')!
   const rows = () => [...document.querySelectorAll('.cp-library-title [role="img"]')].map(el => el.getAttribute('aria-label'))
   expect(rows()).toHaveLength(5)
+  const bar = document.querySelector('.cp-distribution')!
+  expect(bar.children).toHaveLength(5)
+  expect(document.querySelector('.cp-source-link')?.getAttribute('href')).toContain('/two-sum')
   await act(() => weak.click())
+  expect(bar.children).toHaveLength(5)
+  expect(document.querySelector('.cp-source-link')).toBeNull()
   expect(scope.value).toBe('weak')
   expect(rows()).toEqual(['Weak'])
   for (const [value, expected] of [['struggling',['Weak','Learning']], ['mastered',['Mastered']], ['due',['Weak']]] as const) {
