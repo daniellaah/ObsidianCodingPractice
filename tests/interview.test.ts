@@ -8,29 +8,28 @@ import { inList } from '../src/problem-lists'
 import { readQueue, replanQueue, startQueue } from '../src/queue'
 
 const day = '2026-12-30'
-const first: Limits = { ...queueRules(defaultSettings), studyMode: 'first-pass', practiceScope: 'core', newLimit: 5, pauseMl: true }
+const first: Limits = { ...queueRules(defaultSettings), studyMode: 'first-pass', practiceScope: 'core', newLimit: 5 }
 function problem(n: number, grade?: Rating, date = '2026-12-01') {
   const note = parseProblem(n + '.md', { title: String(n), problem_id: 'leetcode:' + n,
     practice_log: grade ? [date + ' ' + grade] : [] })
   if (typeof note === 'string') throw Error(note)
   return note
 }
-const all = builtInProblems.map(p => problem(p.number!))
+const all = builtInProblems.map(p => problem(p.number))
 const numbers = (items: Problem[]) => items.map(p => p.number)
-const plan = (items: Problem[], changes: Partial<Limits> = {}) => dailyPlan(items, [], day, { ...first, ...changes })
+const plan = (items: Problem[], changes: Partial<Limits> = {}) => dailyPlan(items, day, { ...first, ...changes })
 
 describe('interview preparation', () => {
   it('matches the audited scopes without modifying the note properties', () => {
-    for (const [list,n] of [['leetcode',607],['design',40],['catalog',600],['core',412],['hot',240],['hot100',100],['top150',150],['lc75',75]] as const)
+    for (const [list,n] of [['leetcode',607],['design',40],['core',412],['hot',240],['hot100',100],['top150',150],['lc75',75]] as const)
       expect(all.filter(p => inList(p,list))).toHaveLength(n)
-    expect(inList(problem(99999), 'catalog')).toBe(false)
     expect(problem(1).problemSets).toEqual([])
   })
 
   it('finds the same 40 designs by list or pattern, including IDs with no note tags', () => {
     const designs = all.filter(p => inList(p, 'design'))
     const filter = { ...noLibraryFilters(), pattern: 'Design' }
-    for (const scope of ['all', 'algorithm', 'leetcode', 'core', 'hot', 'design', 'lc75', 'hot100', 'top150'] as const) {
+    for (const scope of ['leetcode', 'core', 'hot', 'design', 'lc75', 'hot100', 'top150'] as const) {
       const rows = libraryRows(all, scope, filter)
       expect(new Set(numbers(rows))).toEqual(new Set(numbers(designs.filter(p => inList(p, scope)))))
       expect(rows.every(p => p.goals.some(g => g.pattern === 'Design'))).toBe(true)
@@ -38,9 +37,7 @@ describe('interview preparation', () => {
     const focused = libraryRows(all, 'design', noLibraryFilters())
     expect(focused.every(p => p.patterns.join() === 'Design')).toBe(true)
     expect(new Set(focused.flatMap(p => p.subpatterns)).size).toBe(16)
-    expect(numbers(designs.filter(p => !inList(p, 'catalog')))).toEqual([346,432,588,642,1244,1396,1472])
     expect(new Set(numbers(libraryRows(all, 'leetcode', { ...filter, subpattern: '版本化查询' })))).toEqual(new Set([981,1146]))
-    expect(inList({ ...problem(146), track: 'ml' }, 'design')).toBe(false)
     expect(inList({ ...problem(99999), patterns: ['Design'] }, 'design')).toBe(false)
   })
 
@@ -49,7 +46,7 @@ describe('interview preparation', () => {
       goals: [{ pattern: 'Personal', name: 'My skill' }] }
     const rows = libraryRows([saved], 'leetcode', { ...noLibraryFilters(), pattern: 'Personal', subpattern: 'My skill' })
     expect(rows[0].patterns).toEqual(['Personal', 'Design'])
-    expect(libraryRows(rows, 'all', noLibraryFilters())[0].goals).toEqual([
+    expect(libraryRows(rows, 'leetcode', noLibraryFilters())[0].goals).toEqual([
       ...saved.goals, { pattern: 'Design', name: '版本化查询' },
     ])
     expect(saved.patterns).toEqual(['Personal'])
@@ -68,18 +65,9 @@ describe('interview preparation', () => {
     expect(numbers(plan([problem(1),problem(146,'good'),problem(981)], options).fresh)).toEqual([981])
   })
 
-  it('keeps catalog-only plans distinct from LeetCode All and all DSA', () => {
+  it('includes manually added LeetCode problems in the full library', () => {
     const extra = problem(99999)
-    const other = { ...extra, id: 'custom:mine', source: 'custom' as const }
-    const items = [problem(1), extra, other]
-    for (const practiceScope of ['catalog', 'leetcode', 'all'] as const) {
-      const config = loadSettings({ ...first, practiceScope })
-      expect(config.practiceScope).toBe(practiceScope)
-      const picked = plan(items, config).fresh
-      expect(picked).toContain(items[0])
-      expect(picked.includes(extra)).toBe(practiceScope !== 'catalog')
-      expect(picked.includes(other)).toBe(practiceScope === 'all')
-    }
+    expect(plan([problem(1), extra], { practiceScope: 'leetcode' }).fresh).toContain(extra)
   })
 
   it('fills five distinct first-pass patterns even when hotter problems share a pattern', () => {
@@ -127,9 +115,9 @@ describe('interview preparation', () => {
   })
 
   it('rotates primary patterns before repeating and takes the hottest available problem within each in A', () => {
-    const picked = plan(all, { newLimit: 600, practiceScope: 'catalog', firstPassSkillStrategy: 'heat' }).fresh
-    expect(picked).toHaveLength(600)
-    expect(new Set(numbers(picked)).size).toBe(600)
+    const picked = plan(all, { newLimit: 607, practiceScope: 'leetcode', firstPassSkillStrategy: 'heat' }).fresh
+    expect(picked).toHaveLength(607)
+    expect(new Set(numbers(picked)).size).toBe(607)
     expect(numbers(picked.slice(0,5))).toEqual([146,3,56,1,200])
     expect(new Set(picked.slice(0,17).map(studyPattern)).size).toBe(17)
     const last = new Map<string,number>()
@@ -191,17 +179,15 @@ describe('interview preparation', () => {
     expect(inCurrentPass(old,options)).toBe(false)
     const rated = { ...old, attempts: [...old.attempts,...problem(1,'good',day).attempts] }
     expect(inCurrentPass(rated, options)).toBe(true)
-    const q = startQueue(items,[],day,'A',options,[],[])
+    const q = startQueue(items,day,'A',options)
     expect(readQueue([rated,...items.slice(1)],q).plan.done).toEqual([rated])
     expect(replanQueue([rated,...items.slice(1)],q,{...options,newLimit:1})).toEqual([{id:old.id,kind:'fresh'}])
-    expect(dailyPlan(items,[],day,first,new Map(),10).due).toHaveLength(0)
+    expect(dailyPlan(items,day,first,new Map(),10).due).toHaveLength(0)
   })
 
-  it('isolates ML budgets and prioritizes weak reviews, while sprint can rehearse early', () => {
-    const ml = { ...problem(99), id:'deepml:1',track:'ml' as const,source:'deepml' as const }
+  it('prioritizes weak reviews, while sprint can rehearse early', () => {
     const items = [problem(1,'good'),problem(12,'hard'),problem(525,'again'),problem(2,'easy','2026-12-29'),problem(146)]
-    expect(plan([ml,...items]).fresh).toEqual([items[4]])
-    expect(plan([ml],{pauseMl:false}).fresh).toEqual([ml])
+    expect(plan(items).fresh).toEqual([items[4]])
     const weak = plan(items,{studyMode:'consolidate'})
     expect(numbers(weak.due)).toEqual([525,12,1])
     expect(weak.fresh).toEqual([])
@@ -213,7 +199,7 @@ describe('interview preparation', () => {
     const items = [problem(34), problem(875), problem(981)]
     const tagged = items.map(interviewRow)
     const filters = { ...noLibraryFilters(), pattern: 'Binary Search' }
-    expect(numbers(libraryRows(tagged, 'catalog', filters, {column:'heat', direction:'descending'}))).toEqual([981,875,34])
+    expect(numbers(libraryRows(tagged, 'leetcode', filters, {column:'heat', direction:'descending'}))).toEqual([981,875,34])
     expect(items[0].patterns).toEqual([])
     expect(interviewRow(items[0]).goals).toEqual([{pattern:'Binary Search', name:'左右边界'}])
   })

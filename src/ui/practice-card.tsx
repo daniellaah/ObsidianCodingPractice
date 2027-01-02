@@ -7,7 +7,7 @@ import { ratingDescription, ratingLabel, relativeDay, showReviewInterval, type T
 import { heat, interviewEntry, studyGrouping } from '../interview'
 import { Badge, Button } from './controls'
 
-function ProblemLink({ platform, url, label }: { platform: string; url: string; label: string }) {
+function ProblemLink({ url, label }: { url: string; label: string }) {
   const press = useRef({ x: 0, y: 0, dragged: false, controlMenu: false })
   function open(link: HTMLAnchorElement) {
     link.ownerDocument.defaultView?.open(url, '_blank', 'noopener,noreferrer')
@@ -34,7 +34,7 @@ function ProblemLink({ platform, url, label }: { platform: string; url: string; 
     onMouseUp={e => {
       if (e.button === 0 && press.current.controlMenu && !press.current.dragged && e.detail <= 1) open(e.currentTarget)
     }}
-    onClick={activate} onAuxClick={activate}>{platform}<ArrowUpRight size={13} aria-hidden="true"/></a>
+    onClick={activate} onAuxClick={activate}>LeetCode<ArrowUpRight size={13} aria-hidden="true"/></a>
 }
 
 function CopyTitleButton({ title, t }: { title: string; t: Translate }) {
@@ -101,7 +101,6 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   const busy = useSyncExternalStore(locks.subscribe, () => locks.busy(problem.id))
   const day = plugin.day()
   const last = problem.attempts.filter(attempt => attempt.scheduled && attempt.date === day).at(-1)
-  const platform = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: t('Custom problem', '自建题目') }[problem.source]
   const copyPrompt = t('Copy practice prompt', '复制练习提示词')
   const { pattern, skill } = studyGrouping(plugin.config.practiceScope)
   const openNoteLabel = t('Open note', '打开笔记')
@@ -116,9 +115,9 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
       </div>
       <div className="cp-card-tags">
         {problem.url
-          ? <ProblemLink platform={platform} url={problem.url}
-            label={platform + ' · ' + problem.title + t(', open problem externally', '，在外部浏览器打开原题')}/>
-          : <Badge>{platform}</Badge>}
+          ? <ProblemLink url={problem.url}
+            label={'LeetCode · ' + problem.title + t(', open problem externally', '，在外部浏览器打开原题')}/>
+          : <Badge>LeetCode</Badge>}
         <div className="cp-title-actions">
           <Button variant="ghost" className="cp-card-icon" aria-label={openNoteLabel}
             ref={el => { if (el) setTooltip(el, openNoteLabel) }}
@@ -129,8 +128,8 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
           </Button>
         </div>
       </div>
-      {problem.track === 'algorithm' && plugin.config.studyMode === 'sprint' && <SprintTimer key={problem.id} t={t}/>}
-      {!plugin.config.hideHints && problem.track === 'algorithm' && interviewEntry(problem) &&
+      {plugin.config.studyMode === 'sprint' && <SprintTimer key={problem.id} t={t}/>}
+      {!plugin.config.hideHints && interviewEntry(problem) &&
         <details key={'hints-' + problem.id} className="cp-muted"><summary>{t('Study hints', '查看题型提示')}</summary>
           {pattern(problem)} · {skill(problem)} · {t('Companies', '公司数')} {heat(problem)}
         </details>}
@@ -141,7 +140,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
         const description = ratingDescription(rating, t)
         const labelId = ratingLabelId + '-' + rating
         // When this rating would bring the problem back, e.g. tomorrow or in 4 days.
-        const due = showReviewInterval(problem.track, plugin.config.studyMode) && reviewAfter(problem.attempts, day, rating).nextReview
+        const due = showReviewInterval(plugin.config.studyMode) && reviewAfter(problem.attempts, day, rating).nextReview
         const next = due ? relativeDay(due, day, t) : ''
         return <Button key={rating} data-rating={rating} ref={el => { if (el) setTooltip(el, description) }}
           aria-labelledby={labelId} aria-description={description} disabled={busy} className="cp-rate" aria-keyshortcuts={String(i + 1)}

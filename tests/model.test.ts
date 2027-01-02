@@ -1,69 +1,22 @@
-import historicalDefaults from './fixtures/practice-defaults.json'
 import { describe, expect, it } from 'vitest'
 import {
   activity, addDays, calendarWeeks, dailyPlan, daysBetween, linkName, nextInterval,
-  formatLogEntry, legacyHistory, orderedPending, parseLog, parseLogEntry, parseProblem, practiceDay, remembered, review, reviewAfter, type Problem,
+  formatLogEntry, orderedPending, parseLog, parseLogEntry, parseProblem, practiceDay, remembered, review, reviewAfter, type Problem,
 } from '../src/model'
-import { noteText, notePath, parseLink, practicePrompt } from '../src/notes'
+import { noteText, notePath, practicePrompt } from '../src/notes'
+import { parseLink } from '../src/leetcode'
 import { inList, libraryRows, noLibraryFilters } from '../src/library'
-import { planQueue } from '../src/queue'
 import { defaultSettings, loadSettings, promptTemplate } from '../src/config'
 import { relativeDay } from '../src/strings'
-
-const NOTE = `# Problem
-
-Find it.
-
-## 2020-01-01
-
-# Code
-
-\`\`\`python
-# Practice History
-## 2029-01-01
-- Rating: \`easy\`
-\`\`\`
-
-# Practice History
-
-## 2026-11-20
-
-### First Practice
-
-- Attempt ID: \`a\`
-- Source: \`current_practice\`
-- Rating: \`again\`
-
-### Submitted Code
-
-\`\`\`python
-- Rating: \`easy\`
-\`\`\`
-
-## 2026-11-10
-
-- Attempt ID: \`b\`
-- Source: \`current_practice\`
-- Coding rating: \`good\` (self-rated)
-- Attempt ID: \`c\`
-- Source: \`historical_backfill\`
-- Coding rating: \`hard\`
-
-## 2025-06-01
-
-Early notes, no rating.
-
-# Notes
-
-## 2031-01-01
-- Rating: \`easy\`
-`
 
 /** practice_log entries, one per line. */
 const log = (history: string) => history.split('\n').map(line => line.trim()).filter(Boolean)
 const attemptsOf = (history: string) => parseLog(log(history))
-const problem = (id: string, history = '', extra: Partial<Problem> = {}): Problem => {
-  const parsed = parseProblem(`P/${id}.md`, { problem_id: id, title: id, practice_log: log(history) })
+const testIds = new Map<string, string>()
+const problem = (label: string, history = '', extra: Partial<Problem> = {}): Problem => {
+  if (!testIds.has(label)) testIds.set(label, 'leetcode:' + (90000 + testIds.size))
+  const id = label.startsWith('leetcode:') ? label : testIds.get(label)!
+  const parsed = parseProblem(`P/${id}.md`, { problem_id: id, title: label, practice_log: log(history) })
   if (typeof parsed === 'string') throw new Error(parsed)
   return { ...parsed, ...extra }
 }
@@ -81,14 +34,18 @@ describe('reading a note', () => {
     expect(parseLog('2026-11-20 good')).toHaveLength(1)
   })
 
-  it('reads the ratings of earlier versions only from Practice History, never from code blocks', () => {
-    expect(legacyHistory('# Practice History\n## 2026-11-27\n### 10:35\n- Rating: `hard`\n<!-- fsrs-6-v1 recall: 0.812345 -->\n'))
-      .toEqual([{ date: '2026-11-27', time: '10:35', rating: 'hard', scheduled: true, fsrsRecall: 0.812345 }])
-    expect(legacyHistory(NOTE)).toEqual([
-      { date: '2026-11-10', rating: 'good', scheduled: true },
-      { date: '2026-11-10', rating: 'hard', scheduled: false },
-      { date: '2026-11-20', rating: 'again', scheduled: true },
-    ])
+  it('accepts only positive, safe LeetCode numbers and keeps personal labels verbatim', () => {
+    for (const id of ['other:1', 'leetcode:', 'leetcode:0', 'leetcode:01', 'leetcode:1.2', 'leetcode:9007199254740992']) {
+      expect(parseProblem('note.md', { problem_id: id, title: 'Example' })).toBe('no valid problem_id')
+    }
+    const note = parseProblem('note.md', {
+      problem_id: 'leetcode:200', title: 'Islands', source: 'https://example.org/problems/test/',
+      patterns: ['Graph', 'Tree', 'Graph'],
+      subpatterns: ['DFS', '[[Coding/Patterns/Tree/DFS/README|DFS]]', 'DFS', 'Divide & Conquer'],
+    })
+    expect(note).toMatchObject({ url: null, patterns: ['Graph', 'Tree'], goals: [
+      { pattern: 'Graph', name: 'DFS' }, { pattern: 'Tree', name: 'DFS' }, { pattern: 'Graph', name: 'Divide & Conquer' },
+    ] })
   })
 
   it('reads properties and names the reason a note is not a problem', () => {
@@ -97,13 +54,13 @@ describe('reading a note', () => {
       problem_sets: ['Blind75'], companies: ['Meta', 7], subpatterns: 'none',
       patterns: ['[[Job-Search/Coding/Patterns/Two Pointers/README.md|Two Pointers]]'],
     })
-    expect(read).toMatchObject({ id: 'leetcode:15', number: 15, source: 'leetcode', title: '3Sum', difficulty: 'Medium',
+    expect(read).toMatchObject({ id: 'leetcode:15', number: 15, title: '3Sum', difficulty: 'Medium',
       patterns: ['Two Pointers'], subpatterns: [], companies: ['Meta'], problemSets: ['Blind75'] })
     expect(parseProblem('x.md', undefined)).toBe('no properties')
     expect(parseProblem('x.md', { problem_id: 'two sum', title: 'T' })).toBe('no valid problem_id')
-    expect(parseProblem('x.md', { problem_id: 'fastprep:a.b-c', title: '' })).toBe('no title')
-    expect(parseProblem('x.md', { problem_id: 'fastprep:a.b-c', title: 'T', source: 'ftp://x', difficulty: 'Extreme' }))
-      .toMatchObject({ number: null, url: null, difficulty: 'Unknown' })
+    expect(parseProblem('x.md', { problem_id: 'leetcode:9001', title: '' })).toBe('no title')
+    expect(parseProblem('x.md', { problem_id: 'leetcode:9001', title: 'T', source: 'ftp://x', difficulty: 'Extreme' }))
+      .toMatchObject({ number: 9001, url: null, difficulty: 'Unknown' })
     expect(linkName('[[A/B/README.md]]')).toBe('B')
     expect(linkName('Plain')).toBe('Plain')
   })
@@ -149,7 +106,6 @@ describe('review dates', () => {
 
   it('follows the rated practices in order and ignores backfilled ones', () => {
     expect(review([])).toEqual({ lastPracticed: null, lastRating: null, interval: null, nextReview: null })
-    expect(review(legacyHistory(NOTE))).toEqual({ lastPracticed: '2026-11-20', lastRating: 'again', interval: 1, nextReview: '2026-11-21' })
     // good after 7 days → 7; good again 20 days later (late: 7 + 13 // 2 = 13 remembered) → 26 days.
     const twice = attemptsOf(rated('2026-10-01', 'good') + rated('2026-10-21', 'good'))
     expect(review(twice)).toMatchObject({ interval: 26, nextReview: '2026-11-16' })
@@ -186,22 +142,20 @@ describe('review dates', () => {
 })
 
 describe('a new note', () => {
-  it('accepts only public LeetCode and FastPrep problem links', () => {
-    expect(parseLink(' https://leetcode.cn/problems/two-sum/description/?x=1 ')).toEqual({ source: 'leetcode', slug: 'two-sum', url: 'https://leetcode.com/problems/two-sum/' })
-    expect(parseLink('https://www.fastprep.io/problems/1.tiktok-a-b')).toEqual({ source: 'fastprep', slug: '1.tiktok-a-b', url: 'https://www.fastprep.io/problems/1.tiktok-a-b' })
+  it('accepts only public LeetCode problem links', () => {
+    expect(parseLink(' https://leetcode.cn/problems/two-sum/description/?x=1 ')).toEqual({ slug: 'two-sum', url: 'https://leetcode.com/problems/two-sum/' })
     for (const bad of ['two-sum', 'https://leetcode.com/contest/1', 'https://user@leetcode.com/problems/two-sum/', 'https://example.com/problems/two-sum/', 'ftp://leetcode.com/problems/two-sum/'])
       expect(() => parseLink(bad), bad).toThrow()
   })
 
   it('is named by source, number and title and starts with the agreed properties and sections', () => {
-    const fresh = { id: 'leetcode:1', source: 'leetcode' as const, number: 1, title: 'Two Sum', url: 'https://leetcode.com/problems/two-sum/', difficulty: 'Easy' as const, companies: ['Amazon'] }
+    const fresh = { id: 'leetcode:1', number: 1, title: 'Two Sum', url: 'https://leetcode.com/problems/two-sum/', difficulty: 'Easy' as const, companies: ['Amazon'] }
     expect(notePath('F', fresh)).toBe('F/LeetCode/LeetCode_0001_Two_Sum.md')
-    expect(notePath('F', { id: 'fastprep:a-b', source: 'fastprep', number: null, title: 'Example: split & merge 二分' })).toBe('F/FastPrep/FastPrep_Example_split_merge_二分.md')
-    expect(notePath('F', { id: 'fastprep:a-b', source: 'fastprep', number: null, title: '***' })).toBe('F/FastPrep/FastPrep_a-b.md')
+    expect(notePath('F', { id: 'leetcode:123', number: 123, title: 'Example: split & merge 二分' })).toBe('F/LeetCode/LeetCode_0123_Example_split_merge_二分.md')
+    expect(notePath('F', { id: 'leetcode:123', number: 123, title: '***' })).toBe('F/LeetCode/LeetCode_0123_123.md')
     const text = noteText(fresh)
-    expect(text).toBe('---\nproblem_id: "leetcode:1"\ntitle: "Two Sum"\nsource: "https://leetcode.com/problems/two-sum/"\ndifficulty: "Easy"\ntrack: "algorithm"\n'
+    expect(text).toBe('---\nproblem_id: "leetcode:1"\ntitle: "Two Sum"\nsource: "https://leetcode.com/problems/two-sum/"\ndifficulty: "Easy"\n'
       + 'companies: ["Amazon"]\npractice_log: []\n---\n\n# Code\n\n# History\n')
-    expect(legacyHistory(text)).toEqual([])
   })
 })
 
@@ -231,20 +185,8 @@ describe('practice prompt templates', () => {
     const copy = (settings: typeof defaultSettings) =>
       practicePrompt(sample, '2026-11-27', promptTemplate(settings, ui.t))
 
-    for (const text of [...historicalDefaults[savedLanguage], saved.template]) {
-      const override = loadSettings({ language, practiceOverride: text, practice: 'Ignored legacy template' })
-      expect(override.practiceOverride).toBe(saved.template)
-      expect(copy(override)).toBe(saved.filled)
-
-      const legacy = loadSettings({ language, practice: text })
-      expect(legacy.practiceOverride).toBe('')
-      expect(copy(legacy)).toBe(ui.filled)
-
-      const edited = text + ' '
-      expect(loadSettings({ practiceOverride: edited, practice: text }).practiceOverride).toBe(edited)
-      expect(loadSettings({ practice: edited }).practiceOverride).toBe(edited)
-    }
-    const restored = loadSettings({ language, practiceOverride: '', practice: 'Ignored legacy template' })
+    expect(copy(loadSettings({ language, practiceOverride: saved.template }))).toBe(saved.filled)
+    const restored = loadSettings({ language, practiceOverride: '' })
     expect(restored.practiceOverride).toBe('')
     expect(copy(restored)).toBe(ui.filled)
   })
@@ -268,7 +210,7 @@ describe('activity', () => {
 
 describe('daily practice', () => {
   const day = '2026-11-27', options = { ...defaultSettings, reviewLimit: 1, newLimit: 2 }
-  const make = (id: string, group: string[], history = '', suspended = false) => problem('custom:' + id, history, {
+  const make = (id: string, group: string[], history = '', suspended = false) => problem(id, history, {
     patterns: group, suspended,
   })
   const due = make('due', ['A'], rated('2026-11-01', 'again'))
@@ -276,8 +218,8 @@ describe('daily practice', () => {
   const a = make('a', ['A']), b = make('b', ['B']), c = make('c', ['C', 'B']), d = make('d', [])
   const all = [due, old, a, b, c, d, make('paused', ['C'], '', true)]
   it('rotates through the least recently practiced groups, deduplicates and fills from ungrouped notes', () => {
-    expect(dailyPlan(all, [], day, options)).toMatchObject({ due: [old], fresh: [c, a], manual: [], done: [] })
-    expect(dailyPlan(all, [], day, { ...options, newLimit: 5 }).fresh).toEqual([c, a, b, d])
+    expect(dailyPlan(all, day, options)).toMatchObject({ due: [old], fresh: [c, a], manual: [], done: [] })
+    expect(dailyPlan(all, day, { ...options, newLimit: 5 }).fresh).toEqual([c, a, b, d])
   })
   it('selects by due date before applying the limit, regardless of pattern or rating', () => {
     const oldest = make('first', [], rated('2026-11-01', 'easy'))
@@ -285,38 +227,38 @@ describe('daily practice', () => {
     const weakest = make('third', [], rated('2026-11-19', 'again'))
     const tomorrow = make('later', [], rated('2026-11-26', 'hard'))
     const pool = [tomorrow, weakest, overdue, oldest]
-    expect(dailyPlan(pool, [], day, options).due).toEqual([overdue])
-    expect(dailyPlan(pool, [], day, { ...options, reviewLimit: 5 }).due).toEqual([overdue, oldest, weakest])
+    expect(dailyPlan(pool, day, options).due).toEqual([overdue])
+    expect(dailyPlan(pool, day, { ...options, reviewLimit: 5 }).due).toEqual([overdue, oldest, weakest])
   })
   it('alternates within independent budgets and resumes from completed ratings on reload', () => {
     const x = make('x', [], rated('2026-09-01', 'good')), rules = { ...options, reviewLimit: 3 }
     const pool = [x, old, due, a, b]
-    expect(orderedPending(dailyPlan(pool, [], day, rules))).toEqual([x, old, due, b, a])
-    expect(orderedPending(dailyPlan(pool, [], day, { ...rules, mixPolicy: 'new-first' }))).toEqual([b, a, x, old, due])
+    expect(orderedPending(dailyPlan(pool, day, rules))).toEqual([x, old, due, b, a])
+    expect(orderedPending(dailyPlan(pool, day, { ...rules, mixPolicy: 'new-first' }))).toEqual([b, a, x, old, due])
     const mixed = { ...rules, mixPolicy: 'interleave' as const }
-    expect(orderedPending(dailyPlan(pool, [], day, mixed))).toEqual([x, b, old, a, due])
+    expect(orderedPending(dailyPlan(pool, day, mixed))).toEqual([x, b, old, a, due])
     const finish = (p: Problem) => ({ ...p, attempts: [...p.attempts, { date: day, scheduled: true, rating: 'hard' as const }] })
-    const graded = [finish(x), finish(old), due, a, b, finish(c)]
-    expect(orderedPending(dailyPlan(graded, [{ id: c.id, on: day }], day, mixed))).toEqual([a, b, due])
-    expect(orderedPending(dailyPlan(pool, [], day, { ...mixed, newLimit: 0 }))).toEqual([x, old, due])
-    expect(orderedPending(dailyPlan(pool, [], day, { ...mixed, reviewLimit: 0 }))).toEqual([b, a])
+    const graded = [finish(x), finish(old), due, a, b]
+    expect(orderedPending(dailyPlan(graded, day, mixed))).toEqual([a, b, due])
+    expect(orderedPending(dailyPlan(pool, day, { ...mixed, newLimit: 0 }))).toEqual([x, old, due])
+    expect(orderedPending(dailyPlan(pool, day, { ...mixed, reviewLimit: 0 }))).toEqual([b, a])
   })
   it('changes only presentation across all four orders and keeps random ranks stable on reload', () => {
     const pool = [...all, make('third', ['A'], rated('2026-10-08', 'good'))]
     const rules = { ...options, reviewLimit: 3, newLimit: 4 }
-    const base = dailyPlan(pool, [], day, rules)
+    const base = dailyPlan(pool, day, rules)
     for (const mixPolicy of ['reviews-first', 'new-first', 'interleave', 'random'] as const) {
-      const plan = dailyPlan(pool, [], day, { ...rules, mixPolicy })
+      const plan = dailyPlan(pool, day, { ...rules, mixPolicy })
       expect(plan.due).toEqual(base.due)
       expect(plan.fresh).toEqual(base.fresh)
       expect(new Set(orderedPending(plan))).toEqual(new Set(orderedPending(base)))
     }
     const random = { ...rules, mixPolicy: 'random' as const }
-    const shuffled = orderedPending(dailyPlan(pool, [], day, random))
+    const shuffled = orderedPending(dailyPlan(pool, day, random))
     expect(shuffled).not.toEqual(orderedPending(base))
-    expect(orderedPending(dailyPlan(structuredClone(pool), [], day, random))).toEqual(shuffled)
-    expect(orderedPending(dailyPlan(pool, [], addDays(day, 1), random))).not.toEqual(shuffled)
-    expect(orderedPending(dailyPlan(pool, [], day, random, new Map([[old.id, 'due']]))))
+    expect(orderedPending(dailyPlan(structuredClone(pool), day, random))).toEqual(shuffled)
+    expect(orderedPending(dailyPlan(pool, addDays(day, 1), random))).not.toEqual(shuffled)
+    expect(orderedPending(dailyPlan(pool, day, random, new Map([[old.id, 'due']]))))
       .toEqual(shuffled.filter(p => p !== old))
   })
   it('keeps extra reviews out of the queue once the daily review budget is used', () => {
@@ -325,22 +267,17 @@ describe('daily practice', () => {
     const reviewed = make('reviewed', [], rated('2026-11-03', 'again') + rated(day, 'good'))
     const paused = make('paused-due', [], rated('2026-11-01', 'again'), true)
     const library = [...all, late, rested, reviewed, paused]
-    const plan = dailyPlan(library, [], day, options)
+    const plan = dailyPlan(library, day, options)
     expect(plan).toMatchObject({ due: [], done: [reviewed] })
   })
 
-  it('adds manual extras once, honors zero budgets, expires yesterday and skips suspended problems', () => {
-    const added = [{ id: a.id, on: day }, { id: old.id, on: day }, { id: b.id, on: '2026-11-26' }, { id: 'custom:paused', on: day }]
-    expect(dailyPlan(all, added, day, { ...options, reviewLimit: 0, newLimit: 0 })).toEqual({ manual: [a, old], fresh: [], due: [], done: [] })
-  })
   it('keeps distinct daily budgets across restarts and includes only rated completions', () => {
     const finishedDue = make('finished', [], rated('2026-11-02', 'again') + rated(day, 'good') + rated(day, 'easy'))
     const started = make('started', [], rated(day, 'hard'))
     const heading = make('heading', ['D'], '## ' + day)
-    expect(dailyPlan([...all, finishedDue, started, heading], [], day, options)).toMatchObject({
+    expect(dailyPlan([...all, finishedDue, started, heading], day, options)).toMatchObject({
       due: [], fresh: [c], done: [finishedDue, started],
     })
-    expect(dailyPlan([...all, finishedDue], [{ id: finishedDue.id, on: day }], day, options).due).toEqual([old])
   })
 })
 
@@ -348,7 +285,7 @@ describe('scoped daily practice', () => {
   const day = '2026-11-27'
   const rules = { ...defaultSettings, practiceScope: 'blind75' as const, reviewLimit: 3, newLimit: 1 }
   const note = (id: string, pattern: string, date = '', sets = ['Blind75'], sub = '') =>
-    problem('custom:' + id, date && rated(date, 'again'), { patterns: pattern ? [pattern] : [], problemSets: sets,
+    problem(id, date && rated(date, 'again'), { patterns: pattern ? [pattern] : [], problemSets: sets,
       goals: sub ? [{ pattern, name: sub }] : [] })
   const oldest = note('oldest', 'Pointers', '2026-09-01')
   const repeat = note('repeat', 'Pointers', '2026-09-02')
@@ -363,56 +300,44 @@ describe('scoped daily practice', () => {
   it('applies the chosen list to both automatic pools', () => {
     const library = [...pool, shared]
     const plan = (practiceScope: typeof defaultSettings.practiceScope) =>
-      dailyPlan(library, [], day, { ...rules, practiceScope })
+      dailyPlan(library, day, { ...rules, practiceScope })
     expect(plan('blind75').due).not.toContain(outside)
-    expect(plan('all').due[0]).toBe(outside)
+    expect(plan('leetcode').due[0]).toBe(outside)
     expect(plan('neetcode150')).toMatchObject({ due: [], fresh: [shared] })
     expect(plan('neetcode250')).toMatchObject({ due: [outside], fresh: [] })
-    expect(dailyPlan(pool, [], day, { ...rules, practiceScope: 'neetcode150' })).toMatchObject({ due: [], fresh: [] })
+    expect(dailyPlan(pool, day, { ...rules, practiceScope: 'neetcode150' })).toMatchObject({ due: [], fresh: [] })
   })
 
   it('allows consecutive reviews of one pattern and applies new-first after selection', () => {
-    const plan = dailyPlan(pool, [], day, { ...rules, mixPolicy: 'new-first' })
+    const plan = dailyPlan(pool, day, { ...rules, mixPolicy: 'new-first' })
     expect(orderedPending(plan)).toEqual([graph, oldest, repeat, binary])
     for (const completed of [oldest, binary, graph]) {
       const graded = pool.map(p => p === completed ? finish(p) : p)
-      expect(orderedPending(dailyPlan(graded, [], day, { ...rules, mixPolicy: 'new-first' })))
+      expect(orderedPending(dailyPlan(graded, day, { ...rules, mixPolicy: 'new-first' })))
         .toEqual(orderedPending(plan).filter(p => p !== completed))
     }
-    expect(dailyPlan(pool, [], day, { ...rules, reviewLimit: 0, newLimit: 0 })).toMatchObject({ due: [], fresh: [] })
+    expect(dailyPlan(pool, day, { ...rules, reviewLimit: 0, newLimit: 0 })).toMatchObject({ due: [], fresh: [] })
   })
 
-  it('keeps daily limits across scopes and expires the manual queue', () => {
-    const added = [{ id: outside.id, on: day }]
-    const result = dailyPlan([...pool, shared], added, day, rules)
-    expect(result).toMatchObject({ manual: [outside], fresh: [shared] })
-    expect(dailyPlan([...pool.map(p => p === outside ? finish(p) : p), shared], added, day, rules))
-      .toMatchObject({ done: [finish(outside)], manual: [], due: [oldest, repeat, binary], fresh: [shared] })
-    const across = dailyPlan([...pool, finish(shared)], [], day, { ...rules, practiceScope: 'neetcode250' })
+  it('keeps daily limits across scopes', () => {
+    const across = dailyPlan([...pool, finish(shared)], day, { ...rules, practiceScope: 'neetcode250' })
     expect(across.done).toEqual([finish(shared)])
-    expect(dailyPlan([...pool, finish(note('outside-new', 'Lists', '', []))], [], day, rules).fresh).toEqual([])
-    expect(dailyPlan(pool, added, '2026-11-28', rules).manual).toEqual([])
+    expect(dailyPlan([...pool, finish(note('outside-new', 'Lists', '', []))], day, rules).fresh).toEqual([])
   })
 
   it('counts a review towards pattern recency only after it is rated', () => {
     const freshPointer = note('new-pointer', 'Pointers')
     const library = [oldest, tree, freshPointer, newTree]
-    expect(dailyPlan(library, [], day, rules)).toMatchObject({ due: [oldest, tree], fresh: [freshPointer] })
-    expect(dailyPlan(library, [{ id: oldest.id, on: day }], day, rules).fresh).toEqual([freshPointer])
-    expect(dailyPlan([finish(oldest), tree, freshPointer, newTree], [], day, rules).fresh).toEqual([newTree])
+    expect(dailyPlan(library, day, rules)).toMatchObject({ due: [oldest, tree], fresh: [freshPointer] })
+    expect(dailyPlan([finish(oldest), tree, freshPointer, newTree], day, rules).fresh).toEqual([newTree])
   })
 
-  it('excludes a skipped pattern from coverage, keeps its slot empty and restores it on undo', () => {
-    const added = [{ id: graph.id, on: day }]
-    const plan = planQueue([...pool, shared], added, day, rules, [
-      { id: graph.id, on: day, kind: 'manual' }, { id: tree.id, on: day, kind: 'due' },
-    ])
-    expect(plan.plan).toMatchObject({ due: [oldest, repeat], fresh: [shared], manual: [] })
-    expect(planQueue([...pool, shared], added, day, rules, []).plan)
-      .toMatchObject({ due: [oldest, repeat, binary], fresh: [shared], manual: [graph] })
-    const skippedOldest = planQueue(pool, [], day, rules, [{ id: oldest.id, on: day, kind: 'due' }])
-    expect(skippedOldest.plan.due).toHaveLength(2)
-    expect(skippedOldest.plan.due).not.toContain(oldest)
+  it('excludes a skipped pattern from coverage, and keeps its slot empty', () => {
+    const skipped = dailyPlan([...pool, shared], day, rules, new Map([[graph.id, 'manual'], [tree.id, 'due']]))
+    expect(skipped).toMatchObject({ due: [oldest, repeat], fresh: [shared], manual: [] })
+    const skippedOldest = dailyPlan(pool, day, rules, new Map([[oldest.id, 'due']]))
+    expect(skippedOldest.due).toHaveLength(2)
+    expect(skippedOldest.due).not.toContain(oldest)
   })
 
   it('ignores sub-patterns for reviews, deduplicates new problems and fills from ungrouped notes', () => {
@@ -421,7 +346,7 @@ describe('scoped daily practice', () => {
     const other = note('other', 'A', '2026-10-01', ['Blind75'], 'two')
     const multi = { ...graph, patterns: ['G', 'H'] }
     const plain = note('plain', '')
-    const plan = dailyPlan([same, other, first, plain, multi], [], day, { ...rules, newLimit: 4 })
+    const plan = dailyPlan([same, other, first, plain, multi], day, { ...rules, newLimit: 4 })
     expect(plan).toMatchObject({ due: [first, same, other], fresh: [multi, plain] })
   })
 
@@ -429,9 +354,9 @@ describe('scoped daily practice', () => {
     const group = (parent: string, count: number) => Array.from({ length: count }, (_, i) => note(parent + i, parent))
     const fresh = [...group('Recent', 10), ...group('A', 10), ...group('B', 10), ...group('C', 10)]
     const history = note('history', 'Recent', '2026-11-25', [])
-    const picks = (pool: Problem[]) => dailyPlan([...pool, history], [], day, { ...rules, patternLimit: 3, newLimit: 20 }).fresh
+    const picks = (pool: Problem[]) => dailyPlan([...pool, history], day, { ...rules, patternLimit: 3, newLimit: 20 }).fresh
     expect(picks(fresh).map(p => p.patterns[0])).toEqual([...Array<string>(6).fill('A B C'), 'A B'].join(' ').split(' '))
-    const short = picks(fresh.filter(p => p.patterns[0] !== 'A' || p.id === 'custom:A0'))
+    const short = picks(fresh.filter(p => p.patterns[0] !== 'A' || p.title === 'A0'))
     expect(short).toHaveLength(20)
     expect(short.filter(p => p.patterns[0] === 'Recent')).toHaveLength(0)
   })
@@ -441,7 +366,7 @@ describe('scoped daily practice', () => {
     const bfs = tree('bfs', 'BFS'), dfs = tree('dfs', 'DFS'), second = tree('dfs2', 'DFS')
     const multi = { ...tree('multi', 'DFS'), goals: [...dfs.goals, ...bfs.goals] }
     const outside = [note('graph-dfs', 'Graph', '2026-11-25', [], 'DFS'), note('tree-bfs', 'Tree', '2026-10-01', [], 'BFS')]
-    const picks = (pool: Problem[]) => dailyPlan([...pool, ...outside], [], day, { ...rules, patternLimit: 1, newLimit: 5 }).fresh
+    const picks = (pool: Problem[]) => dailyPlan([...pool, ...outside], day, { ...rules, patternLimit: 1, newLimit: 5 }).fresh
     expect(picks([bfs, dfs, second])).toEqual([dfs, bfs, second])
     expect(picks([multi, bfs, second])).toEqual([multi, second, bfs])
     expect(picks([tree('no-sub', '')])).toHaveLength(1)
@@ -452,22 +377,22 @@ describe('scoped daily practice', () => {
     const tree = note('one-tree', 'Tree'), other = note('other-tree', 'Tree')
     const pool = [shared, tree, other, note('heap', 'Heap')]
     const limited = { ...rules, patternLimit: 1, newLimit: 5 }
-    expect(dailyPlan(pool, [], day, limited).fresh).toEqual([tree, other])
-    expect(dailyPlan([finish(tree), ...pool.filter(p => p !== tree)], [], day, limited, new Map(), 'replan', new Set([tree.id])).fresh).toEqual([other])
-    expect(dailyPlan(pool, [], day, limited, new Map([[tree.id, 'fresh']]), 'replan').fresh).toEqual([other])
-    expect(dailyPlan([shared], [], day, { ...limited, patternLimit: 2 }).fresh).toEqual([shared])
+    expect(dailyPlan(pool, day, limited).fresh).toEqual([tree, other])
+    expect(dailyPlan([finish(tree), ...pool.filter(p => p !== tree)], day, limited, new Map(), 'replan', new Set([tree.id])).fresh).toEqual([other])
+    expect(dailyPlan(pool, day, limited, new Map([[tree.id, 'fresh']]), 'replan').fresh).toEqual([other])
+    expect(dailyPlan([shared], day, { ...limited, patternLimit: 2 }).fresh).toEqual([shared])
   })
 
   it('selects the oldest feasible companion and credits all scoped labels of a shared problem', () => {
     const a = note('a', 'A'), b = note('b', 'B'), c = note('c', 'C')
     const ab = { ...note('ab', 'A'), patterns: ['A', 'B'] }, ac = { ...note('ac', 'A'), patterns: ['A', 'C'] }
     const limits = { ...rules, newLimit: 2, patternLimit: 2 }
-    expect(dailyPlan([ab, ac, c, note('old-b', 'B', '2026-10-01')], [], day, limits).fresh).toEqual([ac, c])
+    expect(dailyPlan([ab, ac, c, note('old-b', 'B', '2026-10-01')], day, limits).fresh).toEqual([ac, c])
     const bx = { ...b, goals: [{ pattern: 'B', name: 'X' }] }
     const by = note('by', 'B', '', ['Blind75'], 'Y')
     const shared = { ...ab, goals: [{ pattern: 'A', name: 'X' }, ...bx.goals] }
-    expect(dailyPlan([shared, bx, by], [], day, limits).fresh).toEqual([shared, by])
-    expect(dailyPlan([finish(a), finish(b), ab], [], day, { ...limits, newLimit: 3, patternLimit: 1 }, new Map(), 'replan', new Set([a.id, b.id])).fresh).toEqual([])
+    expect(dailyPlan([shared, bx, by], day, limits).fresh).toEqual([shared, by])
+    expect(dailyPlan([finish(a), finish(b), ab], day, { ...limits, newLimit: 3, patternLimit: 1 }, new Map(), 'replan', new Set([a.id, b.id])).fresh).toEqual([])
   })
 
   it('keeps room for the oldest feasible groups when a parent has multiple possible companions', () => {
@@ -475,7 +400,7 @@ describe('scoped daily practice', () => {
     const ac = shared('ac', ['A', 'C']), ad = shared('ad', ['A', 'D'])
     const bd = [1, 2, 3].map(i => shared('bd' + i, ['B', 'D']))
     const history = ['A', 'B', 'C', 'D'].map((key, i) => note('h' + key, key, '2026-11-0' + (i + 1)))
-    const picks = dailyPlan([ac, ad, ...bd, ...history], [], day, { ...rules, newLimit: 4, patternLimit: 3 }).fresh
+    const picks = dailyPlan([ac, ad, ...bd, ...history], day, { ...rules, newLimit: 4, patternLimit: 3 }).fresh
     expect(picks).toEqual([ad, ...bd])
   })
 
@@ -488,7 +413,7 @@ describe('scoped daily practice', () => {
         pool.push(note('h' + companion, companion, '2026-11-01'))
       }
     }
-    const picks = dailyPlan(pool, [], day, { ...rules, newLimit: 30, patternLimit: 59 }).fresh
+    const picks = dailyPlan(pool, day, { ...rules, newLimit: 30, patternLimit: 59 }).fresh
     expect(picks.length).toBeGreaterThanOrEqual(29)
     expect(new Set(picks.flatMap(p => p.patterns)).size).toBeLessThanOrEqual(59)
   })
@@ -500,7 +425,7 @@ describe('scoped daily practice', () => {
       pool.push({ ...note('p' + companion, 'A' + i), patterns: ['A' + i, companion] })
       pool.push(note('h' + companion, companion, side === 'R' ? '2026-11-01' : '2026-11-02'))
     }
-    const picks = (notes: Problem[]) => dailyPlan(notes, [], day, { ...rules, newLimit: 20, patternLimit: 16 }).fresh
+    const picks = (notes: Problem[]) => dailyPlan(notes, day, { ...rules, newLimit: 20, patternLimit: 16 }).fresh
     const impossible = { ...note('impossible', ''), patterns: Array.from({ length: 17 }, (_, i) => 'X' + i) }
     expect(picks([...pool, impossible])).toEqual(picks(pool))
   })
@@ -508,7 +433,7 @@ describe('scoped daily practice', () => {
   it('balances the full day on replan even when the pattern limit is unlimited', () => {
     const completed = [1, 2, 3].map(i => finish(note('done' + i, 'A')))
     const more = ['A', 'B'].flatMap(key => [1, 2, 3].map(i => note(key + i, key)))
-    const picks = dailyPlan([...completed, ...more], [], day, { ...rules, newLimit: 6 }, new Map(), 'replan', new Set(completed.map(p => p.id))).fresh
+    const picks = dailyPlan([...completed, ...more], day, { ...rules, newLimit: 6 }, new Map(), 'replan', new Set(completed.map(p => p.id))).fresh
     expect(picks.map(p => p.patterns[0])).toEqual(['B', 'B', 'B'])
   })
 
@@ -518,16 +443,16 @@ describe('scoped daily practice', () => {
     const oldHistory = note('old-tree', 'Trees', '2026-07-01')
     const outsideTree = note('outside-tree', 'Trees', day, ['NeetCode250'])
     const never = note('never', 'Stacks'), nextGraph = note('next-graph', 'Graphs')
-    const result = dailyPlan([nextGraph, newTree, never, oldHistory, recent, outsideTree], [], next, { ...rules, reviewLimit: 0, newLimit: 3 })
+    const result = dailyPlan([nextGraph, newTree, never, oldHistory, recent, outsideTree], next, { ...rules, reviewLimit: 0, newLimit: 3 })
     expect(result.fresh).toEqual([never, nextGraph, newTree])
   })
 })
 
 it('keeps the chosen queue order across review, new and manual rows while the daily plan changes', () => {
-  const due = problem('custom:due'), fresh = problem('custom:new'), done = problem('custom:done'), manual = problem('custom:manual')
+  const due = problem('due'), fresh = problem('new'), done = problem('done'), manual = problem('manual')
   const plan = { due: [due], fresh: [fresh], manual: [manual], done: [done] }
   expect(orderedPending(plan)).toEqual([due, fresh, manual])
-  expect(orderedPending(plan, [done.id, fresh.id, fresh.id, 'missing', due.id])).toEqual([fresh, due, manual])
+  expect(orderedPending({ ...plan, automaticOrder: [done.id, fresh.id, fresh.id, 'missing', due.id] })).toEqual([fresh, due, manual])
   expect(plan.due).toEqual([due])
 })
 
@@ -535,9 +460,9 @@ describe('the library', () => {
   const sets = (id: string, title: string, extra: Partial<Problem> = {}, history = '') => problem(id, history, { title, ...extra })
   const a = sets('leetcode:15', '3Sum', { number: 15, difficulty: 'Medium', patterns: ['Two Pointers'], companies: ['Meta'],
     goals: [{ pattern: 'Two Pointers', name: 'Opposing scans' }], problemSets: ['Blind75', 'NeetCode150'] }, rated('2026-11-01', 'again'))
-  const b = sets('fastprep:x', 'Alpha', { source: 'fastprep', companies: ['Meta'] })
+  const b = sets('leetcode:9091', 'Alpha', { companies: ['Meta'] })
   const c = sets('leetcode:2', 'Add Two Numbers', { number: 2, problemSets: ['NeetCode250'] }, rated('2026-10-01', 'good'))
-  const d = sets('fastprep:y', 'Beta', { source: 'fastprep', companies: ['Uber'] })
+  const d = sets('leetcode:9092', 'Beta', { companies: ['Uber'] })
   const all = [a, b, c, d]
   const ids = (list: Parameters<typeof libraryRows>[1], filters: object = {}) => libraryRows(all, list, { ...noLibraryFilters(), ...filters }).map(item => item.id)
 
@@ -551,23 +476,21 @@ describe('the library', () => {
     [' \t ', true],
   ] as const)('searches for every word in %j across the same problem', (search, matches) => {
     const twoSum = sets('leetcode:1', 'Two Sum', { number: 1, companies: ['Meta'] })
-    expect(libraryRows([twoSum], 'all', { ...noLibraryFilters(), search })).toEqual(matches ? [twoSum] : [])
+    expect(libraryRows([twoSum], 'leetcode', { ...noLibraryFilters(), search })).toEqual(matches ? [twoSum] : [])
   })
 
   it('lists the problems never practiced first, then the ones practiced longest ago', () => {
-    expect(ids('all')).toEqual(['fastprep:x', 'fastprep:y', 'leetcode:2', 'leetcode:15'])
-    expect(ids('leetcode')).toEqual(['leetcode:2', 'leetcode:15'])
+    expect(ids('leetcode')).toEqual(['leetcode:9091', 'leetcode:9092', 'leetcode:2', 'leetcode:15'])
     expect([ids('blind75'), ids('neetcode150'), ids('neetcode250')]).toEqual([['leetcode:15'], ['leetcode:15'], ['leetcode:2']])
-    expect(inList(b, 'leetcode')).toBe(false)
+    expect(inList(b, 'leetcode')).toBe(true)
   })
 
-  it('searches number, title, source and company and filters by every field', () => {
-    expect(ids('all', { search: '15' })).toEqual(['leetcode:15'])
-    expect(ids('all', { search: 'fastprep' })).toEqual(['fastprep:x', 'fastprep:y'])
-    expect(ids('all', { search: 'meta' })).toEqual(['fastprep:x', 'leetcode:2', 'leetcode:15'])
-    expect(ids('all', { difficulty: 'Medium' })).toEqual(['leetcode:15'])
-    expect(ids('all', { pattern: 'Two Pointers', subpattern: 'Opposing scans' })).toEqual(['leetcode:15'])
-    expect(ids('all', { pattern: 'Two Pointers', subpattern: 'Other' })).toEqual([])
-    expect(ids('all', { company: 'Meta' })).toEqual(['fastprep:x', 'leetcode:2', 'leetcode:15'])
+  it('searches number, title and company and filters by every field', () => {
+    expect(ids('leetcode', { search: '15' })).toEqual(['leetcode:15'])
+    expect(ids('leetcode', { search: 'meta' })).toEqual(['leetcode:9091', 'leetcode:2', 'leetcode:15'])
+    expect(ids('leetcode', { difficulty: 'Medium' })).toEqual(['leetcode:15'])
+    expect(ids('leetcode', { pattern: 'Two Pointers', subpattern: 'Opposing scans' })).toEqual(['leetcode:15'])
+    expect(ids('leetcode', { pattern: 'Two Pointers', subpattern: 'Other' })).toEqual([])
+    expect(ids('leetcode', { company: 'Meta' })).toEqual(['leetcode:9091', 'leetcode:2', 'leetcode:15'])
   })
 })

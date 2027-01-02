@@ -1,12 +1,11 @@
-import { catalogs } from '../import-library'
+import { builtInProblems } from '../import-library'
 import { inList, LISTS } from '../problem-lists'
-import type { Track } from '../model'
 import { BookOpenCheck, Check, CircleCheck, Plus } from 'lucide-react'
 import { Button, Progress } from './controls'
 import type { Translate } from '../strings'
 
-export function QueueHeading({ t, pending, done, skipped, queueId, ml }: {
-  t: Translate; pending: number; done: number; skipped: number; queueId: string; ml?: { done: number; total: number }
+export function QueueHeading({ t, pending, done, skipped, queueId }: {
+  t: Translate; pending: number; done: number; skipped: number; queueId: string
 }) {
   const total = done + pending + skipped
   return <>
@@ -15,33 +14,27 @@ export function QueueHeading({ t, pending, done, skipped, queueId, ml }: {
       <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done} / {total}{skipped > 0 && t(' · Skipped ' + skipped, ' · 已跳过 ' + skipped)}</span>
     </div>
     <Progress value={total ? done * 100 / total : 0} aria-label={t('Daily progress', '今日进度')} aria-valuetext={t(done + ' of ' + total + ' done', '已完成 ' + done + ' / ' + total)}/>
-    {ml && ml.total > 0 && ml.total < total && <div className="cp-track-progress">
-      <span>DSA <strong>{done - ml.done} / {total - ml.total}</strong></span>
-      <span>ML <strong>{ml.done} / {ml.total}</strong></span>
-    </div>}
   </>
 }
 
-export function StarterLibrary({ t, folder, add, settings }: { t: Translate; folder: string; add: (track: Track) => void; settings: () => void }) {
-  const count = (key: 'core' | 'hot' | 'design') => catalogs.algorithm.filter(p => inList({ ...p, track: 'algorithm' }, key)).length
+export function StarterLibrary({ t, folder, add, settings }: { t: Translate; folder: string; add: () => void; settings: () => void }) {
+  const count = (key: 'core' | 'hot' | 'design') => builtInProblems.filter(p => inList(p, key)).length
   return <>
     <dl className="cp-starter-lists">
       <div><dt><a href="https://www.techinterviewhandbook.org/best-practice-questions/" target="_blank" rel="noopener noreferrer">Blind 75</a></dt><dd>Yangshun Tay</dd></div>
       {[150, 250].map(size => <div key={size}><dt><a href={'https://neetcode.io/practice/practice/neetcode' + size} target="_blank" rel="noopener noreferrer">NeetCode {size}</a></dt><dd>NeetCode</dd></div>)}
-      <div><dt>{LISTS.leetcode} · {catalogs.algorithm.length}</dt><dd>{LISTS.lc75} · {LISTS.hot100} · {LISTS.top150}</dd></div>
+      <div><dt>{LISTS.leetcode} · {builtInProblems.length}</dt><dd>{LISTS.lc75} · {LISTS.hot100} · {LISTS.top150}</dd></div>
       <div><dt>{LISTS.core} · {count('core')}</dt><dd>{LISTS.hot} · {count('hot')}</dd></div>
       <div><dt>{LISTS.design} · {count('design')}</dt><dd>LeetCode</dd></div>
-      <div><dt><a href="https://www.deep-ml.com/problems" target="_blank" rel="noopener noreferrer">{LISTS.mlCore30} · {LISTS.mlCoding60} · {LISTS.llmCoding20}</a></dt><dd>Deep-ML</dd></div>
     </dl>
     <p className="cp-starter-folder">{t('Problem folder', '题库目录')}<code>{folder}</code></p>
-    <div className="cp-toolbar"><Button variant="default" onClick={() => add('algorithm')}><Plus/>{t(`Import ${catalogs.algorithm.length} algorithms`, `导入 ${catalogs.algorithm.length} 道算法题`)}</Button>
-      <Button onClick={() => add('ml')}><Plus/>{t(`Import ${catalogs.ml.length} ML problems`, `导入 ${catalogs.ml.length} 道 ML 题`)}</Button>
+    <div className="cp-toolbar"><Button variant="default" onClick={add}><Plus/>{t(`Import ${builtInProblems.length} algorithms`, `导入 ${builtInProblems.length} 道算法题`)}</Button>
       <Button onClick={settings}>{t('Choose problem folder', '选择题库目录')}</Button></div>
   </>
 }
 
 export function SessionEnd({ t, done, skipped, pick, emptyLibrary, folder, add, settings }: {
-  t: Translate; done: number; skipped: number; emptyLibrary: boolean; folder: string; add: (track: Track) => void; settings: () => void; pick: () => void
+  t: Translate; done: number; skipped: number; emptyLibrary: boolean; folder: string; add: () => void; settings: () => void; pick: () => void
 }) {
   if (emptyLibrary) return <section className="cp-session-end">
     <BookOpenCheck aria-hidden="true"/><h2>{t('Your problem library is empty', '题库里还没有题目')}</h2>

@@ -69,23 +69,9 @@ assert.equal(interview.filter(row => row.companies.length >= 5 || row.lists.leng
 for (const [set, size] of Object.entries({ LeetCode75: 75, TopInterview150: 150, Hot100: 100, NeetCode250: 250 }))
   assert.equal(interview.filter(row => row.lists.includes(set)).length, size)
 
-const ml = read('catalog/deep-ml.json')
-const mlLists = { MLCore30: 30, MLCoding60: 60, LLMCoding20: 20 }
-assert.equal(ml.length, 75)
-assert.equal(new Set(ml.map(p => p.number)).size, 75)
-for (const p of ml) {
-  assert.ok(Number.isSafeInteger(p.number) && p.number > 0)
-  assert.ok(['Easy', 'Medium', 'Hard'].includes(p.difficulty))
-  for (const label of [p.title, p.pattern, p.subpattern]) assert.ok(typeof label === 'string' && label.trim())
-  assert.ok(p.sets.length && p.sets.every(s => Object.hasOwn(mlLists, s)))
-  assert.equal(new Set(p.sets).size, p.sets.length)
-  if (p.sets.includes('MLCore30')) assert.ok(p.sets.includes('MLCoding60'))
-}
-for (const [name, count] of Object.entries(mlLists)) assert.equal(ml.filter(p => p.sets.includes(name)).length, count, name)
-
 const manifest = read('manifest.json')
 const pkg = read('package.json')
 const lock = read('package-lock.json')
 for (const version of [pkg.version, lock.version, lock.packages[''].version]) assert.equal(version, manifest.version)
 assert.equal(read('versions.json')[manifest.version], manifest.minAppVersion)
-console.log('Verified 607 algorithm (40 Design) and 75 ML problems, list memberships and release versions.')
+console.log('Verified 607 algorithm problems (40 Design), list memberships and release versions.')

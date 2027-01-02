@@ -3,11 +3,11 @@ import { Select } from '@base-ui/react/select'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'lucide-react'
 import { companiesFor, heat, interviewEntry, studyGrouping } from '../interview'
 import { InterviewProgress } from './interview-progress'
-import { catalogs } from '../import-library'
-import { DSA_LIST_KEYS, isBuiltInSet, ML_SCOPES, scopeLabel, setLabel } from '../problem-lists'
+import { builtInProblems } from '../import-library'
+import { inList, LIST_KEYS, isBuiltInSet, LISTS, setLabel } from '../problem-lists'
 import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
-import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem, type Track } from '../model'
+import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
 import { filterMembers, libraryMembers, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
 import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
 import { AddProblemModal } from '../add'
@@ -16,7 +16,7 @@ import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigge
 import { SubpatternPills } from './subpattern-pills'
 import { ShadowReport } from './shadow-report'
 
-export type PracticeTab = 'practice' | 'dsa' | 'ml' | 'activity'
+export type PracticeTab = 'practice' | 'leetcode' | 'activity'
 export function PracticeTabs({ plugin, desk, tab, change }: {
   plugin: CodingPlugin; desk: HTMLElement; tab: PracticeTab; change: (tab: PracticeTab) => void
 }) {
@@ -27,14 +27,12 @@ export function PracticeTabs({ plugin, desk, tab, change }: {
   return <Tabs className="cp-shell" value={tab} onValueChange={v => change(v as PracticeTab)}>
     <div className="cp-navigation"><TabsList aria-label={t('Practice navigation', '练习导航')}>
       <TabsTrigger value="practice">{t('Practice', '练习')}</TabsTrigger>
-      <TabsTrigger value="dsa">DSA</TabsTrigger>
-      <TabsTrigger value="ml">ML</TabsTrigger>
+      <TabsTrigger value="leetcode">LeetCode</TabsTrigger>
       <TabsTrigger value="activity">{t('Activity', '活动')}</TabsTrigger>
     </TabsList></div>
     {!plugin.ready && <p className="cp-empty" role="status">{t('Reading problem notes…','正在读取题目笔记…')}</p>}
     <TabsContent keepMounted value="practice" className="cp-tab-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
-    <LibraryPanel plugin={plugin} track="algorithm" value="dsa" active={tab === 'dsa'}/>
-    <LibraryPanel plugin={plugin} track="ml" value="ml" active={tab === 'ml'}/>
+    <LibraryPanel plugin={plugin} active={tab === 'leetcode'}/>
     <TabsContent keepMounted value="activity" className="cp-tab-panel">{plugin.ready && (tab === 'activity') && <ActivityPage plugin={plugin} picked={activityDate} pick={setActivityDate}/>}</TabsContent>
   </Tabs>
 }
@@ -69,28 +67,21 @@ function SubpatternFilter({ label, pattern, value, names, change }: {
   </Select.Root>
 }
 
-const trackLists: Record<Track, List[]> = {
-  algorithm: ['algorithm', ...DSA_LIST_KEYS],
-  ml: ['ml', ...ML_SCOPES.slice(1)],
-}
-
-function LibraryPanel({ plugin, track, value, active }: {
-  plugin: CodingPlugin; track: Track; value: PracticeTab; active: boolean
+function LibraryPanel({ plugin, active }: {
+  plugin: CodingPlugin; active: boolean
 }) {
-  const [list, selectList] = useState<List>()
   const [visited, setVisited] = useState(false)
   useEffect(() => { if (active) setVisited(true) }, [active])
-  return <TabsContent keepMounted value={value} className="cp-tab-panel cp-library-panel">
-    {plugin.ready && (active || visited) && <Library plugin={plugin} track={track} list={list} selectList={selectList}/>}
+  return <TabsContent keepMounted value="leetcode" className="cp-tab-panel cp-library-panel">
+    {plugin.ready && (active || visited) && <Library plugin={plugin}/>}
   </TabsContent>
 }
 
 const libraryPageSize = 50
 const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b))
 
-function Library({ plugin, track, list: selected, selectList }: {
-  plugin: CodingPlugin; track: Track; list?: List; selectList: (list: List) => void
-}) {
+function Library({ plugin }: { plugin: CodingPlugin }) {
+  const [list, selectList] = useState<List>('leetcode')
   const { t } = plugin
   const [filters, setFilters] = useState(noLibraryFilters)
   const [set, chooseSet] = useState('')
@@ -99,11 +90,8 @@ function Library({ plugin, track, list: selected, selectList }: {
   const [facetsOpen, setFacetsOpen] = useState(false)
   const [sort, setSort] = useState<LibrarySort>()
   const problems = plugin.problems()
-  const lists = trackLists[track]
-  const visibleLists = track === 'algorithm' ? DSA_LIST_KEYS : lists
-  const pools = useMemo(() => Object.fromEntries(lists.map(key => [key, libraryMembers(problems, key)])), [lists, problems])
-  const list = selected ?? (track === 'algorithm' && pools.leetcode.length ? 'leetcode' : track)
-  const showAllDsa = track === 'algorithm' && pools.algorithm.length > pools.leetcode.length
+  const counts = useMemo(() => new Map(LIST_KEYS.map(key =>
+    [key, problems.filter(p => inList(p, key)).length])), [problems])
   const columns = [
     ['problem', t('Problem', '题目')], ['pattern', 'Pattern'], ['subpattern', 'Sub-pattern'],
     ['difficulty', t('Difficulty', '难度')], ['lastPracticed', t('Last practiced', '上次练习')],
@@ -119,12 +107,11 @@ function Library({ plugin, track, list: selected, selectList }: {
     if (offset < 0) panel.scrollTop += offset
   }, [list, set, filters, scope, sort])
   const { day, unavailable } = plugin.today()
-  const heading = track === 'ml' ? t('ML library', 'ML 题库') : t('DSA library', 'DSA 题库')
-  const label = (key: List) => scopeLabel(key, t, track)
+  const heading = t('LeetCode library', 'LeetCode 题库')
   const { pattern: studyPattern, skill: studySkill } = studyGrouping(list)
   const ids = useMemo(() => new Set(problems.map(p => p.id)), [problems])
-  const missing = catalogs[track].some(p => !ids.has(p.id))
-  const pool = pools[list]
+  const missing = builtInProblems.some(p => !ids.has(p.id))
+  const pool = useMemo(() => libraryMembers(problems, list), [problems, list])
   const sets = useMemo(() => unique(pool.flatMap(p => p.problemSets)), [pool])
   const members = useMemo(() => set ? pool.filter(p => p.problemSets.includes(set)) : pool, [set, pool])
   const practiced = members.filter(p => p.attempts.length > 0).length
@@ -185,7 +172,8 @@ function Library({ plugin, track, list: selected, selectList }: {
     setFilters(noLibraryFilters()); chooseSet(''); chooseScope(''); setLimit(libraryPageSize)
   }
   function switchPool(key: List, subset = '') {
-    const next = subset ? pools[key].filter(p => p.problemSets.includes(subset)) : pools[key]
+    const target = key === list ? pool : libraryMembers(problems, key)
+    const next = subset ? target.filter(p => p.problemSets.includes(subset)) : target
     setFilters(previous => {
       const pattern = next.some(p => p.patterns.includes(previous.pattern)) ? previous.pattern : ''
       const subpattern = pattern && next.some(p => p.goals.some(g => g.pattern === pattern && g.name === previous.subpattern)) ? previous.subpattern : ''
@@ -208,33 +196,29 @@ function Library({ plugin, track, list: selected, selectList }: {
     <header>
       <div className="cp-page-heading"><h2>{heading}</h2>
         <div className="cp-library-toolbar">
-          {showAllDsa && <Button variant="ghost" aria-pressed={list === 'algorithm'} onClick={() => switchPool('algorithm')}>
-            {label('algorithm')} · {pools.algorithm.length}
-          </Button>}
           <Button variant="default" onClick={() => new AddProblemModal(plugin).open()}><Plus/>{t('Add problem', '新增题目')}</Button>
         </div>
       </div>
       <section className="cp-library-summary">
         <div className="cp-library-toolbar">
           <div className="cp-list-switch" role="group" aria-label={t('Study list', '题单范围')}>
-            {visibleLists.map(key =>
+            {LIST_KEYS.map(key =>
               <Button key={key} variant="ghost" aria-pressed={list === key} onClick={() => switchPool(key)}>
-                {label(key)}{key === track && <span className="cp-count">{pools[key].length}</span>}
+                {LISTS[key]}
               </Button>)}
           </div>
           <select className="cp-compact-pool" aria-label={t('Study list', '题单范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
-            {list === 'algorithm' && <option disabled value="algorithm">{label('algorithm')}</option>}
-            {visibleLists.map(key => <option key={key} value={key}>{label(key)} · {pools[key].length}</option>)}
+            {LIST_KEYS.map(key => <option key={key} value={key}>{LISTS[key]} · {counts.get(key)}</option>)}
           </select>
-          {track === 'algorithm' && <Button variant="ghost" aria-pressed={sort?.column === 'heat'}
+          <Button variant="ghost" aria-pressed={sort?.column === 'heat'}
             onClick={() => setSort(sort?.column === 'heat' ? undefined : { column: 'heat', direction: 'descending' })}>
-            <ArrowDown size={14}/>{t('Most companies first', '按公司数降序')}</Button>}
-          {missing && <Button onClick={() => plugin.run(() => plugin.importBuiltIn(track))}>
-            <Plus/>{track === 'ml' ? t(`Import ${catalogs.ml.length} ML problems`, `导入 ${catalogs.ml.length} 道 ML 题`) : t(`Import ${catalogs.algorithm.length} algorithms`, `导入 ${catalogs.algorithm.length} 道算法题`)}
+            <ArrowDown size={14}/>{t('Most companies first', '按公司数降序')}</Button>
+          {missing && <Button onClick={() => plugin.run(() => plugin.importBuiltIn())}>
+            <Plus/>{t(`Import ${builtInProblems.length} algorithms`, `导入 ${builtInProblems.length} 道算法题`)}
           </Button>}
         </div>
         <div className="cp-library-progress">
-          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set ? setLabel(set, t) : label(list))}</strong>
+          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set ? setLabel(set, t) : LISTS[list])}</strong>
             <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span></div>
           <Progress value={coverage} aria-label={t('Library coverage', '题库练习覆盖率')} aria-valuetext={practiced + ' / ' + members.length}/>
           <small>{t('Practiced', '已练')} {practiced} · {t('Not practiced', '未练')} {members.length - practiced}</small>
@@ -306,7 +290,7 @@ function Library({ plugin, track, list: selected, selectList }: {
         const rect = e.currentTarget.cells[0].getBoundingClientRect()
         showQueueMenu(p, e.currentTarget, rect.left + 12, rect.bottom)
       }}>
-      <td><NoteLink plugin={plugin} problem={p}/>{track === 'algorithm' && interviewEntry(p) &&
+      <td><NoteLink plugin={plugin} problem={p}/>{interviewEntry(p) &&
         <div className="cp-muted" title={studyPattern(p) + ' · ' + studySkill(p)}>{t('Companies', '公司数')} · {heat(p)}{!p.subpatterns.includes(studySkill(p)) && ' · ' + studySkill(p)}</div>}<details className="cp-row-details">
         <summary>{t('Details','详情')}</summary>
         <div className="cp-row-difficulty">{t('Difficulty','难度')} · <DifficultyBadge difficulty={p.difficulty}/></div>
@@ -320,9 +304,9 @@ function Library({ plugin, track, list: selected, selectList }: {
       <td>{lastPracticed(p) || t('New', '未练')}</td><td className="cp-row-action">{rowAction(p)}</td>
     </tr>)}</tbody></table>
     </div> : <div className="cp-empty">
-      {!pools[track].length ? <>{t('Import problems above or add a link to start.', '可在上方导入题单或按链接新增题目。')}
+      {!problems.length ? <>{t('Import problems above or add a link to start.', '可在上方导入题单或按链接新增题目。')}
         <Button onClick={() => plugin.openSettings()}>{t('Problem folder', '题库目录')} · {plugin.folder}</Button></>
-        : !pool.length ? <>{label(list)} · {t('0 members', '0 道题')} <Button onClick={() => { resetFilters(); switchPool(track) }}>{t('View all ', '查看全部 ') + pools[track].length}</Button></>
+        : !pool.length ? <>{LISTS[list]} · {t('0 members', '0 道题')} <Button onClick={() => { resetFilters(); switchPool('leetcode') }}>{t('View all ', '查看全部 ') + problems.length}</Button></>
         : <>{t('No matching problems', '没有匹配的题目')} <Button onClick={resetFilters}>{t('Clear filters','清除筛选')}</Button></>}
     </div>}
   </section>

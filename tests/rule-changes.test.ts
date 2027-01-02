@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { App, PluginManifest, WorkspaceLeaf } from 'obsidian'
 import CodingPlugin from '../src/main'
-import { defaultSettings, legacyFolder, queueRules } from '../src/config'
+import { defaultSettings, queueRules } from '../src/config'
 import { parseProblem, type Limits } from '../src/model'
 import { PracticeView } from '../src/practice-view'
 
@@ -37,10 +37,9 @@ async function load(date = day, data: Record<string, unknown> = {}, folders: str
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('uses the generic folder in a new vault and preserves legacy or explicit destinations', async () => {
+it('uses the generic folder in a new vault and preserves explicit destinations', async () => {
   expect((await load()).plugin.folder).toBe('Coding/Problems')
-  expect((await load(day, {}, [legacyFolder])).plugin.folder).toBe(legacyFolder)
-  expect((await load(day, { settings: { folder: 'Custom' } }, [legacyFolder])).plugin.folder).toBe('Custom')
+  expect((await load(day, { settings: { folder: 'Custom' } })).plugin.folder).toBe('Custom')
 })
 
 it('clears only pending rows and permits a fresh manual selection after reopening', async () => {
@@ -108,14 +107,12 @@ describe('requesting extra practice', () => {
 })
 
 describe('saving daily rules', () => {
-  it('migrates the skill toggle and saves the two mode choices without replanning', async () => {
+  it('saves the two mode choices without replanning', async () => {
     const { plugin, data } = await load(day, {
-      settings: { studyMode: 'first-pass', rotateSkills: true },
-      scheduledRules: { from: tomorrow, rules: { studyMode: 'first-pass', rotateSkills: false } },
+      settings: { studyMode: 'first-pass' },
     })
     expect(plugin.config.firstPassSkillStrategy).toBe('least-recent')
     expect(plugin.config.sprintSkillStrategy).toBe('heat')
-    expect(plugin.scheduledRules?.rules.firstPassSkillStrategy).toBe('heat')
     const before = plugin.pending()
     const next = { ...queueRules(plugin.config), firstPassSkillStrategy: 'heat-band' as const,
       sprintSkillStrategy: 'least-recent' as const }
@@ -123,25 +120,8 @@ describe('saving daily rules', () => {
     const reopened = (await load(day, data())).plugin
     expect(queueRules(reopened.config)).toEqual(next)
     expect(reopened.pending()).toEqual(before)
-    expect(data().settings).not.toHaveProperty('rotateSkills')
     const invalid = await load(day, { settings: { firstPassSkillStrategy: 'other', sprintSkillStrategy: null } })
     expect(queueRules(invalid.plugin.config)).toEqual(queueRules(defaultSettings))
-  })
-
-  it('upgrades active and pending legacy rules and preserves a saved random order across restart', async () => {
-    const legacy = { selectionMode: 'pattern', newPolicy: 'difficulty', reviewPolicy: 'weakest', reviewsPerNew: 4 }
-    const { plugin, data } = await load(day, {
-      settings: { ...legacy, newLimit: 3, mixPolicy: 'interleave' },
-      scheduledRules: { from: tomorrow, rules: { ...legacy, ...rules } },
-    })
-    expect(queueRules(plugin.config)).toEqual({ ...queueRules(defaultSettings), newLimit: 3, mixPolicy: 'interleave' })
-    expect(plugin.scheduledRules).toEqual({ from: tomorrow, rules })
-    const random = { ...queueRules(plugin.config), mixPolicy: 'random' as const }
-    const initial = plugin.pending()
-    expect(await plugin.saveRules(random, day)).toBe(true)
-    const ordered = plugin.pending()
-    expect(ordered).toEqual(initial)
-    expect((await load(day, data())).plugin.pending()).toEqual(ordered)
   })
 
   it('puts specified problems first and preserves manual edits when new rules take effect', async () => {
@@ -158,26 +138,11 @@ describe('saving daily rules', () => {
     expect((await load(day, data())).plugin.pending()).toEqual(expected)
   })
 
-  it('keeps the current queue and order through a same-day restart and activates after midnight or a later cold start', async () => {
-    const { plugin, data, advance } = await load(day, { scheduledRules: { from: tomorrow, rules } })
-    await plugin.moveToTop(problems[1].id)
-    const saved = data()
-    const restarted = await load(day, saved)
-    expect(restarted.plugin.pending()).toEqual([problems[1], problems[0]])
-    expect(restarted.plugin.scheduledRules).toEqual({ from: tomorrow, rules })
-    expect(plugin.config.practiceScope).toBe('all')
-    advance()
-    expect(plugin.pending()).toEqual([problems[2]])
-    expect(plugin.scheduledRules).toBeUndefined()
-    expect((await load('2026-12-01', saved)).plugin.pending()).toEqual([problems[2]])
-  })
-
-  it('supersedes a legacy schedule and applies saved rules to the next batch and day', async () => {
-    const { plugin, data, advance } = await load(day, { scheduledRules: { from: tomorrow, rules } })
+  it('applies saved rules to the next batch and day', async () => {
+    const { plugin, advance } = await load(day)
     const before = plugin.pending()
     const changed = { ...rules, newLimit: 2 }
     expect(await plugin.saveRules(changed, day)).toBe(true)
-    expect(data()).not.toHaveProperty('scheduledRules')
     expect(plugin.pending()).toEqual(before)
     expect(plugin.config.practiceScope).toBe('blind75')
     for (const p of before) await plugin.skipToday(p.id)
@@ -221,32 +186,19 @@ describe('saving daily rules', () => {
     const { plugin, advance } = await load()
     advance()
     expect(await plugin.saveRules(rules, day)).toBe(false)
-    expect(plugin.config.practiceScope).toBe('all')
+    expect(plugin.config.practiceScope).toBe('leetcode')
   })
 
-  it('keeps active rules, order and the previous schedule after a failed write and permits retry', async () => {
-    const { plugin } = await load(day, { scheduledRules: { from: tomorrow, rules } })
+  it('keeps active rules, and order after a failed write and permits retry', async () => {
+    const { plugin } = await load(day)
     await plugin.moveToTop(problems[1].id)
     const before = plugin.pending()
     vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
     await expect(plugin.saveRules(rules, day)).rejects.toThrow('disk full')
     expect(plugin.pending()).toEqual(before)
-    expect(plugin.config.practiceScope).toBe('all')
-    expect(plugin.scheduledRules?.from).toBe(tomorrow)
+    expect(plugin.config.practiceScope).toBe('leetcode')
     expect(await plugin.saveRules(rules, day)).toBe(true)
   })
-})
-
-it('recovers legacy manual order, skips and additions into a saved queue', async () => {
-  const first = problems[0], skipped = problems[1], added = problems[3]
-  const { plugin, data } = await load(day, {
-    order: { day, ids: [added.id, skipped.id, first.id] },
-    skips: [{ id: skipped.id, kind: 'fresh', on: day }],
-    added: [{ id: added.id, on: day }],
-  })
-  expect(plugin.pending()).toEqual([added, first])
-  await plugin.undoSkip(skipped.id, day, plugin.folder)
-  expect((await load(day, data())).plugin.pending()).toEqual([added, skipped, first])
 })
 
 it('retries an unsuccessful queue edit without losing positions or adding duplicates', async () => {
@@ -294,9 +246,10 @@ describe('resuming practice', () => {
     expect((await load(day, data())).plugin.resumeId()).toBe(problems[1].id)
   })
 
-  it('scopes legacy and new skips to their folders even when both contain the same problem', async () => {
-    const { plugin, data } = await load(day, { settings: { folder: 'A' }, skips: [{ id: problems[0].id, on: day, kind: 'fresh' }] })
+  it('scopes skips to their folders even when both contain the same problem', async () => {
+    const { plugin, data } = await load(day, { settings: { folder: 'A' } })
     const id = problems[0].id
+    await plugin.skipToday(id)
     expect(plugin.today().skipped).toEqual([problems[0]])
     plugin.config.folder = 'B'
     await plugin.settingsChanged(false, false)

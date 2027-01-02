@@ -84,7 +84,7 @@ export class PracticeView extends ItemView {
   private reason(p: Problem, plan: Today, day: string): Reason {
     const { t } = this.plugin
     if (awaitsFirstSchedule(p)) return { kind: 'awaiting', text: t('Awaiting first schedule', '待首次排期') }
-    if (p.track === 'algorithm' && this.plugin.config.studyMode === 'sprint' && plan.due.some(item => item.id === p.id))
+    if (this.plugin.config.studyMode === 'sprint' && plan.due.some(item => item.id === p.id))
       return { kind: 'review', text: t('Sprint', '冲刺') }
     if (plan.fresh.some(item => item.id === p.id) && p.attempts.some(a => a.scheduled))
       return { kind: 'review', text: t('New round', '本轮重练') }
@@ -125,8 +125,7 @@ export class PracticeView extends ItemView {
 
   override async setState(state: unknown, result: ViewStateResult) {
     if (state && typeof state === 'object' && 'tab' in state) {
-      if (state.tab === 'library') this.tab = 'dsa'
-      else if (state.tab === 'practice' || state.tab === 'dsa' || state.tab === 'ml' || state.tab === 'activity') this.tab = state.tab
+      if (state.tab === 'practice' || state.tab === 'leetcode' || state.tab === 'activity') this.tab = state.tab
     }
     await super.setState(state, result)
     if (this.list) this.render()
@@ -160,10 +159,6 @@ export class PracticeView extends ItemView {
     const { plan, skipped } = this.plugin.today()
     this.headerRoot?.render(createElement(QueueHeading, {
       t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
-      ml: {
-        done: plan.done.filter(p => p.track === 'ml').length,
-        total: [...plan.done, ...skipped, ...this.plugin.pending()].filter(p => p.track === 'ml').length,
-      },
       queueId: this.list.id,
     }))
   }
@@ -235,7 +230,7 @@ export class PracticeView extends ItemView {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
         pick: () => new QueuePicker(this.plugin).open(),
-        add: track => this.plugin.run(() => this.plugin.importBuiltIn(track)), settings: () => this.plugin.openSettings(),
+        add: () => this.plugin.run(() => this.plugin.importBuiltIn()), settings: () => this.plugin.openSettings(),
       }) : null
       this.detailRoot?.render(card)
     }
@@ -254,7 +249,7 @@ export class PracticeView extends ItemView {
     }
     const last = this.lastReceipt
     const label = last ? [t('Rated ', '已评 ') + displayTitle(last.problem), ratingLabel(last.rating, t),
-      showReviewInterval(last.problem.track, this.plugin.config.studyMode) && t('review in ' + last.days + 'd', last.days + ' 天后复习'),
+      showReviewInterval(this.plugin.config.studyMode) && t('review in ' + last.days + 'd', last.days + ' 天后复习'),
     ].filter(Boolean).join(' · ') : ''
     if (this.ratingStatus.textContent !== label) this.ratingStatus.setText(label)
   }

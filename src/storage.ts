@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml'
 import { canonical, yamlKey, type Fields, type Settings } from './config'
-import { formatLogEntry, legacyHistory, parseLog, parseProblem, review, type Problem, type Rating } from './model'
+import { formatLogEntry, parseLog, parseProblem, review, type Problem, type Rating } from './model'
 import { forecastBeforeRating } from './shadow'
 
 export function splitNote(text: string) {
@@ -40,11 +40,9 @@ export function nextReviewProperty(problem: Problem, properties: Record<string, 
 }
 
 export type NoteChange = { kind: 'rate'; day: string; time: string; rating: Rating } |
-  { kind: 'suspend'; value: boolean } | { kind: 'sync' } | { kind: 'migrate' }
+  { kind: 'suspend'; value: boolean } | { kind: 'sync' }
 
-/** Called inside Vault.process. Identity, history and derived fields come from the same current revision. The plugin
- *  writes only properties: a rating appends one practice_log entry, and the body is never changed. `migrate` copies the
- *  ratings an earlier version wrote under Practice History into practice_log, once, for a note without one. */
+/** Update only note properties inside Vault.process, keeping the Markdown body intact. */
 export function updateNote(text: string, path: string, expectedId: string, settings: Settings, change: NoteChange): string {
   const parts = splitNote(text)
   if (!parts) throw new Error('Invalid problem properties')
@@ -55,41 +53,32 @@ export function updateNote(text: string, path: string, expectedId: string, setti
   if (typeof problem === 'string' || problem.id !== expectedId) throw new Error('Problem identity changed')
   const eol = parts.header.endsWith('\r\n') ? '\r\n' : '\n'
   const logName = settings.fields.practice_log
-  if (change.kind === 'migrate' && doc.has(logName)) return text
   let yaml = parts.yaml
   const logNode = doc.get(logName, true)
   if (doc.has(logName) && !isSeq(logNode) && !(isScalar(logNode) && !logNode.tag && (logNode.value === null || typeof logNode.value === 'string')))
     throw new Error('Unsupported practice log format')
-  const logged: string[] = []
-  if (change.kind === 'migrate') {
-    problem.attempts = legacyHistory(parts.body)
-    if (!problem.attempts.length) return text
-    logged.push(...problem.attempts.map(formatLogEntry))
-  }
   if (change.kind === 'rate') {
     const { day, time, rating } = change
     const fsrsRecall = forecastBeforeRating(problem.attempts, day)
     const attempt = { date: day, time, rating, scheduled: true, ...(fsrsRecall === undefined ? {} : { fsrsRecall }) }
-    logged.push(formatLogEntry(attempt))
     problem.attempts = [...problem.attempts, attempt]
-  }
-  if (logged.length) {
     const node = logNode
-    const items = logged.map(entry => stringify(entry, { lineWidth: 0 }).trimEnd())
+    const entry = formatLogEntry(attempt)
+    const item = stringify(entry, { lineWidth: 0 }).trimEnd()
     if (!doc.has(logName) && !doc.contents.flow) {
       if (yaml && !yaml.endsWith('\n')) yaml += eol
-      yaml += yamlKey(logName) + ':' + eol + items.map(item => '  - ' + item + eol).join('')
+      yaml += yamlKey(logName) + ':' + eol + '  - ' + item + eol
     } else if (isSeq(node) && !node.flow && node.range && !doc.contents.flow) {
       // Append below the last entry with the indentation the list already uses.
       const [start, , end] = node.range
       const indent = ' '.repeat(start - (yaml.lastIndexOf('\n', start - 1) + 1))
       const gap = end > 0 && yaml[end - 1] !== '\n' ? eol : ''
-      yaml = yaml.slice(0, end) + gap + items.map(item => indent + '- ' + item + eol).join('') + yaml.slice(end)
+      yaml = yaml.slice(0, end) + gap + indent + '- ' + item + eol + yaml.slice(end)
     } else {
       // Keep existing nodes (including unknown list items and their comments).
       const list = isSeq(node) ? node : doc.createNode([] as unknown[])
       if (isScalar(node) && typeof node.value === 'string') list.add(node)
-      for (const item of logged) list.add(doc.createNode(item))
+      list.add(doc.createNode(entry))
       if (!isSeq(node)) doc.set(logName, list)
       yaml = doc.toString({ lineWidth: 0 }).replace(/\n/g, eol)
     }

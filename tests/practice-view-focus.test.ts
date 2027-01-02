@@ -11,8 +11,8 @@ vi.mock('obsidian', () => ({
   Keymap: { isModEvent: () => false }, debounce: (fn: unknown) => fn, getLanguage: () => 'en', setIcon: () => {}, setTooltip: () => {},
 }))
 
-const problems = ['A', 'B', 'C'].map(id => {
-  const p = parseProblem(id + '.md', { problem_id: 'custom:' + id, title: id })
+const problems = ['A', 'B', 'C'].map((id, index) => {
+  const p = parseProblem(id + '.md', { problem_id: 'leetcode:' + (index + 1), title: id })
   if (typeof p === 'string') throw Error(p)
   return p
 })
@@ -158,15 +158,15 @@ it('only moves keyboard focus into completed menus when their group is open', ()
 })
 
 it.each([
-  ['algorithm', 'first-pass', false], ['algorithm', 'maintenance', true], ['ml', 'first-pass', true],
-] as const)('reports the review interval for %s in %s only when applicable', (track, studyMode, visible) => {
+  ['first-pass', false], ['maintenance', true],
+] as const)('reports the review interval in %s only when applicable', (studyMode, visible) => {
   const day = '2026-12-30'
   const plugin = view['plugin']
   plugin.config.studyMode = studyMode
   Object.assign(plugin, { day: () => day, folder: 'Coding' })
-  const problem = { ...problems[0], path: 'Coding/A.md', track }
+  const problem = { ...problems[0], path: 'Coding/A.md' }
   const setText = vi.fn()
   Object.assign(view, { ratingStatus: { setText }, lastReceipt: { day, problem, rating: 'good', days: 7 } })
   view['renderRatingStatus']()
-  expect(setText).toHaveBeenCalledWith(visible ? 'Rated A · Good · review in 7d' : 'Rated A · Good')
+  expect(setText).toHaveBeenCalledWith(visible ? 'Rated 1. A · Good · review in 7d' : 'Rated 1. A · Good')
 })

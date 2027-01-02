@@ -98,17 +98,6 @@ it('keeps a plain source badge for a LeetCode note without a URL', async () => {
   expect(document.querySelector('.cp-card-face a')).toBeNull()
 })
 
-it.each([
-  ['fastprep:interval', 'https://www.fastprep.io/problems/interval', 'FastPrep'],
-  ['custom:interval', 'https://example.org/interval', '自建题目'],
-])('keeps the saved URL reachable for %s', async (id, url, label) => {
-  await show({ ...leetcode, problem_id: id, source: url })
-  const link = document.querySelector<HTMLAnchorElement>('.cp-card-tags a')!
-  expect(link.textContent).toBe(label)
-  expect(link.href).toBe(url)
-  expect(document.querySelector('.cp-title a')).toBeNull()
-})
-
 it('shows when each rating would bring a new problem back, without shortcut numbers', async () => {
   await show(leetcode)
   expect(rates().map(button => button.querySelector('.cp-rate-label')?.textContent)).toEqual(['重来', '吃力', '良好', '轻松'])

@@ -4,7 +4,7 @@ vi.mock('obsidian', () => ({ Modal: class {}, Notice: class {}, requestUrl }))
 import { lookup } from '../src/add'
 import { findProblemByUrl } from '../src/identity'
 import { parseProblem } from '../src/model'
-import { parseLink } from '../src/notes'
+import { parseLink } from '../src/leetcode'
 import { errorText } from '../src/strings'
 
 describe('LeetCode lookup feedback', () => {

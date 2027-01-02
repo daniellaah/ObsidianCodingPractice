@@ -15,7 +15,7 @@ it('renders each technique as a separate sub-pattern pill, preserving literal cu
     ],
   }))
   expect([...root.querySelectorAll('.cp-subpattern-pill')].map(el => el.textContent))
-    .toEqual(['Linked-list merge', 'updates', 'DFS', 'DSU', 'Divide & Conquer', 'Sorting & selection'])
+    .toEqual(['Linked-list merge & updates', 'DFS', 'DSU', 'Divide & Conquer', 'Sorting & selection'])
 })
 
 it('shows the empty placeholder without a pill', () => {

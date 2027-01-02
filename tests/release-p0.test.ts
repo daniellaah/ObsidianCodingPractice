@@ -7,9 +7,13 @@ import { addDays, practiceDay } from '../src/model'
 import { defaultSettings, promptTemplate, queueRules } from '../src/config'
 import { previewPrompt } from '../src/settings'
 import { splitNote } from '../src/storage'
+import { inList } from '../src/problem-lists'
 import type { DayQueue } from '../src/queue'
 
 vi.mock('obsidian', async () => ({
+  requestUrl: vi.fn(async () => ({ status: 200, json: { data: { question: {
+    questionFrontendId: '9001', title: 'Example', difficulty: 'Easy',
+  } } } })),
   Plugin: class {
     addStatusBarItem() { return { createEl: () => ({ addClass() {}, setText() {}, setAttribute() {} }) } }
     registerDomEvent() {} registerView() {} addSettingTab() {} addRibbonIcon() {} addCommand() {} registerEvent() {} registerInterval() {}
@@ -19,7 +23,7 @@ vi.mock('obsidian', async () => ({
   debounce: () => Object.assign(() => {}, {cancel() {}}), getLanguage: () => 'en',
 }))
 
-const oldBody = '# Practice History\n## 2026-01-04\n- Source: `historical_backfill`\n- Coding rating: `good`\n'
+const customRatingLine = 'I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.'
 const note = (props: string, body = 'My solution\n') => '---\ntitle: Test\nother: "007" # keep\n' + props + '---\n' + body
 const props = (text: string) => parse(splitNote(text)!.yaml)
 function fixture(settings: Partial<typeof defaultSettings> = {}) {
@@ -30,7 +34,7 @@ function fixture(settings: Partial<typeof defaultSettings> = {}) {
   }
   let changed: (file: TFile, text: string) => void
   let failedPath = ''
-  let saved = { logMigrated: true, settings: { folder: 'Empty', fields: { practice_log: 'ratings' }, ...settings } }
+  let saved = { settings: { folder: 'Empty', fields: { practice_log: 'ratings' }, ...settings } }
   const app = {
     vault: {
       on() {},
@@ -74,11 +78,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('keeps a new linked note sparse through restart, rebuild, first rating and undo', async () => {
   const v = fixture(), plugin = await v.start()
-  const url = 'https://www.fastprep.io/problems/example'
+  const url = 'https://leetcode.com/problems/example/'
   await addProblem(plugin, { url, title: 'Example', difficulty: 'Easy', companies: [], queue: false })
   const [path] = v.files.keys()
   const fresh = v.read(path)
-  expect(props(fresh)).toEqual({ problem_id: 'fastprep:example', track: 'algorithm', title: 'Example', difficulty: 'Easy', source: url, ratings: [] })
+  expect(props(fresh)).toEqual({ problem_id: 'leetcode:9001', title: 'Example', difficulty: 'Easy', source: url, ratings: [] })
   expect(splitNote(fresh)!.body).toBe('\n# Code\n\n# History\n')
 
   const restarted = await v.start()
@@ -133,7 +137,7 @@ it('keeps the remaining 19 IDs through rating, library edits, rules, restart and
   const v = fixture({ reviewLimit: 10, newLimit: 10, mixPolicy: 'interleave' })
   for (let i = 0; i < 30; i++) {
     const history = i < 15 ? 'ratings: ["2026-01-01 again"]' : 'ratings: []'
-    v.put('Empty/' + i + '.md', note('problem_id: custom:q' + i + '\npatterns: [P' + (i % 12) + ']\n' + history + '\n'))
+    v.put('Empty/' + i + '.md', note('problem_id: leetcode:9211' + i + '\npatterns: [P' + (i % 12) + ']\n' + history + '\n'))
   }
   let plugin = await v.start()
   const ids = () => plugin.pending().map(p => p.id)
@@ -146,8 +150,8 @@ it('keeps the remaining 19 IDs through rating, library edits, rules, restart and
   expect(ids()).toEqual(original)
   await plugin.rate(plugin.pending()[0], 'good', () => {})
   const newPath = 'Empty/late.md'
-  v.edit(newPath, note('problem_id: custom:late\nratings: ["2025-12-01 again"]\n'))
-  v.edit('Empty/unseen.md', note('problem_id: custom:unseen\npatterns: [Never]\n'))
+  v.edit(newPath, note('problem_id: leetcode:9205\nratings: ["2025-12-01 again"]\n'))
+  v.edit('Empty/unseen.md', note('problem_id: leetcode:9206\npatterns: [Never]\n'))
   await plugin.saveRules({ ...queueRules(plugin.config), newLimit: 0, reviewLimit: 0 }, plugin.day())
   expect(ids()).toEqual(original.slice(1))
   plugin = await v.start()
@@ -155,10 +159,10 @@ it('keeps the remaining 19 IDs through rating, library edits, rules, restart and
   const removed = original[8]
   await plugin.skipToday(removed)
   expect(ids()).toEqual(original.slice(1).filter(id => id !== removed))
-  await plugin.addToQueue('custom:unseen')
-  expect(ids()).toEqual(['custom:unseen', ...original.slice(1).filter(id => id !== removed)])
+  await plugin.addToQueue('leetcode:9206')
+  expect(ids()).toEqual(['leetcode:9206', ...original.slice(1).filter(id => id !== removed)])
   await plugin.undoSkip(removed, plugin.day(), plugin.folder)
-  expect(ids()).toEqual(['custom:unseen', ...original.slice(1)])
+  expect(ids()).toEqual(['leetcode:9206', ...original.slice(1)])
 })
 
 function gate() {
@@ -169,11 +173,11 @@ function gate() {
 
 it('waits for the selected folder’s index before saving its daily queue', async () => {
   const v = fixture({ folder: 'A' })
-  v.put('A/first.md', note('problem_id: custom:first\n'))
-  v.put('B/second.md', note('problem_id: custom:second\n'))
+  v.put('A/first.md', note('problem_id: leetcode:9203\n'))
+  v.put('B/second.md', note('problem_id: leetcode:9204\n'))
   let plugin = await v.start()
   const pendingIds = () => plugin.pending().map(p => p.id)
-  expect(pendingIds()).toEqual(['custom:first'])
+  expect(pendingIds()).toEqual(['leetcode:9203'])
 
   const save = plugin.saveData.bind(plugin)
   const writing = gate(), resume = gate()
@@ -189,10 +193,10 @@ it('waits for the selected folder’s index before saving its daily queue', asyn
   resume.open()
   await switching
   expect(duringSwitch).toEqual([])
-  expect(pendingIds()).toEqual(['custom:second'])
+  expect(pendingIds()).toEqual(['leetcode:9204'])
   for (const [state] of writes.mock.calls) {
     expect(state.queues).not.toContainEqual(expect.objectContaining({
-      folder: 'B', rows: expect.arrayContaining([expect.objectContaining({ id: 'custom:first' })]),
+      folder: 'B', rows: expect.arrayContaining([expect.objectContaining({ id: 'leetcode:9203' })]),
     }))
   }
 
@@ -200,18 +204,18 @@ it('waits for the selected folder’s index before saving its daily queue', asyn
   await plugin.saveRules({ ...queueRules(plugin.config), newLimit: 0 }, plugin.day())
   plugin = await v.start()
   expect(plugin.folder).toBe('B')
-  expect(pendingIds()).toEqual(['custom:second'])
+  expect(pendingIds()).toEqual(['leetcode:9204'])
   plugin.config.folder = 'A'
   await plugin.settingsChanged(true, false)
-  expect(pendingIds()).toEqual(['custom:first'])
+  expect(pendingIds()).toEqual(['leetcode:9203'])
 })
 
 it.each([false, true])('keeps the rating and completed problem after restart (mapping save succeeds: %s)', async succeeds => {
   const v = fixture({ folder: 'A' }), path = 'A/first.md'
-  v.put(path, note('problem_id: custom:first\nratings: ["2020-01-01 good"]\n'))
+  v.put(path, note('problem_id: leetcode:9203\nratings: ["2020-01-01 good"]\n'))
   const plugin = await v.start()
   const [problem] = plugin.pending()
-  expect(problem.id).toBe('custom:first')
+  expect(problem.id).toBe('leetcode:9203')
 
   if (!succeeds) vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
   const save = plugin.saveFieldMapping('practice_log', 'new_log')
@@ -236,7 +240,7 @@ it.each([false, true])('keeps the rating and completed problem after restart (ma
 
 it('refuses a rating while a mapping write is pending and saves the next edit against the last saved fields', async () => {
   const v = fixture(), path = 'Empty/first.md'
-  v.put(path, note('problem_id: custom:first\n'))
+  v.put(path, note('problem_id: leetcode:9203\n'))
   const plugin = await v.start(), [problem] = plugin.pending()
   const writing = gate(), resume = gate()
   vi.spyOn(plugin, 'saveData').mockImplementationOnce(async () => {
@@ -265,9 +269,9 @@ it('refuses a rating while a mapping write is pending and saves the next edit ag
 
 it('keeps an in-flight index scoped to its folder across repeated switches and a metadata change', async () => {
   const v = fixture({ folder: 'A' })
-  const first = note('problem_id: custom:first\n')
+  const first = note('problem_id: leetcode:9203\n')
   v.put('A/first.md', first)
-  v.put('B/second.md', note('problem_id: custom:second\n'))
+  v.put('B/second.md', note('problem_id: leetcode:9204\n'))
   const plugin = await v.start()
   const vault = plugin.app.vault
   const read = vault.cachedRead.bind(vault), save = plugin.saveData.bind(plugin)
@@ -304,10 +308,10 @@ it('keeps an in-flight index scoped to its folder across repeated switches and a
     finishWrite.open()
   }
   await Promise.all([firstSwitch, switchBack, finalSwitch])
-  expect(plugin.pending().map(p => p.id)).toEqual(['custom:second'])
+  expect(plugin.pending().map(p => p.id)).toEqual(['leetcode:9204'])
   const saved: DayQueue[] = (await plugin.loadData()).queues
   expect(saved.filter(q => q.folder === 'B')).toEqual([
-    { day: plugin.day(), folder: 'B', rows: [{ id: 'custom:second', kind: 'fresh' }] },
+    { day: plugin.day(), folder: 'B', rows: [{ id: 'leetcode:9204', kind: 'fresh' }] },
   ])
 })
 
@@ -339,7 +343,7 @@ it('generates a fixed extra batch with current rules only when the saved queue i
   const v = fixture({ reviewLimit: 10, newLimit: 10, mixPolicy: 'reviews-first' })
   for (let i = 0; i < 40; i++) {
     const history = i < 20 ? 'ratings: ["2026-01-01 again"]' : 'ratings: []'
-    v.put('Empty/' + i + '.md', note('problem_id: custom:q' + i + '\n' + history + '\n'))
+    v.put('Empty/' + i + '.md', note('problem_id: leetcode:9211' + i + '\n' + history + '\n'))
   }
   let plugin = await v.start()
   const initial = plugin.pending()
@@ -348,14 +352,14 @@ it('generates a fixed extra batch with current rules only when the saved queue i
   for (const p of initial) await plugin.rate(p, 'good', () => {})
   expect(plugin.pending()).toEqual([])
   await plugin.saveRules({ ...queueRules(plugin.config), mixPolicy: 'interleave' }, plugin.day())
-  v.edit('Empty/earliest.md', note('problem_id: custom:earliest\nratings: ["2025-12-01 again"]\n'))
+  v.edit('Empty/earliest.md', note('problem_id: leetcode:9207\nratings: ["2025-12-01 again"]\n'))
   const batch = plugin.extraProblems(10)
-  expect(batch[0].id).toBe('custom:earliest')
+  expect(batch[0].id).toBe('leetcode:9207')
   expect(batch.map(p => p.attempts.length)).toEqual([1, 0, 1, 0, 1, 0, 1, 0, 1, 0])
   const ids = batch.map(p => p.id)
   expect(await plugin.addExtraProblems(10, plugin.day(), ids)).toBe(10)
   await plugin.rate(plugin.pending()[0], 'good', () => {})
-  v.edit('Empty/later.md', note('problem_id: custom:later\nratings: ["2025-09-01 again"]\n'))
+  v.edit('Empty/later.md', note('problem_id: leetcode:9205r\nratings: ["2025-09-01 again"]\n'))
   plugin = await v.start()
   expect(plugin.pending().map(p => p.id)).toEqual(ids.slice(1))
   expect(plugin.extraProblems(10)).toEqual([])
@@ -363,7 +367,7 @@ it('generates a fixed extra batch with current rules only when the saved queue i
 
 it('appends to a mapped scalar rating, rebuilds two entries after restart and undoes to the exact previous note', async () => {
   const v = fixture(), path = 'Empty/scalar.md'
-  v.put(path, note('problem_id: custom:x\nratings: "2026-11-20 10:00 good"\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings: "2026-11-20 10:00 good"\n'))
   const plugin = await v.start(), before = v.read(path)
   let receipt!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'hard', r => { receipt = r })
@@ -380,7 +384,7 @@ it.each(['missing', 'empty', 'rated'])('counts only the mapped %s log through ed
   const history = '# Practice History\n## ' + day + '\n- Rating: `hard`\n'
   const rated = state === 'rated'
   const log = rated ? 'ratings: ["' + yesterday + ' easy"]\n' : state === 'empty' ? 'ratings: []\n' : ''
-  v.put(path, note('problem_id: custom:example\n' + log, history))
+  v.put(path, note('problem_id: leetcode:9209\n' + log, history))
   let plugin = await v.start()
   const checkHistory = () => {
     expect(plugin.problems()[0].attempts).toHaveLength(rated ? 1 : 0)
@@ -412,37 +416,6 @@ it.each(['missing', 'empty', 'rated'])('counts only the mapped %s log through ed
   checkHistory()
 })
 
-it('imports one reviewed note on request and retries a failed write without duplicating history', async () => {
-  const v = fixture(), path = 'Empty/old.md'
-  v.put(path, note('problem_id: custom:old\n', oldBody))
-  const mixed = 'Empty/mixed.md', empty = 'Empty/empty.md'
-  v.put(mixed, note('problem_id: custom:mixed\nratings: ["2026-04-15 easy", "keep unknown"]\n', oldBody))
-  v.put(empty, note('problem_id: custom:empty\nratings: []\n', oldBody))
-  const plugin = await v.start()
-  const problem = plugin.problems().find(p => p.path === path)!
-  expect(problem.attempts).toHaveLength(0)
-  const original = v.read(path)
-  v.fail(path)
-  await expect(plugin.importLegacyRatings(problem)).rejects.toThrow('read only')
-  expect(v.read(path)).toBe(original)
-  v.fail('')
-  await plugin.importLegacyRatings(problem)
-  const imported = v.read(path)
-  expect(props(imported).ratings).toEqual(['2026-01-04 good backfill'])
-  expect(splitNote(imported)!.body).toBe(oldBody)
-  expect(plugin.problems().find(p => p.path === path)!.attempts).toHaveLength(1)
-  for (const p of plugin.problems()) {
-    const before = v.read(p.path)
-    await plugin.importLegacyRatings(p)
-    expect(v.read(p.path)).toBe(before)
-  }
-  expect(props(v.read(mixed)).ratings).toEqual(['2026-04-15 easy', 'keep unknown'])
-  expect(props(v.read(empty)).ratings).toEqual([])
-  expect(v.read(path)).toContain('other: "007" # keep')
-})
-
-const customRatingLine = 'I choose and submit my own rating in Coding Practice. Leave the rating controls, practice log and review properties to me.'
-
 it.each([
   ['en', '', 'Practice 1. Two Sum with me.\nNote: Empty/Two Sum.md'],
   ['zh', '', '请和我一起练习 1. Two Sum.\n笔记: Empty/Two Sum.md'],
@@ -466,11 +439,11 @@ it('holds duplicate, missing and mismatched identities out of queues, ratings an
   const a = 'Empty/One.md', b = 'Empty/Copy.md'
   const url = 'source: https://leetcode.cn/problems/two-sum/\n'
   v.put(a, note('problem_id: leetcode:1\n' + url))
-  v.put('Empty/Other.md', note('problem_id: custom:ok\n'))
+  v.put('Empty/Other.md', note('problem_id: leetcode:9210\n'))
   const plugin = await v.start(), original = plugin.problems().find(p => p.id === 'leetcode:1')!
   v.put(b, v.read(a))
   await plugin.settingsChanged(true, false)
-  expect(plugin.problems().map(p => p.id)).toEqual(['custom:ok'])
+  expect(plugin.problems().map(p => p.id)).toEqual(['leetcode:9210'])
   await expect(plugin.rate(original,'hard')).rejects.toThrow()
   expect(await plugin.addToQueue(original.id)).toBe(0)
   await expect(addProblem(plugin, {
@@ -541,7 +514,7 @@ it('stops an in-flight import at the original folder when the destination change
 
 it('undoes a rating after body and property edits, preserving independent history and recalculating mirrors', async () => {
   const v = fixture(), path = 'Empty/edited.md'
-  v.put(path, note('problem_id: custom:x\nratings:\n  - 2026-01-01 hard backfill\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings:\n  - 2026-01-01 hard backfill\n'))
   const plugin = await v.start()
   let receipt!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
@@ -558,7 +531,7 @@ it('undoes a rating after body and property edits, preserving independent histor
 
 it('refuses to undo against a remapped log, even after rebuilding the note', async () => {
   const v = fixture(), path = 'Empty/remapped.md'
-  v.put(path, note('problem_id: custom:x\nratings: ["2026-01-01 hard backfill"]\npractice_log: []\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings: ["2026-01-01 hard backfill"]\npractice_log: []\n'))
   const plugin = await v.start()
   plugin.config.fields.practice_log = 'practice_log'
   await plugin.settingsChanged(true, true)
@@ -577,7 +550,7 @@ it('refuses to undo against a remapped log, even after rebuilding the note', asy
 
 it('restores the complete first-rating note after remapping the due date, rebuilding and retrying undo', async () => {
   const v = fixture(), path = 'Empty/remapped.md'
-  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings: []\n'))
   const plugin = await v.start()
   const initial = props(v.read(path))
   let receipt!: RatingReceipt
@@ -601,7 +574,7 @@ it('restores the complete first-rating note after remapping the due date, rebuil
 
 it('cleans up successive aliases while keeping existing properties and independent edits', async () => {
   const v = fixture(), path = 'Empty/multiple.md'
-  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings: []\n'))
   const plugin = await v.start(), initial = props(v.read(path))
   let receipt!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
@@ -619,7 +592,7 @@ it('cleans up successive aliases while keeping existing properties and independe
 
 it('removes a temporary due date created after two ratings when undo leaves one rating', async () => {
   const v = fixture(), path = 'Empty/later-alias.md'
-  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings: []\n'))
   const plugin = await v.start(), initial = props(v.read(path))
   let first!: RatingReceipt, second!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'good', r => { first = r })
@@ -645,7 +618,7 @@ it('removes a temporary due date created after two ratings when undo leaves one 
 
 it('tracks writes to the temporary date mapping across a second rating and its undo', async () => {
   const v = fixture(), path = 'Empty/stacked.md'
-  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings: []\n'))
   const plugin = await v.start(), initial = props(v.read(path))
   let first!: RatingReceipt, second!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'good', r => { first = r })
@@ -663,7 +636,7 @@ it('tracks writes to the temporary date mapping across a second rating and its u
 
 it('keeps a changed or ambiguous rating intact, and allows retry after the conflict is resolved', async () => {
   const v = fixture(), path = 'Empty/conflict.md'
-  v.put(path, note('problem_id: custom:x\nratings: []\n'))
+  v.put(path, note('problem_id: leetcode:9201\nratings: []\n'))
   const plugin = await v.start()
   let receipt!: RatingReceipt
   await plugin.rate(plugin.problems()[0], 'easy', r => { receipt = r })
@@ -677,49 +650,49 @@ it('keeps a changed or ambiguous rating intact, and allows retry after the confl
   }
   v.put(path, after + 'Keep this edit.\n')
   await receipt.undo()
-  expect(props(v.read(path))).toEqual({ problem_id: 'custom:x', title: 'Test', other: '007', ratings: [] })
+  expect(props(v.read(path))).toEqual({ problem_id: 'leetcode:9201', title: 'Test', other: '007', ratings: [] })
   expect(v.read(path)).toContain('Keep this edit.')
 })
 
-it('imports Deep-ML offline, reuses a linked problem, and keeps ML ratings on restart', async () => {
-  const v = fixture(), plugin = await v.start()
-  const add = (number: number, title = '') => addProblem(plugin, {
-    url: 'https://deep-ml.com/problems/' + number + '?from=list', title, difficulty: '', companies: [], queue: false,
-  })
-  await add(17)
-  await plugin.settingsChanged(true, false)
-  const problem = plugin.problems()[0]
-  expect(problem).toMatchObject({ id: 'deepml:17', track: 'ml', source: 'deepml', number: 17,
-    title: 'K-Means Clustering', url: 'https://www.deep-ml.com/problems/17', difficulty: 'Medium' })
-  await plugin.rate(problem, 'good')
-  const rated = v.read(problem.path)
-  await plugin.importBuiltIn('ml')
-  await plugin.importBuiltIn('ml')
-  expect(v.files.size).toBe(75)
-  expect(v.read(problem.path)).toBe(rated)
-  expect((await add(17)).created).toBe(false)
-  await expect(add(99999)).rejects.toThrow('title')
-  await add(99999, 'My ML task')
+it('imports only algorithm problems and retains the Design list across restart', async () => {
+  const v = fixture({ studyMode: 'first-pass', practiceScope: 'design', newLimit: 5 })
+  const plugin = await v.start()
+  expect(plugin.problems()).toHaveLength(0)
+  await plugin.importBuiltIn()
+  expect(plugin.problems()).toHaveLength(607)
+  expect(plugin.pending()).toHaveLength(5)
+  const first = plugin.pending()[0]
+  await plugin.rate(first, 'good', () => {})
+  await plugin.importBuiltIn()
   const reopened = await v.start()
-  expect(reopened.problems()).toHaveLength(76)
-  expect(reopened.problems().filter(p => p.track === 'ml')).toHaveLength(76)
-  expect(reopened.problems().find(p => p.id === problem.id)?.attempts).toHaveLength(1)
-  expect(reopened.extraProblems(3, 'algorithm')).toEqual([])
-  const ids = reopened.extraProblems(3, 'ml').map(p => p.id)
-  expect(ids).toHaveLength(3)
-  expect(await reopened.addExtraProblems(3, reopened.day(), ids, 'ml')).toBe(3)
-  expect(reopened.pending().map(p => p.id)).toEqual(ids)
+  expect(v.files.size).toBe(607)
+  expect(reopened.problems().filter(p => inList(p, 'design'))).toHaveLength(40)
+  expect(reopened.pending()).toHaveLength(4)
+  expect(reopened.pending().every(p => inList(p, 'design'))).toBe(true)
+  expect(reopened.today().plan.done.map(p => p.id)).toEqual([first.id])
 })
 
-it('keeps a pre-existing custom Deep-ML link usable without duplicating its history', async () => {
+it('indexes only LeetCode notes and restores their saved queue in order', async () => {
   const v = fixture()
-  const path = 'Empty/legacy.md'
-  v.put(path, note('problem_id: custom:kmeans\nsource: https://deep-ml.com/problems/17?from=old\nratings: ["2026-01-02 good"]\nnext_review: 2026-01-09\n'))
+  const seed = await v.start()
+  const day = seed.day(), folder = seed.folder
+  const ids = ['leetcode:981', 'other:7', 'leetcode:146']
+  await seed.saveData({
+    settings: seed.config, queues: [{ day, folder, rows: ids.map(id => ({ id, kind: 'manual' })) }],
+    selection: { day, folder, id: 'other:7' },
+  })
+  const unrelated = note('problem_id: other:7\nratings: ["2026-01-02 good"]\n')
+  v.put('Empty/unrelated.md', unrelated)
+  v.put('Empty/one.md', note('problem_id: leetcode:981\nratings: ["2026-01-02 good"]\n'))
+  v.put('Empty/two.md', note('problem_id: leetcode:146\nratings: []\n'))
   const plugin = await v.start()
-  const before = v.read(path)
-  await plugin.importBuiltIn('ml')
-  expect(v.files.size).toBe(75)
-  expect(v.read(path)).toBe(before)
-  expect(plugin.problems().find(p => p.id === 'custom:kmeans')?.attempts).toHaveLength(1)
-  expect(plugin.problems().some(p => p.id === 'deepml:17')).toBe(false)
+  await plugin.rebuild()
+  const reopened = await v.start()
+  expect(reopened.identities.conflicts().size).toBe(0)
+  expect(reopened.problems()).toHaveLength(2)
+  expect(reopened.pending().map(p => p.id)).toEqual(['leetcode:981', 'leetcode:146'])
+  expect(props(v.read('Empty/one.md')).ratings).toEqual(['2026-01-02 good'])
+  expect(reopened.resumeId()).toBe('')
+  expect((await reopened.loadData()).queues[0].rows).toHaveLength(2)
+  expect(v.read('Empty/unrelated.md')).toBe(unrelated)
 })
