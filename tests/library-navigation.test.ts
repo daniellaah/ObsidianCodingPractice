@@ -103,7 +103,8 @@ it('shares the study lists across wide and compact navigation without a second a
     return p
   })
   const plugin = {
-    t: (en: string) => en, ready: true, problems: () => problems, identities: { conflicts: () => new Map() },
+    t: (en: string) => en, ready: true, problems: () => problems, identities: { conflicts: () => new Map(), blockedPaths: () => [] },
+    day: () => '2026-12-30', queueStatus: () => undefined,
     today: () => ({ day: '2026-12-30', unavailable: new Map() }),
   } as unknown as CodingPlugin
   await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'leetcode', change: vi.fn() })))
@@ -199,7 +200,8 @@ it('sorts by weak problems and counts multi-tagged problems once per pattern', (
     if (typeof p === 'string') throw Error(p)
     return p
   })
-  const plugin = { t: (en: string) => en, ready: true, problems: () => problems } as unknown as CodingPlugin
+  const plugin = { t: (en: string) => en, ready: true, problems: () => problems,
+    identities: { blockedPaths: () => [] }, day: () => '2026-12-30', queueStatus: () => undefined } as unknown as CodingPlugin
   await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'patterns', change: vi.fn() })))
   const summary = () => document.querySelector('.cp-pattern-stats')!.textContent
   expect(summary()).toContain('Too few samples')
@@ -213,4 +215,28 @@ it('sorts by weak problems and counts multi-tagged problems once per pattern', (
   expect(summary()).toContain('Mastery 67%')
   expect(document.querySelector('.cp-section-stats')!.textContent).toContain('Mastered 2')
   expect(document.querySelector('.cp-pattern-link [aria-label="Weak"]')).not.toBeNull()
+}))
+
+it('targets weak problems first and offers distinct eligible selections across sections', () => withLibrary(async root => {
+  const problems = ['good','hard','again','again',''].map((rating,i) => {
+    const p = parseProblem(i + '.md', { problem_id: 'leetcode:' + (90001 + i), title: 'Example ' + i,
+      patterns: ['Sample'], subpatterns: i < 2 ? ['Main','Extra'] : ['Main'],
+      practice_log: rating ? ['2026-01-09 ' + rating] : [] })
+    if (typeof p === 'string') throw Error(p)
+    return p
+  })
+  const addBatchToQueue = vi.fn().mockResolvedValue(3)
+  const plugin = { t: (en: string) => en, ready: true, problems: () => problems, folder: 'Test',
+    day: () => '2026-01-10', queueStatus: (p: { id: string }) => p.id === problems[2].id ? 'queued' : undefined,
+    identities: { blockedPaths: () => [] }, run: (action: () => Promise<void>) => action(), addBatchToQueue } as unknown as CodingPlugin
+  await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'patterns', change: vi.fn() })))
+  const [add, batch] = document.querySelectorAll<HTMLButtonElement>('.cp-drill-actions button')
+  await act(() => add.click())
+  expect(addBatchToQueue).toHaveBeenCalledWith([problems[3].id, problems[1].id, problems[4].id], '2026-01-10', 'Test')
+  await act(() => batch.click())
+  expect(document.querySelectorAll('.cp-drill-options input')).toHaveLength(4)
+  await act(() => document.querySelector<HTMLInputElement>('.cp-pattern-practice input')!.click())
+  expect(add.textContent).toContain('4')
+  await act(() => add.click())
+  expect(addBatchToQueue.mock.calls[1][0]).toEqual([3,1,4,0].map(i => problems[i].id))
 }))

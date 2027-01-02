@@ -34,6 +34,8 @@ Choose **Patterns** to browse your indexed problems by interview group or note c
 
 Sort patterns and sub-patterns by name, most weak problems, or lowest mastery. Rates with too few samples appear last when sorting by mastery. Search narrows the list without changing group totals.
 
+Choose a pattern and optionally a sub-pattern. **Targeted practice** adds up to three search matches to the front of today’s queue. It prioritizes weak, learning, unpracticed, familiar and mastered problems in that order, oldest practice first within a level. **Select problems** lets you pick a batch or select all eligible matches in the same order. Changing the group or search resets selection. Both actions skip queued, completed today, skipped, suspended or conflicting problems and leave automatic rules unchanged.
+
 ### Generate and refresh pattern notes
 
 Use **Generate notes** in Patterns or run **Generate or update pattern notes**. Preview a sibling folder such as `Coding/Patterns` and choose **Interview groups** or **Note classifications**. Expand each changed path to inspect the edits. The first confirmed write saves the destination and grouping for that library. Use the same mode for later updates.

@@ -696,3 +696,23 @@ it('indexes only LeetCode notes and restores their saved queue in order', async 
   expect((await reopened.loadData()).queues[0].rows).toHaveLength(2)
   expect(v.read('Empty/unrelated.md')).toBe(unrelated)
 })
+
+it('adds a targeted batch in an empty vault and a disposable history copy without changing notes', async () => {
+  const empty = await fixture().start()
+  expect(await empty.addBatchToQueue(['leetcode:1'], empty.day(), empty.folder)).toBe(0)
+  const source = fixture({ newLimit: 0, reviewLimit: 0 })
+  const logs = ['2025-01-01 again', '2025-01-02 hard', practiceDay() + ' good', '2025-01-05 easy', '2025-01-06 good']
+  logs.forEach((log,i) => source.put('Empty/' + i + '.md',
+    note('problem_id: leetcode:' + (i+1) + '\nratings: ["' + log + '"]\n' + (i === 3 ? 'suspended: true\n' : ''))))
+  // Start from a history copy whose next_review mirrors are already up to date.
+  await (await source.start()).rebuild()
+  const copy = fixture({ newLimit: 0, reviewLimit: 0 })
+  for (const [path, file] of source.files) copy.put(path, file.text)
+  const plugin = await copy.start()
+  await plugin.addToQueue('leetcode:5')
+  await plugin.skipToday('leetcode:5')
+  const ids = [2,1,3,4,5,1].map(n => 'leetcode:' + n)
+  expect(await plugin.addBatchToQueue(ids, plugin.day(), plugin.folder)).toBe(2)
+  expect((await copy.start()).pending().map(p => p.id)).toEqual(ids.slice(0,2))
+  for (const [path, file] of source.files) expect(copy.read(path)).toBe(file.text)
+})

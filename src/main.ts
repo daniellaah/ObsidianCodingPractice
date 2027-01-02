@@ -634,14 +634,28 @@ export default class CodingPlugin extends Plugin {
     return changed ? expected.length : 0
   }
 
-  async addToQueue(id: string, allowUnindexed = false) {
+  addToQueue(id: string, allowUnindexed = false) {
+    return this.addBatchToQueue([id], this.day(), this.folder, allowUnindexed ? id : undefined)
+  }
+
+  /** Recheck availability inside the serialized edit. Prepend once, in the requested order. */
+  async addBatchToQueue(ids: readonly string[], day: string, folder: string, freshId?: string) {
+    let count = 0
     const changed = await this.editQueue(queue => {
-      const problem = this.problems().find(p => p.id === id)
-      if ((!problem && !allowUnindexed) || this.identities.blockedPaths(id).length ||
-        (problem && this.queueStatus(problem)) || queue.rows.some(row => row.id === id)) return
-      return [{ id, kind: 'manual' }, ...queue.rows]
+      if (queue.day !== day || queue.folder !== folder) return
+      const indexed = new Map(this.problems().map(p => [p.id, p]))
+      const assigned = new Set(queue.rows.map(row => row.id))
+      const additions: QueueRow[] = []
+      for (const id of new Set(ids)) {
+        const problem = indexed.get(id)
+        if (assigned.has(id) || this.identities.blockedPaths(id).length) continue
+        if (problem ? this.queueStatus(problem) : id !== freshId) continue
+        additions.push({ id, kind: 'manual' })
+      }
+      count = additions.length
+      if (count) return [...additions, ...queue.rows]
     })
-    return Number(changed)
+    return changed ? count : 0
   }
 
   resumeId() {
