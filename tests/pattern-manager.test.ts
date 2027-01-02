@@ -270,3 +270,45 @@ it('blocks a parent merge that would send an incoming heading link to a differen
   await expect(apply({kind:'merge',parent:a.id,target:b.id})).rejects.toThrow('ambiguous reference')
   expect(files).toEqual(original)
 })
+
+it('adds a chosen problem to a new section without changing its existing groups', async () => {
+  const {plugin, files, problems, apply} = await setup([200,695,981])
+  const { defs } = await inventory(plugin)
+  const parent = defs.find(d=>d.name==='Graph')!
+  const path = problems.find(p=>p.number===981)!.path
+  const before = files.get(path)!
+  const op = {kind:'create' as const,name:'My practice set',parent:parent.id,problems:['leetcode:981']}
+  const preview = await managePreview(plugin,op)
+  expect(preview.changes.map(c=>c.path)).toEqual([graph,path])
+  expect(files.get(path)).toBe(before)
+  await applyManagement(plugin,preview)
+  expect(files.get(path)).toContain('cp_group_overrides:')
+  expect(files.get(path)!.replace(/^cp_group_overrides: .*\n/m,'')).toBe(before)
+  const snapshot = await inventory(plugin)
+  expect(snapshot.groups.filter(g=>g.problems.some(p=>p.id==='leetcode:981')).map(g=>g.name)).toEqual(['Binary Search','Design','Graph'])
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+  await apply({kind:'undo'})
+  expect(files.get(path)).toBe(before)
+  expect(files.get(graph)).not.toContain('My practice set')
+})
+
+it('rejects stale and duplicated problem choices without writing', async () => {
+  const {plugin,files} = await setup([200])
+  const { defs } = await inventory(plugin)
+  const before = new Map(files)
+  for (const problems of [['leetcode:1'],['leetcode:200','leetcode:200']]) {
+    await expect(managePreview(plugin,{kind:'create',parent:defs[0].id,name:'Study',problems})).rejects.toThrow('selection changed')
+  }
+  expect(files).toEqual(before)
+})
+
+it('leaves flow-style problem frontmatter and its ratings intact', async () => {
+  const { plugin, files, problems } = await setup([981,200])
+  const { defs } = await inventory(plugin)
+  const parent = defs.find(d=>d.name==='Graph')!
+  const problem = problems.find(p=>p.number===981)!
+  files.set(problem.path,'---\n{problem_id: "leetcode:981", title: Test, practice_log: ["2026-01-01 good"]}\n---\nPrivate notes')
+  const before = new Map(files)
+  await expect(managePreview(plugin,{kind:'create',parent:parent.id,name:'Custom',problems:[problem.id]})).rejects.toThrow('block mapping')
+  expect(files).toEqual(before)
+})

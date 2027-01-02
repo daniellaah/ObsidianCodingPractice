@@ -63,9 +63,11 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
             {path && plugin.app.vault.getFileByPath(path) && <Button onClick={() => plugin.run(() => plugin.openNote({ path }))}>Open note</Button>}
           </div>
           <div className="cp-pattern-stats" role="status">
+            <span>{mode === 'interview' ? 'Interview groups' : 'Note classifications'} · {current.sections.length} sub-patterns</span>
             {practiced(current)} of {current.problems.length} practiced
             <Progress aria-label="Pattern progress" value={current.problems.length ? 100 * practiced(current) / current.problems.length : 0}/>
           </div>
+          {!current.sections.length && <p className="cp-muted">Choose Manage to create your first sub-pattern.</p>}
           {current.sections.map((s, i) => {
             const id = JSON.stringify([mode, current.name, s.name, query])
             const open = expanded[id] ?? (!!query.trim() || i === 0)
@@ -74,6 +76,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
                 <ChevronRight size={15} aria-hidden="true"/>{s.name}<small>{practiced(s)}/{s.problems.length}</small>
               </Button>
               {open && (s.matches ?? s.problems).map(link)}
+              {open && !s.problems.length && <p className="cp-muted">No problems assigned yet.</p>}
             </div>
           })}
         </article>

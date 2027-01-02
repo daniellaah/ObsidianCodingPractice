@@ -28,6 +28,8 @@ Use **Open note** on a pattern to write in the native editor. Keep your summarie
 
 Use **Manage** on the Patterns tab or run **Manage patterns and sub-patterns**. Choose the action, select the pattern and optional sub-pattern, then enter an English name. Preview every change. A pattern rename creates the new page, updates explicit properties and resolved incoming links, and moves the old page to the trash. An inferred sub-pattern can be renamed without replacing the problem's technique tags.
 
+When you create a sub-pattern, use **Add problems (optional)** to search by number or title. Selections persist when the search changes. Confirm the selected count in the preview. Each chosen problem keeps its original tags and receives an additional reference in `cp_group_overrides`. Renaming the new group keeps these references intact.
+
 The manager keeps the previous operation's full file contents in `Coding Practice recovery.json` in the pattern directory. This file can include private notes and is part of the vault. Check your vault sync settings before confirming. **Undo last classification change** previews a restore and stops if a file has newer edits. Back up your vault before reorganizing it.
 
 ### Move, merge, split, or delete

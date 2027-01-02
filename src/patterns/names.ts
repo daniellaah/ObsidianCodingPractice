@@ -38,11 +38,29 @@ export function resolveGoal(defs: Definition[] = [], goal: Goal, original = fals
   return { pattern:owner?.name ?? goal.pattern, name:resolved?.name ?? name }
 }
 
-export function resolveProblem(defs: Definition[] = [], p: Problem, original = false): Problem {
+export function additionalGoals(defs: Definition[], p: Problem): Goal[] {
+  if (!p.assignments) return []
+  const result: Goal[] = []
+  for (const [key,id] of Object.entries(p.assignments)) {
+    if (!key.startsWith('also:')) continue
+    for (const d of defs) {
+      const child = d.children.find(c=>identifies(c,id))
+      if (!child) continue
+      result.push(resolveGoal(defs,{pattern:d.name,name:child.name},false,p))
+      break
+    }
+  }
+  return result
+}
+
+export function resolveProblem(defs: Definition[] = [], p: Problem, original = false, includeAdditional = true): Problem {
   if (!defs.length && p.goals.every(g => g.name === skillName(g.name))) return p
   const patterns = p.patterns.map(pattern => resolveGoal(defs,{ pattern, name: '' },original).pattern)
   const goals = p.goals.map(g => resolveGoal(defs,g,original,p))
   if (!original) {
+    for (const additional of includeAdditional ? additionalGoals(defs,p) : []) {
+      if (!goals.some(g=>g.name===additional.name && g.pattern===additional.pattern)) goals.push(additional)
+    }
     const withGoals = p.patterns.filter(pattern=>p.goals.some(g=>g.pattern===pattern))
     const keep = patterns.filter((_,i)=>!withGoals.includes(p.patterns[i]))
     patterns.splice(0,patterns.length,...new Set([...keep,...goals.map(g=>g.pattern)].filter(Boolean)))
