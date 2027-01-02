@@ -1,0 +1,36 @@
+import { expect, it } from 'vitest'
+import { learningTrends } from '../src/learning-trends'
+import { parseProblem } from '../src/model'
+
+function sample(id: number, ...log: string[]) {
+  const p = parseProblem(id + '.md', { problem_id: 'leetcode:' + id, title: 'Example',
+    patterns: ['Graph'], subpatterns: ['DFS','BFS'], practice_log: log.map(line => '2026-01-' + line) })
+  if (typeof p === 'string') throw Error(p)
+  return p
+}
+
+it('compares adjacent weeks, counting cross-day reviews and last scheduled corrections only', () => {
+  const { current, previous, topics, weakCount } = learningTrends([
+    sample(1, '01 good', '08 hard', '08 easy', '11 good', '14 easy', '15 again'),
+    sample(2, '06 again','07 hard','08 hard','14 again','14 easy backfill'),
+    sample(3, '13 again','14 good backfill'),
+    sample(4, '12 easy backfill'),
+    { ...sample(5, '10 again'), suspended: true },
+  ], '2026-01-14', 7, 'leetcode', 'notes')
+  expect(previous).toEqual({ start: '2026-01-01', end: '2026-01-07', practiced: 2, repeated: 1, mastered: 0, reviews: 1, positive: 0, percent: null })
+  expect(current).toEqual({ start: '2026-01-08', end: '2026-01-14', practiced: 3, repeated: 1, mastered: 1, reviews: 5, positive: 3, percent: 60 })
+  expect(weakCount).toBe(2)
+  expect(topics.map(t => [t.sections[0].name, t.problems.length])).toEqual([['BFS',2],['DFS',2]])
+})
+
+it('limits the trend to the configured list and does not count stable mastery twice', () => {
+  const stable = { ...sample(1, '01 good','09 easy','16 easy'), problemSets: ['Blind75'] }
+  const result = learningTrends([stable,sample(2,'16 again')], '2026-01-16', 7, 'blind75', 'notes')
+  expect(result.previous.mastered).toBe(1)
+  expect(result.current.mastered).toBe(0)
+  expect(result.current.practiced).toBe(1)
+  expect(result.topics).toEqual([])
+  expect(learningTrends([], '2026-01-01', 30, 'leetcode', 'notes').current).toMatchObject({
+    start: '2025-12-03', percent: null, practiced: 0,
+  })
+})

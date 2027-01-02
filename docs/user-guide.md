@@ -36,6 +36,12 @@ Sort patterns and sub-patterns by name, most weak problems, or lowest mastery. R
 
 Choose a pattern and optionally a sub-pattern. **Targeted practice** adds up to three search matches to the front of today’s queue. It prioritizes weak, learning, unpracticed, familiar and mastered problems in that order, oldest practice first within a level. **Select problems** lets you pick a batch or select all eligible matches in the same order. Changing the group or search resets selection. Both actions skip queued, completed today, skipped, suspended or conflicting problems and leave automatic rules unchanged.
 
+### Learning trends in Activity
+
+Compare the last 7 or 30 days with the preceding period of equal length. Both periods use the current daily list, excluding suspended problems and backfills. The last scheduled rating per problem per day counts. Rated problems are distinct. Newly mastered problems moved into mastery between the start and end of a period. Repeated means Again or Hard on at least two days in that period. The Good or Easy review rate excludes first attempts and requires three cross-day reviews.
+
+Current weak topics use the latest scheduled rating through today, regardless of the trend window or selected calendar date. They follow the saved Patterns grouping, defaulting to interview groups. Expand a topic to open notes or add eligible weak problems to today’s queue.
+
 ### Generate and refresh pattern notes
 
 Use **Generate notes** in Patterns or run **Generate or update pattern notes**. Preview a sibling folder such as `Coding/Patterns` and choose **Interview groups** or **Note classifications**. Expand each changed path to inspect the edits. The first confirmed write saves the destination and grouping for that library. Use the same mode for later updates.

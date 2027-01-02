@@ -1,0 +1,44 @@
+import { mastery } from './mastery'
+import { addDays, type Problem } from './model'
+import { groupProblems, type Grouping } from './patterns/groups'
+import type { Definition } from './patterns/pages'
+import { inList, type List } from './problem-lists'
+import { dailyRatings } from './shadow'
+
+function period(problems: Problem[], start: string, end: string) {
+  let practiced = 0, mastered = 0, repeated = 0, reviews = 0, positive = 0
+  for (const problem of problems) {
+    const days = dailyRatings(problem.attempts, end)
+    const first = days.findIndex(a => a.date >= start)
+    if (first < 0) continue
+    practiced++
+    if (mastery({ attempts: days }) === 'mastered' && mastery({ attempts: days.slice(0, first) }) !== 'mastered') mastered++
+    let difficult = 0
+    for (let i = first; i < days.length; i++) {
+      const good = days[i].rating === 'good' || days[i].rating === 'easy'
+      if (!good) difficult++
+      if (i === 0) continue // First scheduled attempt is not a review.
+      reviews++
+      if (good) positive++
+    }
+    if (difficult >= 2) repeated++
+  }
+  return { start, end, practiced, mastered, repeated, reviews, positive,
+    percent: reviews < 3 ? null : Math.round(100 * positive / reviews) }
+}
+
+export function learningTrends(problems: Problem[], today: string, span: number, list: List, mode: Grouping, defs: Definition[] = []) {
+  const pool = problems.filter(p => !p.suspended && inList(p, list))
+  const start = addDays(today, 1 - span)
+  const weak = pool.filter(p => mastery({ attempts: p.attempts.filter(a => a.date <= today) }) === 'weak')
+  const topics = groupProblems(weak, mode, defs).flatMap(group => group.sections
+    .filter(s => s.problems.length)
+    .map(section => ({ name: group.name, sections: [section], problems: section.problems })))
+    .sort((a,b) => b.problems.length - a.problems.length || a.name.localeCompare(b.name) ||
+      a.sections[0].name.localeCompare(b.sections[0].name))
+  return {
+    current: period(pool, start, today),
+    previous: period(pool, addDays(start, -span), addDays(start, -1)),
+    topics, weakCount: weak.length,
+  }
+}
