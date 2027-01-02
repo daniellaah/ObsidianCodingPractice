@@ -190,3 +190,27 @@ it('keeps mastery shortcuts, row markers and the review dropdown in sync', () =>
   await act(() => document.querySelector<HTMLButtonElement>('.cp-mastery-filters button')!.click())
   expect(rows()).toHaveLength(5)
 }))
+
+it('sorts by weak problems and counts multi-tagged problems once per pattern', () => withLibrary(async root => {
+  const problems = ['again','good','easy','hard'].map((rating,i) => {
+    const p = parseProblem(i + '.md', { problem_id: 'leetcode:' + (90001 + i), title: 'Sample ' + i,
+      patterns: [i === 3 ? 'Alpha' : 'Beta'], subpatterns: ['Main','Extra'],
+      practice_log: ['2026-01-01 good', '2026-01-09 ' + rating] })
+    if (typeof p === 'string') throw Error(p)
+    return p
+  })
+  const plugin = { t: (en: string) => en, ready: true, problems: () => problems } as unknown as CodingPlugin
+  await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'patterns', change: vi.fn() })))
+  const summary = () => document.querySelector('.cp-pattern-stats')!.textContent
+  expect(summary()).toContain('Too few samples')
+  const sort = document.querySelector<HTMLSelectElement>('select[aria-label="Sort groups"]')!
+  await act(() => {
+    sort.value = 'weak'
+    sort.dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  expect(summary()).toContain('Practiced 3/3')
+  expect(summary()).toContain('Weak 1')
+  expect(summary()).toContain('Mastery 67%')
+  expect(document.querySelector('.cp-section-stats')!.textContent).toContain('Mastered 2')
+  expect(document.querySelector('.cp-pattern-link [aria-label="Weak"]')).not.toBeNull()
+}))

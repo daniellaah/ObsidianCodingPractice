@@ -32,6 +32,8 @@ The mastery rate divides mastered problems by practiced problems. Each problem c
 
 Choose **Patterns** to browse your indexed problems by interview group or note classification. Search by title, number, pattern, or sub-pattern. Select a pattern, expand a group, and follow a problem link to open its Markdown note. Hold Ctrl or Command to open another tab. The compact layout provides a pattern picker. Progress counts distinct rated problems per pattern, including backfills. Searching does not change the queue or the notes.
 
+Sort patterns and sub-patterns by name, most weak problems, or lowest mastery. Rates with too few samples appear last when sorting by mastery. Search narrows the list without changing group totals.
+
 ### Generate and refresh pattern notes
 
 Use **Generate notes** in Patterns or run **Generate or update pattern notes**. Preview a sibling folder such as `Coding/Patterns` and choose **Interview groups** or **Note classifications**. Expand each changed path to inspect the edits. The first confirmed write saves the destination and grouping for that library. Use the same mode for later updates.
