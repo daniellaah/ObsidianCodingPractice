@@ -5,24 +5,54 @@ import type { List } from '../problem-lists'
 
 export const named = (item: Label, name: string) => item.name === name || item.aliases.includes(name)
 const spelling = (item: Label | undefined, fallback: string, original: boolean) =>
-  item ? (original ? item.aliases[0] ?? item.name : item.name) : fallback
+  item ? (original ? item.originalName ?? item.aliases[0] ?? item.name : item.name) : fallback
 
-export function resolveGoal(defs: Definition[] = [], goal: Goal, original = false): Goal {
+export const identifies = (item: Label, id: string) => item.id === id || !!item.redirects?.includes(id)
+
+export function resolveGoal(defs: Definition[] = [], goal: Goal, original = false, problem?: Problem): Goal {
   const parent = defs.find(d => named(d, goal.pattern))
-  const child = parent?.children.find(c => named(c, skillName(goal.name)))
-  return { pattern: spelling(parent, goal.pattern, original), name: spelling(child, skillName(goal.name), original) }
+  const name = skillName(goal.name)
+  const child = parent?.children.find(c => named(c, name))
+  if (original) return { pattern: spelling(parent,goal.pattern,true), name: spelling(child,name,true) }
+  let owner = parent, resolved = child
+  if (parent && !child && name) {
+    for (const d of defs) {
+      const moved = d.children.find(c=>c.origins?.some(o=>identifies(parent,o.parent) && o.name === name))
+      if (moved) { owner = d; resolved = moved; break }
+    }
+  }
+  if (resolved && problem?.assignments) {
+    const visited = new Set<string>()
+    while (!visited.has(resolved.id)) {
+      visited.add(resolved.id)
+      const current: Label = resolved
+      const destination = Object.entries(problem.assignments).find(([from])=>identifies(current,from))?.[1]
+      if (!destination) break
+      const next = defs.find(d=>d.children.some(c=>identifies(c,destination)))
+      const selected = next?.children.find(c=>identifies(c,destination))
+      if (!next || !selected) break
+      owner = next
+      resolved = selected
+    }
+  }
+  return { pattern:owner?.name ?? goal.pattern, name:resolved?.name ?? name }
 }
 
 export function resolveProblem(defs: Definition[] = [], p: Problem, original = false): Problem {
   if (!defs.length && p.goals.every(g => g.name === skillName(g.name))) return p
   const patterns = p.patterns.map(pattern => resolveGoal(defs,{ pattern, name: '' },original).pattern)
-  const goals = p.goals.map(g => resolveGoal(defs,g,original))
+  const goals = p.goals.map(g => resolveGoal(defs,g,original,p))
+  if (!original) {
+    const withGoals = p.patterns.filter(pattern=>p.goals.some(g=>g.pattern===pattern))
+    const keep = patterns.filter((_,i)=>!withGoals.includes(p.patterns[i]))
+    patterns.splice(0,patterns.length,...new Set([...keep,...goals.map(g=>g.pattern)].filter(Boolean)))
+  }
   return { ...p, patterns, goals, subpatterns: [...new Set(goals.map(g => g.name))] }
 }
 
 export function displayGrouping(scope: List, defs: Definition[] = []) {
   const base = studyGrouping(scope)
-  const goal = (p: Problem) => resolveGoal(defs, { pattern:base.pattern(p), name:base.skill(p) })
+  const goal = (p: Problem) => resolveGoal(defs, { pattern:base.pattern(p), name:base.skill(p) },false,p)
   return { pattern: (p: Problem) => goal(p).pattern, skill: (p: Problem) => goal(p).name }
 }
 
@@ -31,8 +61,10 @@ export function validateDefinitions(defs: Definition[]) {
   function check(items: Label[]) {
     const names = new Set<string>()
     for (const item of items) {
-      if (ids.has(item.id)) throw Error('Duplicate classification ID: ' + item.id)
-      ids.add(item.id)
+      for (const id of [item.id,...item.redirects ?? []]) {
+        if (ids.has(id)) throw Error('Duplicate classification ID: ' + id)
+        ids.add(id)
+      }
       for (const name of [item.name, ...item.aliases]) {
         const key = name.normalize('NFC').toLowerCase()
         if (names.has(key)) throw Error('Name already in use: ' + name)

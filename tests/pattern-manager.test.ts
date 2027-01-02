@@ -130,3 +130,143 @@ it('never consumes the rating property following a multiline scalar', async () =
   const text = '---\npatterns:\n  - |-\n    Graph\npractice_log: ["2026-03-04 good"]\n---\n'
   expect(() => renameProperties(text,defaultFields,parent,undefined,'Trees')).toThrow('single-line')
 })
+
+it('moves a whole section with its notes and redirects future generation', async () => {
+  const { plugin, files, apply } = await setup()
+  await apply({kind:'create',name:'Traversal'})
+  files.set(graph,files.get(graph)!.replace('### My Notes','### My Notes\nCustom notes here'))
+  const { defs } = await inventory(plugin)
+  const parent = defs.find(d=>d.name==='Graph')!, dest = defs.find(d=>d.name==='Traversal')!
+  const child = parent.children[0]
+  await apply({kind:'move',parent:parent.id,child:child.id,target:dest.id})
+  const text = files.get(dir+'/Traversal.md')!
+  expect(text).toContain('Custom notes here')
+  expect(text).toContain('200. Number of Islands')
+  expect(files.get(graph)).not.toContain('Custom notes here')
+  expect(parsePage(text).definition.children[0].id).toBe(child.id)
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+  await apply({kind:'undo'})
+  expect(files.get(graph)).toContain('Custom notes here')
+})
+
+it('merges sibling groups without losing prose, identities or memberships', async () => {
+  const { plugin, files, apply } = await setup()
+  const [parent] = (await inventory(plugin)).defs
+  const [a,b] = parent.children
+  const before = files.get(graph)!.replace('### My Notes','### My Notes\nMy first notes').replace('## Multi-Source BFS','## Multi-Source BFS\nMy second notes')
+  files.set(graph,before)
+  await apply({kind:'merge',parent:parent.id,child:a.id,target:b.id})
+  const merged = files.get(graph)!
+  expect(merged).toContain('My first notes')
+  expect(merged).toContain('My second notes')
+  expect(parsePage(merged).definition.children[0].redirects).toContain(a.id)
+  expect(merged.match(/^- \[\[/gm)).toHaveLength(3)
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+  await apply({kind:'undo'})
+  expect(files.get(graph)).toBe(before)
+})
+
+it('merges patterns into a surviving pattern while preserving its original membership', async () => {
+  const { plugin, files, apply } = await setup([200,994,1])
+  const { defs } = await inventory(plugin)
+  const a = defs.find(d=>d.name==='Graph')!, b = defs.find(d=>d.name==='Array & Hash')!
+  files.set(graph,files.get(graph)!.replace('# Graph','# Graph\nMy graph intro'))
+  await apply({kind:'merge',parent:a.id,target:b.id})
+  const combined = files.get(dir+'/Array & Hash.md')!
+  expect(combined).toContain('My graph intro')
+  expect(combined.indexOf('My graph intro')).toBeLessThan(combined.indexOf('\n## '))
+  expect(combined.match(/^- \[\[/gm)).toHaveLength(3)
+  expect(files.has(graph)).toBe(false)
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+  await apply({kind:'undo'})
+  expect(files.get(graph)).toContain('My graph intro')
+})
+
+it('splits by explicit problem ID and keeps summaries, review history and old assignments on undo', async () => {
+  const { plugin, files, problems, apply } = await setup()
+  const [parent] = (await inventory(plugin)).defs
+  const source = problems.find(p=>p.number===200)!.path
+  const op = {kind:'split' as const,parent:parent.id,child:parent.children[0].id,name:'Counting Islands'}
+  files.set(graph,files.get(graph)!.replace('### My Notes','### My Notes\nMy summary'))
+  const original = files.get(source)!
+  await expect(apply({...op,problems:['leetcode:994']})).rejects.toThrow('subset')
+  await apply({...op,problems:['leetcode:200']})
+  const page = parsePage(files.get(graph)!)
+  expect(files.get(source)).toContain('cp_group_overrides')
+  expect(page.blocks.get('Counting Islands')!.list).toContain('Number of Islands')
+  expect(page.blocks.get(parent.children[0].name)!.list).not.toContain('Number of Islands')
+  expect(page.text.indexOf('My summary')).toBeLessThan(page.blocks.get('Counting Islands')!.heading)
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+  await apply({kind:'undo'})
+  expect(files.get(source)).toBe(original)
+})
+
+it('only deletes unused custom groups without content and restores both levels', async () => {
+  const { plugin, files, apply } = await setup()
+  const [graphDef] = (await inventory(plugin)).defs
+  await expect(apply({kind:'delete',parent:graphDef.id})).rejects.toThrow('unused')
+  await apply({kind:'create',name:'Extra'})
+  const extra = dir+'/Extra.md'
+  const { id } = parsePage(files.get(extra)!).definition
+  await apply({kind:'create',parent:id,name:'Spare'})
+  const clean = files.get(extra)!
+  const child = parsePage(clean).definition.children[0]
+  files.set(extra,clean.replace('### My Notes','### My Notes\nHandwritten'))
+  await expect(apply({kind:'delete',parent:id,child:child.id})).rejects.toThrow('unused')
+  files.set(extra,clean)
+  await apply({kind:'delete',parent:id,child:child.id})
+  expect(files.get(extra)).not.toContain('Spare')
+  await apply({kind:'delete',parent:id})
+  expect(files.has(extra)).toBe(false)
+  await apply({kind:'undo'})
+  expect(files.has(extra)).toBe(true)
+})
+
+it('keeps custom parents still used to resolve moved assignments', async () => {
+  const { plugin, files, apply, problems } = await setup([200])
+  await apply({kind:'create',name:'Custom A'})
+  const a = parsePage(files.get(dir+'/Custom A.md')!).definition
+  await apply({kind:'create',name:'X',parent:a.id})
+  await apply({kind:'create',name:'Custom B'})
+  const b = parsePage(files.get(dir+'/Custom B.md')!).definition
+  const path = problems[0].path
+  files.set(path,files.get(path)!.replace('Graph','Custom A').replace(/^subpatterns:.*/m,'subpatterns: ["X"]'))
+  await applyNotes(plugin,await previewNotes(plugin,dir,'interview'))
+  const child = parsePage(files.get(dir+'/Custom A.md')!).definition.children[0]
+  await apply({kind:'move',parent:a.id,child:child.id,target:b.id})
+  await expect(apply({kind:'delete',parent:a.id})).rejects.toThrow('unused')
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+})
+
+it('retargets nested headings and block IDs and keeps outgoing local links on move', async () => {
+  const { plugin, files, apply } = await setup()
+  await apply({kind:'create',name:'Traversal'})
+  const dest = dir+'/Traversal.md'
+  const a = parsePage(files.get(graph)!).definition, b = parsePage(files.get(dest)!).definition
+  files.set(graph,files.get(graph)!.replace('### My Notes','### A unique heading\nSome detail ^sample\nSee [[#Multi-Source BFS]]\n### My Notes'))
+  files.set('Journal.md','[[Graph#A unique heading]] and [[Graph#^sample]]')
+  vi.spyOn(plugin.app.metadataCache,'getFirstLinkpathDest').mockImplementation(()=>plugin.app.vault.getFileByPath(graph))
+  vi.spyOn(plugin.app.metadataCache,'getFileCache').mockImplementation(file=>({links:
+    [...files.get(file.path)!.matchAll(/\[\[((?:Graph)?#[^\]]+)\]\]/g)].map(m=>({
+      link:m[1],original:m[0],position:{start:{offset:m.index},end:{offset:m.index+m[0].length}}
+    }))
+  } as never))
+  await apply({kind:'move',parent:a.id,child:a.children[0].id,target:b.id})
+  expect(files.get(dest)).toContain('[[Coding/Patterns/Graph#Multi-Source BFS]]')
+  expect(files.get('Journal.md')).toBe('[[Coding/Patterns/Traversal#A unique heading]] and [[Coding/Patterns/Traversal#^sample]]')
+})
+
+it('blocks a parent merge that would send an incoming heading link to a different summary', async () => {
+  const { plugin, files, apply } = await setup([200,1])
+  const { defs } = await inventory(plugin)
+  const a = defs.find(d=>d.name==='Graph')!, b = defs.find(d=>d.name==='Array & Hash')!
+  const ref = '[[Graph#My Notes]]'
+  files.set('Journal.md',ref)
+  vi.spyOn(plugin.app.metadataCache,'getFirstLinkpathDest').mockImplementation(()=>plugin.app.vault.getFileByPath(graph))
+  vi.spyOn(plugin.app.metadataCache,'getFileCache').mockImplementation(f=>f.path==='Journal.md' ? {links:[
+    {original:ref,link:'Graph#My Notes',position:{start:{offset:0},end:{offset:ref.length}}}
+  ]} as never : {})
+  const original = new Map(files)
+  await expect(apply({kind:'merge',parent:a.id,target:b.id})).rejects.toThrow('ambiguous reference')
+  expect(files).toEqual(original)
+})

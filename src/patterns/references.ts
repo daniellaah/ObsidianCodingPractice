@@ -49,24 +49,46 @@ export function renameProperties(text: string, fields: Fields, parent: Definitio
   return replace(text,edits)
 }
 
-export type Target = { path: string; heading?: string; to: string; nextHeading?: string }
+export type Target = {
+  path: string; heading?: string; to: string; nextHeading?: string
+  title?: string; newTitle?: string; mergingInto?: Set<string>
+  section?: { start: number; end: number; outside: Set<string>; inside: Set<string>; destination: Set<string> }
+}
 
 /** Use Obsidian's parsed references so examples, code fences and plain words stay untouched. */
 export function retarget(app: App, file: TFile, text: string, target: Target) {
   const cache = app.metadataCache.getFileCache(file)
   if (!cache) throw Error('Wait for Obsidian to finish indexing ' + file.path)
   const edits: Replacement[] = []
-  function destination(raw: string) {
+  function destination(raw: string, offset?: number) {
     const hash = raw.indexOf('#')
     const link = hash < 0 ? raw : raw.slice(0,hash)
     const heading = hash < 0 ? '' : raw.slice(hash+1)
     const source = link ? app.metadataCache.getFirstLinkpathDest(link,file.path)?.path : file.path
-    if (source !== target.path || (target.heading && heading !== target.heading)) return
+    if (source !== target.path) return
+    if (heading && heading !== target.title && target.mergingInto?.has(heading))
+      throw Error('Resolve the ambiguous reference in ' + file.path + ': ' + raw)
+    const { section } = target
+    const moving = section && file.path === target.path && offset !== undefined && offset >= section.start && offset < section.end
+    const matches = heading === target.heading
+    if (target.heading && !matches) {
+      if (!section) return
+      const nested = section.inside.has(heading)
+      if (heading && ((nested && (section.outside.has(heading) || section.destination.has(heading))) ||
+        (!nested && !section.outside.has(heading))))
+        throw Error('Resolve the ambiguous reference in ' + file.path + ': ' + raw)
+      if (!nested) {
+        if (!link && moving) return target.path.replace(/\.md$/i,'') + '#' + heading
+        return
+      }
+    }
     const newLink = target.to !== target.path ? target.to.replace(/\.md$/i,'') : link
-    return newLink + (target.nextHeading ? '#' + target.nextHeading : raw.slice(link.length))
+    const newHeading = matches && target.nextHeading ? target.nextHeading :
+      heading === target.title && target.newTitle ? target.newTitle : heading
+    return newLink + (newHeading ? '#' + newHeading : '')
   }
   for (const ref of [...cache.links ?? [], ...cache.embeds ?? []]) {
-    const next = destination(ref.link)
+    const next = destination(ref.link,ref.position.start.offset)
     if (next === undefined || next === ref.link) continue
     const from = ref.position.start.offset, to = ref.position.end.offset
     if (text.slice(from,to) !== ref.original) throw Error('Stale link in ' + file.path)

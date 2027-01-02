@@ -26,6 +26,10 @@ You can complete the whole session in the queue with a problem note and a rating
 
 For a first pass, set **Learning mode** to **First pass**, select **LeetCode Core** and choose a daily new problem limit. The queue rotates patterns and favors problems seen across more companies. Choose **LeetCode All** for full coverage. Ratings still update the review schedule. Switch to **Consolidation** for weak due problems, **Maintenance** for regular reviews or **Interview sprint** for timed practice. [How the lists and company counts work](catalog/README.md)
 
+## Patterns
+
+Browse English interview groups or your own classifications, track progress, and open problems from the **Patterns** tab. Generate editable Markdown summaries with linked lists of problems. Use **Manage** to preview creation, renames, moves, merges, splits, and removal of unused custom groups. The latest recovery copy includes the full contents of affected notes. [Patterns and recovery guide](docs/user-guide.md#explore-patterns)
+
 ## Practice, LeetCode and activity
 
 | LeetCode | Activity |
