@@ -56,6 +56,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('leaves focus mode on Escape or session completion without changing selection', () => {
+  const desk = view['desk']
+  view['focused'] = true
+  view['renderHeading']()
+  expect(desk.classList.contains('cp-focused')).toBe(true)
+  card.addEventListener('keydown', e => view['keys'](e))
+  card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(desk.classList.contains('cp-focused')).toBe(false)
+  expect(view.currentProblem()).toBe(problems[0])
+  view['focused'] = true
+  pending = []
+  view['renderHeading']()
+  expect(view['focused']).toBe(false)
+})
+
 it('keeps focus on the card after a rating, without scrolling to the queue row', async () => {
   const cardFocus = vi.spyOn(card, 'focus')
   const rowFocus = vi.spyOn(row, 'focus')

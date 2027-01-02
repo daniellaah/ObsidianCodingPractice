@@ -26,6 +26,7 @@ export class PracticeView extends ItemView {
   private selectedId = ''
   private selectionDay = ''
   private selectionFolder = ''
+  private focused = false
   private submitting = false
   private dragged = ''
   private openingNotes = new Map<string, Promise<void>>()
@@ -51,14 +52,14 @@ export class PracticeView extends ItemView {
     this.shellRoot = createRoot(root.createDiv({ cls: 'cp-shell-host' }))
     const desk = this.desk = root.ownerDocument.createElement('div')
     desk.className = 'cp-desk cp-stack'
-    // One column: today's progress, the current problem, then the rest of the queue.
+    // Keep the card first in keyboard order even in the two-column layout.
     this.headerRoot = createRoot(desk.createDiv({ cls: 'cp-queue-header' }))
     const cardColumn = desk.createDiv({ cls: 'cp-card-column' })
     const pane = cardColumn.createDiv({ cls: 'cp-pane' })
     this.currentEl = pane.createEl('section', { cls: 'cp-detail', attr: { tabindex: '-1' } })
     this.ratingStatus = cardColumn.createDiv({ cls: 'cp-rating-status', attr: { role: 'status' } })
     const drawer = desk.createDiv({ cls: 'cp-queue-drawer' })
-    // The queue always stays visible below the current problem; its rows take focus, not the list.
+    // Queue rows take focus, not the list.
     this.list = drawer.createEl('section', { cls: 'cp-rail-list', attr: { tabindex: '-1' } })
     this.list.id = 'cp-queue-' + crypto.randomUUID()
     this.list.setAttribute('aria-labelledby', this.list.id + '-heading')
@@ -157,8 +158,16 @@ export class PracticeView extends ItemView {
 
   private renderHeading() {
     const { plan, skipped } = this.plugin.today()
+    const pending = this.plugin.pending().length
+    if (!pending) this.focused = false
+    this.desk.classList.toggle('cp-focused', this.focused)
     this.headerRoot?.render(createElement(QueueHeading, {
-      t: this.plugin.t, pending: this.plugin.pending().length, done: plan.done.length, skipped: skipped.length,
+      focused: this.focused, toggle: () => {
+        this.focused = !this.focused
+        this.renderHeading()
+        this.focusQueue()
+      },
+      t: this.plugin.t, pending, done: plan.done.length, skipped: skipped.length,
       queueId: this.list.id,
     }))
   }
@@ -210,7 +219,7 @@ export class PracticeView extends ItemView {
     const row = this.list.querySelector<HTMLElement>('[aria-current="true"]')
     if (fromRow && row) row.focus({ preventScroll: true })
     else this.focusQueue()
-    // The card sits above the queue: bring it into view so the change is visible.
+    // Bring the changed card into view.
     this.currentEl.closest('.cp-pane')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
 
@@ -294,6 +303,13 @@ export class PracticeView extends ItemView {
     if (!this.isPracticeTab() || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.shiftKey) return
     const target = event.target as HTMLElement
     if (target.closest('input, textarea, select, [role=menu], [role=tablist], [contenteditable=true]')) return
+    if (event.key === 'Escape' && this.focused) {
+      this.focused = false
+      this.renderHeading()
+      this.focusQueue()
+      event.preventDefault()
+      return
+    }
     if (event.key === 'Escape' && this.list.contains(target)) {
       this.currentEl.focus()
       event.preventDefault()
