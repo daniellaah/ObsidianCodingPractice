@@ -738,3 +738,17 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
   .cp-library .cp-row-details { margin-inline-start: 22px; }
   .cp-ui .cp-mastery-filters .cp-button { padding-inline: 5px; }
 }
+
+.cp-pattern-practice { margin-block: 12px; }
+.cp-drill-actions, .cp-pattern-practice label { display: flex; align-items: center; gap: 8px; }
+.cp-drill-actions { flex-wrap: wrap; }
+.cp-drill-actions select { flex: 1 1 12rem; min-width: 0; max-width: 100%; height: 32px; text-overflow: ellipsis; }
+.cp-pattern-practice label { padding: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.cp-pattern-practice input { flex: none; }
+.cp-pattern-practice small { display: block; margin-top: 6px; }
+.cp-drill-options { max-height: 32vh; overflow-y: auto; border: 1px solid var(--cp-rule); border-radius: 8px; }
+.cp-drill-options label:hover { background: var(--background-modifier-hover); }
+@container cp-practice-view (max-width: 540px) {
+  .cp-drill-actions select { flex-basis: 100%; }
+  .cp-drill-actions .cp-button { flex: auto; }
+}

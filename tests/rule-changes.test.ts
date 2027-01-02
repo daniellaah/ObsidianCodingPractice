@@ -314,3 +314,20 @@ describe('resuming practice', () => {
     expect(plugin.pending()).toEqual(problems.slice(0, 2))
   })
 })
+
+it('saves one ordered practice batch, rechecks availability and rejects stale targets', async () => {
+  const { plugin, data } = await load()
+  const original = plugin.pending()
+  await plugin.persist()
+  const [a, , c, d] = problems
+  const ids = [d.id, 'missing', a.id, c.id, d.id]
+  expect(await plugin.addBatchToQueue(ids, tomorrow, plugin.folder)).toBe(0)
+  expect(await plugin.addBatchToQueue(ids, day, 'Other')).toBe(0)
+  const save = vi.spyOn(plugin, 'saveData').mockRejectedValueOnce(new Error('disk full'))
+  await expect(plugin.addBatchToQueue(ids, day, plugin.folder)).rejects.toThrow('disk full')
+  expect(plugin.pending()).toEqual(original)
+  const add = () => plugin.addBatchToQueue(ids, day, plugin.folder)
+  expect(await Promise.all([add(), add()])).toEqual([2, 0])
+  expect(save).toHaveBeenCalledTimes(2)
+  expect((await load(day, data())).plugin.pending()).toEqual([d, c, ...original])
+})

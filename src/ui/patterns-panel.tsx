@@ -8,6 +8,7 @@ import { generateDialog } from './pattern-dialog'
 import { pagePath } from '../patterns/pages'
 import { Button, Input, Progress } from './controls'
 import { mastery, masterySummary } from '../mastery'
+import { PatternPractice } from './pattern-practice'
 import { MasteryIcon, masteryLabels } from './mastery'
 import type { Translate } from '../strings'
 
@@ -100,6 +101,8 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
             {path && plugin.app.vault.getFileByPath(path) && <Button onClick={() => plugin.run(() => plugin.openNote({ path }))}>{t('Open note','打开笔记')}</Button>}
           </div>
           <GroupStats summary={ranked.summaries.get(current.problems)!} t={t}/>
+          {!!current.sections.length && <PatternPractice key={JSON.stringify([mode, current.name, query, plugin.day()])}
+            plugin={plugin} pattern={current}/>}
           {!current.sections.length && <p className="cp-muted">{t('Choose Manage to create your first sub-pattern.','点击管理创建第一个子分类。')}</p>}
           {current.sections.map((s, i) => {
             const id = JSON.stringify([mode, current.name, s.name, query])
