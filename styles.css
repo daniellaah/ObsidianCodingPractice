@@ -427,6 +427,12 @@
 .cp-card-face summary { cursor: pointer; }
 .cp-focused .cp-related, .cp-feedback:not(:has(.cp-related, .cp-causes)) { display: none; }
 .cp-feedback .cp-related { margin-top: 10px; color: var(--text-muted); }
+.cp-variants { margin-block: 10px 16px; }
+.cp-variants summary { cursor: pointer; font-weight: var(--font-medium); color: var(--text-normal); }
+.cp-variants section { border-inline-start: 2px solid var(--interactive-accent); margin-top: 12px; padding-inline-start: 12px; }
+.cp-variants section > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 5px; }
+.cp-variants a { color: var(--text-normal); overflow-wrap: anywhere; }
+.cp-variants p { margin: 6px 0; color: var(--text-muted); }
 .cp-related summary { cursor: pointer; }
 .cp-related-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; align-items: center; padding-block: 8px; }
 .cp-related-row div { overflow-wrap: anywhere; }

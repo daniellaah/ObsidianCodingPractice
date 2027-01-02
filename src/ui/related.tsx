@@ -5,6 +5,7 @@ import { displayTitle, type Problem } from '../model'
 import { mastery } from '../mastery'
 import { relatedProblems } from '../related'
 import { MasteryIcon, masteryLabels } from './mastery'
+import { Variants } from './variants'
 import { Button } from './controls'
 
 export function Related({ plugin, problem, previous = false }: {
@@ -19,6 +20,7 @@ export function Related({ plugin, problem, previous = false }: {
     .filter(({ problem: p }) => !plugin.queueStatus(p) && !plugin.identities.blockedPaths(p.id).length).slice(0, 3) : []
   return <details className="cp-related" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>{previous && '#' + problem.number + ' · '}{t('Similar problems','相似题')}</summary>
+    {open && <Variants plugin={plugin} visible={new Set([problem.id])}/>}
     {open && !rows.length && <p>{t('No other eligible problems in this sub-pattern.', '相同子分类暂无可加入的题目。')}</p>}
     {rows.map(({ problem: p, shared }) => <div className="cp-related-row" key={p.id}>
       <MasteryIcon level={mastery(p)} labels={masteryLabels(t)}/>
