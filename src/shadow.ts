@@ -8,7 +8,7 @@ const retention = 0.9
 type Sample = { probability: number; success: boolean; recorded: boolean }
 type Memory = ReturnType<typeof model.next_state>
 
-function dailyRatings(history: Attempt[], through: string) {
+export function dailyRatings(history: Attempt[], through: string) {
   const days = new Map<string, Attempt>()
   for (const attempt of history) {
     if (attempt.scheduled && attempt.date <= through) days.set(attempt.date, attempt)

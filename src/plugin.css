@@ -752,3 +752,21 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
   .cp-drill-actions select { flex-basis: 100%; }
   .cp-drill-actions .cp-button { flex: auto; }
 }
+
+.cp-trend-dates { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.cp-topic summary small { white-space: nowrap; }
+.cp-trends .cp-page-heading { margin-bottom: 6px; }
+.cp-trend-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 14px; margin: 16px 0; }
+.cp-trend-metrics dt, .cp-trend-help { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.cp-trend-metrics dd { margin: 3px 0 0; font-size: 1.35rem; font-weight: var(--font-semibold); font-variant-numeric: tabular-nums; }
+.cp-trend-metrics small { font-weight: normal; white-space: nowrap; }
+.cp-trend-help { margin-block-end: 20px; }
+.cp-trends summary { cursor: pointer; overflow-wrap: anywhere; }
+.cp-topic { border-top: 1px solid var(--cp-rule); padding-block: 10px; }
+.cp-topic summary { font-weight: var(--font-medium); }
+.cp-topic > .cp-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.cp-topic .cp-pattern-practice { margin-block: 8px; }
+@container cp-practice-view (max-width: 540px) {
+  .cp-trend-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .cp-trend-metrics dd small { display: block; }
+}

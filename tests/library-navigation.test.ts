@@ -8,6 +8,7 @@ import { defaultSettings } from '../src/config'
 import { studySkill } from '../src/interview'
 import { parseProblem } from '../src/model'
 import { PracticeSettings } from '../src/settings'
+import { LearningProgress } from '../src/ui/learning-progress'
 import { PracticeTabs } from '../src/ui/practice-tabs'
 
 vi.mock('obsidian', () => ({ Modal: class {}, Menu: class {}, Notice: class {}, PluginSettingTab: class {} }))
@@ -239,4 +240,21 @@ it('targets weak problems first and offers distinct eligible selections across s
   expect(add.textContent).toContain('4')
   await act(() => add.click())
   expect(addBatchToQueue.mock.calls[1][0]).toEqual([3,1,4,0].map(i => problems[i].id))
+}))
+
+it('lets Activity target current weak questions even outside the selected trend period', () => withLibrary(async root => {
+  const p = parseProblem('x.md', { problem_id: 'leetcode:99999', title: 'Example',
+    patterns: ['Graph'], subpatterns: ['DFS'], practice_log: ['2026-01-01 again'] })
+  if (typeof p === 'string') throw Error(p)
+  const addBatchToQueue = vi.fn().mockResolvedValue(1)
+  const day = '2026-01-31'
+  const plugin = { t: (en: string) => en, config: defaultSettings, folder: 'Test', day: () => day,
+    problems: () => [p], queueStatus: () => undefined, identities: { blockedPaths: () => [] },
+    run: (action: () => Promise<void>) => action(), addBatchToQueue } as unknown as CodingPlugin
+  await act(() => root.render(createElement(LearningProgress, { plugin, day })))
+  await act(() => document.querySelector<HTMLButtonElement>('.cp-trends [aria-pressed=false]')!.click())
+  expect(document.querySelector('.cp-trend-dates')?.textContent).toContain('2026-01-25')
+  expect(document.querySelector('.cp-topic summary')?.textContent).toContain('Graph / DFS')
+  await act(() => document.querySelector<HTMLButtonElement>('.cp-topic .cp-drill-actions button')!.click())
+  expect(addBatchToQueue).toHaveBeenCalledExactlyOnceWith([p.id], day, 'Test')
 }))

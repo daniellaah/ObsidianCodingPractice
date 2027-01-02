@@ -40,11 +40,11 @@ export function PatternPractice({ plugin, pattern }: { plugin: CodingPlugin; pat
   }
   return <div className="cp-pattern-practice">
     <div className="cp-drill-actions">
-      <select aria-label={t('Practice sub-pattern','专项练习范围')} value={target?.name ?? ''} disabled={busy}
+      {pattern.sections.length > 1 && <select aria-label={t('Practice sub-pattern','专项练习范围')} value={target?.name ?? ''} disabled={busy}
         onChange={e => { setSection(e.target.value); select(null) }}>
         <option value="">{t('All sub-patterns','全部子分类')}</option>
         {pattern.sections.map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
-      </select>
+      </select>}
       <Button variant="default" disabled={busy || !picks.length} onClick={e => { if (e.detail < 2) add() }}
         title={t('Add to today’s queue, weak problems first','加入今日练习队列，薄弱题优先')}>
         <Plus aria-hidden="true"/>{selected ? t('Add selected','加入所选') : t('Targeted practice','专项练习')} · {picks.length}

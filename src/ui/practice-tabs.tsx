@@ -3,6 +3,7 @@ import { Select } from '@base-ui/react/select'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'lucide-react'
 import { resolveGoal, resolveProblem } from '../patterns/names'
 import { companiesFor } from '../interview'
+import { LearningProgress } from './learning-progress'
 import { InterviewProgress } from './interview-progress'
 import { builtInProblems } from '../import-library'
 import { inList, LIST_KEYS, isBuiltInSet, LISTS, setLabel } from '../problem-lists'
@@ -382,6 +383,7 @@ function ActivityPage({ plugin, picked, pick }: { plugin: CodingPlugin; picked: 
   return <section className="cp-page"><header className="cp-page-heading"><h2>{t('Activity','练习活动')}</h2><span className="cp-muted">{start} — {day}</span></header>
     <dl className="cp-metrics">{[[t('Current streak','当前连续天数'),a.streak],[t('Longest streak','最长连续天数'),a.longest],[t('Active days','练习天数'),a.days],[t('Attempts','练习次数'),a.practices]].map(([label,value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <LearningProgress plugin={plugin} day={day}/>
     <section className="cp-calendar-card"><div className="cp-page-heading"><h3>{t('Practice calendar','练习日历')}</h3>
       <button type="button" className="cp-button" aria-pressed={compact} onClick={() => setCompact(!compact)}>{t('12-week view','12 周视图')}</button></div>
       <div className="cp-calendar-grid"><div className="cp-weekdays" aria-hidden="true">{t('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(s => <span key={s}>{s}</span>)}</div>
