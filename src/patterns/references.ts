@@ -51,7 +51,7 @@ export function renameProperties(text: string, fields: Fields, parent: Definitio
 
 export type Target = {
   path: string; heading?: string; to: string; nextHeading?: string
-  title?: string; newTitle?: string
+  title?: string; newTitle?: string; mergingInto?: Set<string>
   section?: { start: number; end: number; outside: Set<string>; inside: Set<string>; destination: Set<string> }
 }
 
@@ -66,6 +66,8 @@ export function retarget(app: App, file: TFile, text: string, target: Target) {
     const heading = hash < 0 ? '' : raw.slice(hash+1)
     const source = link ? app.metadataCache.getFirstLinkpathDest(link,file.path)?.path : file.path
     if (source !== target.path) return
+    if (heading && heading !== target.title && target.mergingInto?.has(heading))
+      throw Error('Resolve the ambiguous reference in ' + file.path + ': ' + raw)
     const { section } = target
     const moving = section && file.path === target.path && offset !== undefined && offset >= section.start && offset < section.end
     const matches = heading === target.heading

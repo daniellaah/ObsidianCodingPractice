@@ -255,3 +255,18 @@ it('retargets nested headings and block IDs and keeps outgoing local links on mo
   expect(files.get(dest)).toContain('[[Coding/Patterns/Graph#Multi-Source BFS]]')
   expect(files.get('Journal.md')).toBe('[[Coding/Patterns/Traversal#A unique heading]] and [[Coding/Patterns/Traversal#^sample]]')
 })
+
+it('blocks a parent merge that would send an incoming heading link to a different summary', async () => {
+  const { plugin, files, apply } = await setup([200,1])
+  const { defs } = await inventory(plugin)
+  const a = defs.find(d=>d.name==='Graph')!, b = defs.find(d=>d.name==='Array & Hash')!
+  const ref = '[[Graph#My Notes]]'
+  files.set('Journal.md',ref)
+  vi.spyOn(plugin.app.metadataCache,'getFirstLinkpathDest').mockImplementation(()=>plugin.app.vault.getFileByPath(graph))
+  vi.spyOn(plugin.app.metadataCache,'getFileCache').mockImplementation(f=>f.path==='Journal.md' ? {links:[
+    {original:ref,link:'Graph#My Notes',position:{start:{offset:0},end:{offset:ref.length}}}
+  ]} as never : {})
+  const original = new Map(files)
+  await expect(apply({kind:'merge',parent:a.id,target:b.id})).rejects.toThrow('ambiguous reference')
+  expect(files).toEqual(original)
+})

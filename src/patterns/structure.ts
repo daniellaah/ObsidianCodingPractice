@@ -105,7 +105,8 @@ export async function restructure(plugin: CodingPlugin, data: Inventory, op: Str
     const range = child ? extract(source,child.name) : undefined
     const section = range ? {start:range.start,end:range.end,...anchors(source,range.start,range.end),
       destination:target === parent ? new Set<string>() : anchors(dest).inside} : undefined
-    const link = {section,title:parent.name,newTitle:target.name,path:from, heading:child?.name, to:op.kind==='delete' ? from + '.removed' : to,
+    const mergingInto = op.kind === 'merge' && !child ? anchors(dest).inside : undefined
+    const link = {section,mergingInto,title:parent.name,newTitle:target.name,path:from, heading:child?.name, to:op.kind==='delete' ? from + '.removed' : to,
       nextHeading:sibling?.name}
     for (const file of plugin.app.vault.getMarkdownFiles()) {
       const before = await plugin.app.vault.read(file)
