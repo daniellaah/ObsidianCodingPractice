@@ -559,7 +559,6 @@
   }
   .cp-library .cp-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(5)) { display: none; }
   .cp-library .cp-table th:nth-child(4) { width: 6.5em; }
-  .cp-library .cp-table td:first-child:not(:has(details[open])) > .cp-muted { display: none; }
   .cp-library .cp-row-details { color: var(--text-muted); font-weight: normal; }
   .cp-library .cp-row-details summary { padding: 0; font-size: var(--font-ui-smaller); }
 }

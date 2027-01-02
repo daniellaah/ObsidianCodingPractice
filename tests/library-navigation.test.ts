@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest'
 import type { Setting } from 'obsidian'
 import type CodingPlugin from '../src/main'
 import { defaultSettings } from '../src/config'
+import { studySkill } from '../src/interview'
 import { parseProblem } from '../src/model'
 import { PracticeSettings } from '../src/settings'
 import { PracticeTabs } from '../src/ui/practice-tabs'
@@ -113,6 +114,10 @@ it('shares the study lists across wide and compact navigation without a second a
   expect(list.options[0].textContent).toBe('LeetCode All · 2')
   expect(document.querySelector('.cp-library-summary')!.textContent).not.toContain('Most companies first')
   expect(document.querySelector('.cp-table tbody')!.textContent).not.toContain('Companies')
+  // In All, #981 has a different study skill from its Design sub-pattern.
+  expect(studySkill(problems[0])).toBe('Lower and Upper Bounds')
+  expect(document.querySelector('.cp-table tbody')!.textContent).not.toContain(studySkill(problems[0]))
+  expect(document.querySelector('.cp-techniques')?.textContent).toBe('Versioned Queries')
   const choose = (key: string) => act(() => {
     list.value = key
     list.dispatchEvent(new window.Event('change', { bubbles: true }))
