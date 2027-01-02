@@ -2,7 +2,7 @@ import { algorithmCatalog, designSkill, interviewEntry, skillName } from '../int
 import { parentPatterns, type Problem } from '../model'
 
 export type Grouping = 'interview' | 'notes'
-export type Section = { name: string; problems: Problem[] }
+export type Section = { name: string; problems: Problem[]; matches?: Problem[] }
 export type Pattern = Section & { sections: Section[] }
 export const UNCLASSIFIED = 'Uncategorized'
 
@@ -55,7 +55,7 @@ export function searchGroups(groups: Pattern[], query: string) {
         const value = [group.name, section.name, p.number, p.title].join(' ').toLowerCase()
         return words.every(word => value.includes(word))
       })
-      return problems.length ? [{ ...section, problems }] : []
+      return problems.length ? [{ ...section, matches: problems }] : []
     })
     return sections.length ? [{ ...group, sections }] : []
   })

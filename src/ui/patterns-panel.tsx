@@ -61,7 +61,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
               <Button variant="ghost" aria-expanded={open} onClick={() => expand(prev => ({ ...prev, [id]: !open }))}>
                 <ChevronRight size={15} aria-hidden="true"/>{s.name}<small>{practiced(s)}/{s.problems.length}</small>
               </Button>
-              {open && s.problems.map(link)}
+              {open && (s.matches ?? s.problems).map(link)}
             </div>
           })}
         </article>

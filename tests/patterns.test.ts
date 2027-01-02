@@ -24,7 +24,9 @@ it('distinguishes note techniques from interview groups and preserves explicit c
   const samples = [200,695,994].map(problem)
   const group = groupProblems(samples, 'interview')[0]
   expect(group.sections.map(s => s.name)).toEqual(['Grid Search and Connected Components', 'Multi-Source BFS'])
-  expect(searchGroups([group], 'islands number')[0].sections[0].problems).toEqual([problem(200)])
+  const filtered = searchGroups([group], 'islands number')[0].sections[0]
+  expect(filtered.problems).toHaveLength(2)
+  expect(filtered.matches).toEqual([problem(200)])
   const native = groupProblems(samples, 'notes')[0]
   expect(native.problems).toHaveLength(3)
   expect(native.sections.map(s => s.name)).toEqual(['BFS','DFS','DSU','Multi-Source BFS'])
