@@ -640,3 +640,36 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 .theme-dark .cp-ui .cp-reason-new { color: #b09cf0; }
 .theme-dark .cp-ui .cp-reason-review { color: #7fb4f0; }
 .theme-dark .cp-ui .cp-reason-overdue { color: #f29a6e; }
+
+/* Patterns */
+.cp-patterns { max-width: 1160px; margin-inline: auto; padding: clamp(12px, 3cqi, 32px); }
+.cp-patterns > header, .cp-pattern-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.cp-patterns > header { margin-block-end: 18px; }
+.cp-patterns :is(h2,h3) { margin: 0; overflow-wrap: anywhere; }
+.cp-patterns .cp-search { margin-inline-start: auto; flex: 1 1 226px; max-width: 360px; min-width: 0; }
+.cp-patterns .cp-search input { width: 100%; }
+.cp-pattern-layout { display: grid; grid-template-columns: minmax(190px, 28%) minmax(0, 1fr); gap: 24px; align-items: start; }
+.cp-pattern-layout > nav { display: grid; gap: 2px; }
+.cp-pattern-layout > select { display: none; }
+.cp-pattern-layout article { border-radius: 12px; border: 1px solid var(--cp-rule); padding: 20px; background: var(--background-primary); }
+.cp-pattern-layout small, .cp-pattern-stats { font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.cp-pattern-layout small { margin-inline-start: auto; }
+.cp-pattern-stats { margin: 8px 0 18px; }
+.cp-pattern-stats [data-slot="progress"] { flex: 1; min-width: 56px; }
+.cp-pattern-layout .cp-button { width: 100%; white-space: normal; height: auto; min-height: 36px; padding: 10px; overflow-wrap: anywhere; text-align: start; justify-content: flex-start; }
+.cp-pattern-layout .cp-button[aria-pressed="true"] { background: var(--background-modifier-hover); box-shadow: inset 3px 0 var(--interactive-accent); font-weight: var(--font-semibold); }
+.cp-pattern-section { border-top: 1px solid var(--cp-rule); padding-block: 4px; }
+.cp-pattern-section .cp-button[aria-expanded="true"] svg { transform: rotate(90deg); }
+.cp-pattern-layout svg { flex-shrink: 0; }
+.cp-pattern-layout a.cp-pattern-link { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text-normal); padding: 7px 10px 7px 32px; overflow-wrap: anywhere; font-size: var(--font-ui-small); }
+.cp-pattern-link:hover { background: var(--background-modifier-hover); }
+.cp-pattern-link svg { color: var(--text-faint); }
+.cp-pattern-link svg[aria-label="Practiced"] { color: var(--text-success); }
+.cp-patterns :focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+@container cp-practice-view (max-width: 640px) {
+  .cp-pattern-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cp-pattern-layout > nav { display: none; }
+  .cp-pattern-layout > select { display: block; width: 100%; min-width: 0; }
+  .cp-pattern-layout article { padding: 12px; }
+  .cp-patterns .cp-search { margin: 0; max-width: none; }
+}

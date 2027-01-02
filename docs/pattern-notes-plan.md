@@ -1,6 +1,6 @@
 # LeetCode Pattern Notes and Classification Management
 
-**Draft for review** · Based on [PR #101](https://github.com/daniellaah/ObsidianCodingPractice/pull/101) at `cc883e1`. Both commands below are proposed features.
+**Implementation plan** · Based on [PR #101](https://github.com/daniellaah/ObsidianCodingPractice/pull/101) at `cc883e1`. Features are listed in delivery order below.
 
 Open `Graph.md` to review your explanations and follow a link to practice a problem. Rename Graph to Graph Algorithms or a sub-pattern to Flood Fill from the library. Keep your summaries, links, and practice history through each change.
 
@@ -17,6 +17,55 @@ Open `Graph.md` to review your explanations and follow a link to practice a prob
 **Language rule** — Use English for all generated content, including file names, headings, sub-pattern names, prompts, link labels, placeholders, and diagnostics. Leave personal notes in their original language. Never translate or rewrite user-authored text. If a custom label needs an English display name, request one in the preview and preserve the original property. Use the real file path as the link target even when its name is in another language.
 
 The [English sub-pattern list](pattern-notes-labels.md) covers all 161 groups, with a problem count and an example for each. The bundled catalog currently contains Chinese skill labels. Use the reviewed English names for new imports and generated headings unless the vault has a saved English name for that ID. Keep the same problem IDs, group memberships, and Design cross-listings. Generating pages for existing notes leaves their original properties unchanged.
+
+## Patterns tab and interaction design
+
+The main navigation reads **Practice · LeetCode · Patterns · Activity**. Opening Patterns loads the indexed LeetCode library, independent of the current study list and today's queue. Opening a problem or a pattern note uses Obsidian's native editor. Practice shortcuts stay inactive while browsing.
+
+### Layout at a glance
+
+The example below uses only the three sample problems. Counts reflect distinct problems with at least one recorded attempt, including backfills. A cross-listed problem counts once in each relevant group and once in the overall total.
+
+```text
+Practice     LeetCode     Patterns     Activity
+                          ━━━━━━━━
+Patterns                         [Generate notes] [Manage]
+[ Search patterns or problems         ] [Interview groups ▾]
+──────────────────────────┬────────────────────────────────────────
+Graph                1/3  │ Graph                    [Open note]
+                          │ 1 of 3 practiced  ━━━━━──────────
+                          │
+                          │ ▾ Grid Search and Connected Components  1/2
+                          │   ✓  200. Number of Islands
+                          │   ○  695. Max Area of Island
+                          │ ▸ Multi-Source BFS                       0/1
+```
+
+- **Wide panes** use two columns. The left list shows the active pattern with an accent edge and a practiced/total count. The right side shows its name, a labeled progress bar, and expandable sub-patterns with independent counts. The first group opens by default. Problem rows pair a status icon with a linked number and title.
+- **Compact panes** at 640 px or below replace the left list with a native pattern picker. The toolbar wraps, long names break across lines, and counts stay visible. At 320 px, the user can reach every action without horizontal scrolling. Use Obsidian theme variables, readable focus rings, and text or icons alongside color in both light and dark themes.
+- **Search** accepts pattern names, sub-patterns, numbers, and title words. Matching a parent shows all its groups. Matching a problem reveals its group. Search changes visibility only. Clear the query to return to the previous selection. Keep search and expanded groups when switching tabs in one view. Reset when the problem folder changes.
+- **Keyboard** users navigate the main tabs with arrow keys. Tab advances through the toolbar, pattern list, disclosures, and links. Enter opens links, Space toggles buttons, Escape clears search or closes the current dialog. Ctrl/Cmd-click opens a note in another tab. After cancel or apply, restore focus to the initiating control or the renamed item. Expose selection, expansion, progress, and result announcements to assistive technology.
+
+### User journeys
+
+1. **Browse and write.** Search for 200, open Grid Search and Connected Components, then open the problem. Return to Patterns and choose **Open note** to edit Graph in Obsidian. For an ungenerated page, offer **Generate notes**. The plugin never edits the user's summary in the browser.
+2. **Generate.** Select the grouping mode and destination. Review affected files, additions, removals, and conflicts. Expand a file to inspect the diff. Show a disabled apply action while checking or writing. Cancel writes nothing. Report the number of updated pages, link to the result, and show **Up to date** on a repeat run.
+3. **Manage.** Select a parent or child, choose an action, and fill in the name or destination. Keep the current name visible. Validate empty names, invalid paths, and collisions inline. Present a preview with explicit file counts, then require confirmation. Restore the selected ID after a rename. Provide **Undo last classification change** for saved operations.
+4. **Reorganize.** Pick a destination for a move or merge. Display both groups, overlaps, and affected notes before applying. For a split, review individual problem selections. Deletion shows unmet safety conditions. A menu and form provide a keyboard-accessible route for every operation. Drag-and-drop is optional and must only open a preview.
+
+### States and checks
+
+| State | What the user sees and can do |
+| --- | --- |
+| Loading | Announce indexing. Wait for a complete library before enabling writes. |
+| Empty library | Explain where to import LeetCode problems. Keep custom creation available once management ships. |
+| No matches | Show a clear-search action and keep the query editable. |
+| Classification missing | Show an Uncategorized group and identify unresolved problems before generation. |
+| Conflict or stale preview | Display the affected path and reason. Preserve the user's input and offer a fresh preview. |
+| Interrupted write | List completed paths and show recovery actions. Disable duplicate submissions. |
+| Success | Announce changes, keep the selected pattern, and provide the relevant open or undo action. |
+
+Check both themes at 320, 640, and 1024 px, including long names, keyboard-only operation, empty data, a 607-problem library, and returning from the native editor. Ship in sequence. First deliver browsing and English grouping, then note generation, then creation and renaming, then structural operations. Each batch requires independent review and green checks on its own latest commit before the next begins.
 
 ## Manage patterns and sub-patterns
 

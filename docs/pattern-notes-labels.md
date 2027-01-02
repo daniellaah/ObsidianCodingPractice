@@ -1,6 +1,6 @@
 # Proposed English Sub-Pattern Names
 
-[Pattern notes plan](pattern-notes-plan.md) · Draft for review
+[Pattern notes plan](pattern-notes-plan.md) · English catalog
 
 The table for each pattern lists proposed English headings, the number of distinct problems in each group, and one example. The 607 problems have 618 group memberships because 11 problems also appear in Design. The names apply to built-in classifications. Personal notes and tags remain unchanged.
 

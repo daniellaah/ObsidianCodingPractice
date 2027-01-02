@@ -16,7 +16,9 @@ import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigge
 import { SubpatternPills } from './subpattern-pills'
 import { ShadowReport } from './shadow-report'
 
-export type PracticeTab = 'practice' | 'leetcode' | 'activity'
+import { PatternsPanel } from './patterns-panel'
+
+export type PracticeTab = 'practice' | 'leetcode' | 'patterns' | 'activity'
 export function PracticeTabs({ plugin, desk, tab, change }: {
   plugin: CodingPlugin; desk: HTMLElement; tab: PracticeTab; change: (tab: PracticeTab) => void
 }) {
@@ -28,11 +30,15 @@ export function PracticeTabs({ plugin, desk, tab, change }: {
     <div className="cp-navigation"><TabsList aria-label={t('Practice navigation', '练习导航')}>
       <TabsTrigger value="practice">{t('Practice', '练习')}</TabsTrigger>
       <TabsTrigger value="leetcode">LeetCode</TabsTrigger>
+      <TabsTrigger value="patterns">Patterns</TabsTrigger>
       <TabsTrigger value="activity">{t('Activity', '活动')}</TabsTrigger>
     </TabsList></div>
     {!plugin.ready && <p className="cp-empty" role="status">{t('Reading problem notes…','正在读取题目笔记…')}</p>}
     <TabsContent keepMounted value="practice" className="cp-tab-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
     <LibraryPanel plugin={plugin} active={tab === 'leetcode'}/>
+    <TabsContent keepMounted value="patterns" className="cp-tab-panel">
+      {plugin.ready && <PatternsPanel plugin={plugin} key={plugin.folder} active={tab === 'patterns'}/>}
+    </TabsContent>
     <TabsContent keepMounted value="activity" className="cp-tab-panel">{plugin.ready && (tab === 'activity') && <ActivityPage plugin={plugin} picked={activityDate} pick={setActivityDate}/>}</TabsContent>
   </Tabs>
 }
