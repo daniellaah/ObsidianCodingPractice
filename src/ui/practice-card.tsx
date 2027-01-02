@@ -7,6 +7,7 @@ import { ratingDescription, ratingLabel, relativeDay, showReviewInterval, type T
 import { displayGrouping } from '../patterns/names'
 import { heat, interviewEntry } from '../interview'
 import { Stopwatch, durationLabel } from '../practice-session'
+import { Related } from './related'
 import { Timeline } from './timeline'
 import { Badge, Button } from './controls'
 
@@ -141,6 +142,7 @@ export function PracticeCard({ plugin, problem, openNote, rate, clock }: {
           {pattern(problem)} · {skill(problem)} · {t('Companies', '公司数')} {heat(problem)}
         </details>}
       <Timeline plugin={plugin} problem={problem}/>
+      <Related plugin={plugin} problem={problem}/>
     </div>
     <div className="cp-rating-bar" aria-busy={busy}>
       {last && <p className="cp-rated-today">{t('Rated today', '今天已评')} · {ratingLabel(last.rating,t)} · {t('Rating again adds a record.', '再次评级将追加一条记录。')}</p>}

@@ -7,6 +7,7 @@ import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
 import type { RatingReceipt } from './main'
 import { ratingLabel, showReviewInterval } from './strings'
 import { QueueHeading, SessionEnd } from './ui/queue-heading'
+import { Related } from './ui/related'
 import { CausePrompt } from './ui/cause-prompt'
 import { PracticeCard } from './ui/practice-card'
 import { Stopwatch } from './practice-session'
@@ -266,9 +267,10 @@ export class PracticeView extends ItemView {
       this.lastReceipt = undefined
     }
     const last = this.lastReceipt
-    this.feedbackRoot?.render(last?.saveCause && last.canUndo()
-      ? createElement(CausePrompt, { key: this.receiptIndex, plugin: this.plugin, problem: last.problem, save: last.saveCause })
-      : null)
+    this.feedbackRoot?.render(last && last.canUndo() ? createElement('div', { key: this.receiptIndex },
+      last.saveCause && createElement(CausePrompt, { plugin: this.plugin, problem: last.problem, save: last.saveCause }),
+      createElement(Related, { plugin: this.plugin, problem: last.problem, previous: true }),
+    ) : null)
     const label = last ? [t('Rated ', '已评 ') + displayTitle(last.problem), ratingLabel(last.rating, t),
       showReviewInterval(this.plugin.config.studyMode) && t('review in ' + last.days + 'd', last.days + ' 天后复习'),
     ].filter(Boolean).join(' · ') : ''
