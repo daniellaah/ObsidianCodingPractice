@@ -14,6 +14,20 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 ![First import showing the three starter lists, destination folder and import button](screenshots/onboarding.png)
 
+## Mastery
+
+Mastery estimates progress from self-ratings without affecting scheduling. Only the last scheduled rating per day counts. Backfills count towards practice coverage only.
+
+| Level | Evidence |
+| --- | --- |
+| Unpracticed | No valid history |
+| Weak | Latest scheduled rating is Again |
+| Learning | Latest scheduled rating is Hard, or only backfills exist |
+| Familiar | Latest scheduled rating is Good or Easy, short of mastery |
+| Mastered | An uninterrupted run of Good or Easy ratings spanning at least seven days. Again or Hard resets the run |
+
+The mastery rate divides mastered problems by practiced problems. Each problem counts once per group. Groups with fewer than three practiced problems show counts only.
+
 ## Explore Patterns
 
 Choose **Patterns** to browse your indexed problems by interview group or note classification. Search by title, number, pattern, or sub-pattern. Select a pattern, expand a group, and follow a problem link to open its Markdown note. Hold Ctrl or Command to open another tab. The compact layout provides a pattern picker. Progress counts distinct rated problems per pattern, including backfills. Searching does not change the queue or the notes.
