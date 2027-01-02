@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Select } from '@base-ui/react/select'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'lucide-react'
-import { displayGrouping, resolveGoal, resolveProblem } from '../patterns/names'
-import { companiesFor, interviewEntry } from '../interview'
+import { resolveGoal, resolveProblem } from '../patterns/names'
+import { companiesFor } from '../interview'
 import { InterviewProgress } from './interview-progress'
 import { builtInProblems } from '../import-library'
 import { inList, LIST_KEYS, isBuiltInSet, LISTS, setLabel } from '../problem-lists'
@@ -115,7 +115,6 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
   }, [list, set, filters, scope, sort])
   const { day, unavailable } = plugin.today()
   const heading = t('LeetCode library', 'LeetCode 题库')
-  const { pattern: studyPattern, skill: studySkill } = displayGrouping(list, plugin.patternDefinitions)
   const ids = useMemo(() => new Set(problems.map(p => p.id)), [problems])
   const missing = builtInProblems.some(p => !ids.has(p.id))
   const pool = useMemo(() => libraryMembers(problems, list).map(p => resolveProblem(plugin.patternDefinitions, p)), [problems, list, plugin.patternDefinitions])
@@ -303,8 +302,6 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       }}>
       <td>
         <NoteLink plugin={plugin} problem={p}/>
-        {interviewEntry(p) && !p.subpatterns.includes(studySkill(p)) &&
-          <div className="cp-muted" title={studyPattern(p) + ' · ' + studySkill(p)}>{studySkill(p)}</div>}
         <details className="cp-row-details">
           <summary>{t('Details','详情')}</summary>
           <div className="cp-row-difficulty">{t('Difficulty','难度')} · <DifficultyBadge difficulty={p.difficulty}/></div>
