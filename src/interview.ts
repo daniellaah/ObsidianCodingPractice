@@ -1,3 +1,4 @@
+import labels from '../catalog/skills.json'
 import design from '../catalog/design.json'
 import base from '../catalog/interview.json'
 import original from '../catalog/problems.json'
@@ -9,10 +10,12 @@ export type StudyMode = typeof STUDY_MODES[number]
 export const SKILL_STRATEGIES = ['heat', 'least-recent', 'heat-band'] as const
 export type SkillStrategy = typeof SKILL_STRATEGIES[number]
 
-const interview: typeof base = [...base, ...design.additional]
+const skills = new Map(Object.entries(labels))
+export const skillName = (name: string) => skills.get(name)?.name ?? name
+const interview: typeof base = [...base, ...design.additional].map(row => ({ ...row, skill: skillName(row.skill) }))
 
 // Secondary Design skills extend the library without changing the primary technique in other plans.
-const designSkills = new Map([...interview.filter(row => row.pattern === 'Design'), ...design.related]
+const designSkills = new Map([...interview.filter(row => row.pattern === 'Design'), ...design.related.map(row => ({ ...row, skill: skillName(row.skill) }))]
   .map(row => ['leetcode:' + row.number, row.skill]))
 export const designSkill = (p: Pick<Problem, 'id'>) => designSkills.get(p.id)
 

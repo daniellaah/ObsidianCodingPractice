@@ -16,6 +16,7 @@ export type Problem = {
   difficulty: Difficulty; problemSets: string[]; patterns: string[]; subpatterns: string[]; companies: string[]
   /** Each sub-pattern with the pattern it belongs to: two patterns can each have a sub-pattern of one name. */
   goals: Goal[]
+  explicitClassification?: boolean
   /** Rated practices from the practice_log property, oldest first. */
   attempts: Attempt[]
   suspended: boolean
@@ -103,6 +104,7 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
   return {
     id, path, title: title.trim(), number, url, difficulty,
     problemSets: strings(properties.problem_sets), companies: strings(properties.companies),
+    ...([...strings(properties.patterns), ...strings(properties.subpatterns)].some(s => s.startsWith('[[')) ? { explicitClassification: true } : {}),
     patterns, goals, subpatterns: [...new Set(goals.map(goal => goal.name))],
     attempts: parseLog(properties.practice_log),
     suspended: properties.suspended === true,

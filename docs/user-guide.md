@@ -14,6 +14,10 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 ![First import showing the three starter lists, destination folder and import button](screenshots/onboarding.png)
 
+## Explore Patterns
+
+Choose **Patterns** to browse your indexed problems by interview group or note classification. Search by title, number, pattern, or sub-pattern. Select a pattern, expand a group, and follow a problem link to open its Markdown note. Hold Ctrl or Command to open another tab. The compact layout provides a pattern picker. Progress counts distinct rated problems per pattern, including backfills. Searching does not change the queue or the notes.
+
 ## Choose an interview plan
 
 In **Settings → Coding Practice**, choose the learning mode and LeetCode scope, save the rules and choose whether to replan today. Upgrades keep maintenance mode unless you choose a different mode. The [catalog notes](../catalog/README.md) describe the company snapshot and lists.
@@ -94,7 +98,7 @@ Except during first-pass LeetCode practice, rating buttons show the next review 
 
 ### Keyboard controls
 
-Focus the active **Practice**, **LeetCode** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. With a queue row focused, **J / K** and the arrows move focus between rows. **Enter** or **Space** selects the row. **Esc** focuses the card, and rating, copy and open-original shortcuts always act on the card. You can use **Shift + F10** on a focused library title to open its actions.
+Focus the active **Practice**, **LeetCode**, **Patterns** or **Activity** tab and use **← / →** to switch pages. With the practice card focused, use **J / ↓** and **K / ↑** to move forward and back, **1–4** to rate, **O** to open the original problem, **Enter** to open its note and **C** to copy the practice prompt. With a queue row focused, **J / K** and the arrows move focus between rows. **Enter** or **Space** selects the row. **Esc** focuses the card, and rating, copy and open-original shortcuts always act on the card. You can use **Shift + F10** on a focused library title to open its actions.
 
 ## Browse the library and add a problem
 

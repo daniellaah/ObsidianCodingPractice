@@ -125,7 +125,7 @@ export class PracticeView extends ItemView {
 
   override async setState(state: unknown, result: ViewStateResult) {
     if (state && typeof state === 'object' && 'tab' in state) {
-      if (state.tab === 'practice' || state.tab === 'leetcode' || state.tab === 'activity') this.tab = state.tab
+      if (state.tab === 'practice' || state.tab === 'leetcode' || state.tab === 'patterns' || state.tab === 'activity') this.tab = state.tab
     }
     await super.setState(state, result)
     if (this.list) this.render()

@@ -87,7 +87,7 @@ it('shares the study lists across wide and compact navigation without a second a
     expect(count()).toBe(1)
     await act(() => buttons[labels.indexOf('LeetCode Design')].click())
     const hint = () => document.querySelector('.cp-muted[title]')?.getAttribute('title')
-    expect(hint()).toBe('Design · 版本化查询')
+    expect(hint()).toBe('Design · Versioned Queries')
     expect(compact.value).toBe('design')
     expect(count()).toBe(1)
     await act(() => {
@@ -95,7 +95,7 @@ it('shares the study lists across wide and compact navigation without a second a
       pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
     })
     await act(() => buttons[1].click())
-    expect(hint()).toBe('Binary Search · 左右边界')
+    expect(hint()).toBe('Binary Search · Lower and Upper Bounds')
     expect(document.querySelector('option[value="NeetCode250"]')?.textContent).toBe('NeetCode 250')
     expect(document.querySelector('option[value="NeetCode 250"]')?.textContent).toBe('NeetCode 250 (custom)')
     expect(document.querySelector('option[value="Custom"]')?.textContent).toBe('Custom')
@@ -106,7 +106,15 @@ it('shares the study lists across wide and compact navigation without a second a
       compact.dispatchEvent(new window.Event('change', { bubbles: true }))
     })
     expect(buttons[labels.indexOf('LeetCode 100')].getAttribute('aria-pressed')).toBe('true')
-    expect([...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Practice', 'LeetCode', 'Activity'])
+    expect([...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Practice', 'LeetCode', 'Patterns', 'Activity'])
+    await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'patterns', change: vi.fn() })))
+    const design = document.querySelector<HTMLButtonElement>('.cp-pattern-layout nav button')!
+    await act(() => design.click())
+    expect(document.querySelector('.cp-pattern-section')!.textContent).toContain('Versioned Queries')
+    const toggle = document.querySelector<HTMLButtonElement>('.cp-pattern-section button')!
+    expect(document.querySelector('.cp-pattern-link')?.textContent).toContain('981')
+    await act(() => toggle.click())
+    expect(document.querySelector('.cp-pattern-link')).toBeNull()
   } finally {
     await act(() => root.unmount())
     vi.unstubAllGlobals()

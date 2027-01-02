@@ -37,7 +37,7 @@ describe('interview preparation', () => {
     const focused = libraryRows(all, 'design', noLibraryFilters())
     expect(focused.every(p => p.patterns.join() === 'Design')).toBe(true)
     expect(new Set(focused.flatMap(p => p.subpatterns)).size).toBe(16)
-    expect(new Set(numbers(libraryRows(all, 'leetcode', { ...filter, subpattern: '版本化查询' })))).toEqual(new Set([981,1146]))
+    expect(new Set(numbers(libraryRows(all, 'leetcode', { ...filter, subpattern: 'Versioned Queries' })))).toEqual(new Set([981,1146]))
     expect(inList({ ...problem(99999), patterns: ['Design'] }, 'design')).toBe(false)
   })
 
@@ -47,7 +47,7 @@ describe('interview preparation', () => {
     const rows = libraryRows([saved], 'leetcode', { ...noLibraryFilters(), pattern: 'Personal', subpattern: 'My skill' })
     expect(rows[0].patterns).toEqual(['Personal', 'Design'])
     expect(libraryRows(rows, 'leetcode', noLibraryFilters())[0].goals).toEqual([
-      ...saved.goals, { pattern: 'Design', name: '版本化查询' },
+      ...saved.goals, { pattern: 'Design', name: 'Versioned Queries' },
     ])
     expect(saved.patterns).toEqual(['Personal'])
     expect(libraryRows([saved], 'core', { ...noLibraryFilters(), pattern: 'Binary Search' })).toHaveLength(1)
@@ -201,7 +201,7 @@ describe('interview preparation', () => {
     const filters = { ...noLibraryFilters(), pattern: 'Binary Search' }
     expect(numbers(libraryRows(tagged, 'leetcode', filters, {column:'heat', direction:'descending'}))).toEqual([981,875,34])
     expect(items[0].patterns).toEqual([])
-    expect(interviewRow(items[0]).goals).toEqual([{pattern:'Binary Search', name:'左右边界'}])
+    expect(interviewRow(items[0]).goals).toEqual([{pattern:'Binary Search', name:'Lower and Upper Bounds'}])
   })
 
   it('avoids repeating yesterday’s target company reviews ahead of untouched sprint problems', () => {
