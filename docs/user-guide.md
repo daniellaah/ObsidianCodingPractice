@@ -44,6 +44,8 @@ Start the timer in any mode. Pause excludes breaks. Reset or switching problems 
 
 After Again or Hard, optionally choose one cause for the previous problem before the next rating. The queue advances immediately. Choosing a cause adds a `cause=` flag to that entry. If the note changed, the plugin leaves it alone.
 
+Expand Similar problems on the card or the previous rating to find up to three eligible problems in shared sub-patterns across the library. Unpracticed and weak problems come first. Use + to queue one. Hide hints suppresses recommendations.
+
 ### Learning trends in Activity
 
 Compare the last 7 or 30 days with the preceding period of equal length. Both periods use the current daily list, excluding suspended problems and backfills. The last scheduled rating per problem per day counts. Rated problems are distinct. Newly mastered problems moved into mastery between the start and end of a period. Repeated means Again or Hard on at least two days in that period. The Good or Easy review rate excludes first attempts and requires three cross-day reviews.

@@ -425,6 +425,14 @@
 
 .cp-card-face details { margin-top: 12px; color: var(--text-muted); }
 .cp-card-face summary { cursor: pointer; }
+.cp-focused .cp-related, .cp-feedback:not(:has(.cp-related, .cp-causes)) { display: none; }
+.cp-feedback .cp-related { margin-top: 10px; color: var(--text-muted); }
+.cp-related summary { cursor: pointer; }
+.cp-related-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; align-items: center; padding-block: 8px; }
+.cp-related-row div { overflow-wrap: anywhere; }
+.cp-related-row a { color: var(--text-normal); text-decoration: none; }
+.cp-related-row a:hover { text-decoration: underline; }
+.cp-related-row small { display: block; margin-top: 3px; color: var(--text-muted); }
 .cp-feedback:empty { display: none; }
 .cp-causes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--text-muted); }
 .cp-causes span { margin-inline-end: 6px; }
