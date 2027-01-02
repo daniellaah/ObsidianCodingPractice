@@ -195,11 +195,11 @@ describe('interview preparation', () => {
     expect(plan(items,{studyMode:'sprint'}).due).toContain(items[3])
   })
 
-  it('filters primary skills and sorts by company count without changing custom tags', () => {
+  it('filters primary skills and sorts by problem number without changing custom tags', () => {
     const items = [problem(34), problem(875), problem(981)]
     const tagged = items.map(interviewRow)
     const filters = { ...noLibraryFilters(), pattern: 'Binary Search' }
-    expect(numbers(libraryRows(tagged, 'leetcode', filters, {column:'heat', direction:'descending'}))).toEqual([981,875,34])
+    expect(numbers(libraryRows(tagged, 'leetcode', filters, {column:'problem', direction:'descending'}))).toEqual([981,875,34])
     expect(items[0].patterns).toEqual([])
     expect(interviewRow(items[0]).goals).toEqual([{pattern:'Binary Search', name:'Lower and Upper Bounds'}])
   })

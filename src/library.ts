@@ -1,4 +1,4 @@
-import { companiesFor, designSkill, heat, interviewEntry, studyGrouping } from './interview'
+import { companiesFor, designSkill, interviewEntry, studyGrouping } from './interview'
 import { DIFFICULTIES, displayTitle, lastPracticed, libraryOrder, type Problem } from './model'
 
 import { inList, type List } from './problem-lists'
@@ -38,13 +38,12 @@ export type LibraryFilters = { search: string; difficulty: string; pattern: stri
 export const noLibraryFilters = (): LibraryFilters => ({ search: '', difficulty: '', pattern: '', subpattern: '', company: '' })
 
 export type LibrarySort = {
-  column: 'heat' | 'problem' | 'pattern' | 'subpattern' | 'difficulty' | 'lastPracticed'
+  column: 'problem' | 'pattern' | 'subpattern' | 'difficulty' | 'lastPracticed'
   direction: 'ascending' | 'descending'
 }
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 function sortValue(p: Problem, column: LibrarySort['column']) {
   switch (column) {
-    case 'heat': return interviewEntry(p) ? heat(p) : ''
     case 'problem': return displayTitle(p)
     case 'pattern': return p.patterns.join(' · ')
     case 'subpattern': return p.subpatterns.join(' · ')
