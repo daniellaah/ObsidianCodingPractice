@@ -1,4 +1,6 @@
 import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml, type WorkspaceLeaf } from 'obsidian'
+import { generateDialog } from './ui/pattern-dialog'
+import type { Grouping } from './patterns/groups'
 import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
 import { canonical, defaultSettings, loadSettings, promptTemplate, sameRules, validFields, type Field, type Fields } from './config'
@@ -18,6 +20,7 @@ export type RatingReceipt = {
   day: string; days: number; problem: Problem; rating: Rating; canUndo: () => boolean; undo: () => Promise<void>
 }
 type Saved = {
+  patterns?: Record<string, { dir: string; mode: Grouping }>
   queues?: DayQueue[]
   selection?: { id: string; day: string; folder: string }
   settings?: Partial<typeof defaultSettings>
@@ -33,6 +36,20 @@ export default class CodingPlugin extends Plugin {
   readonly locks = new RatingLocks()
   identities = new IdentityIndex()
   config = { ...defaultSettings }
+  private patterns = new Map<string, { dir: string; mode: Grouping }>()
+  get patternLocation() { return this.patterns.get(this.folder) }
+  async rememberPatterns(folder: string, dir: string, mode: Grouping) {
+    if (!this.ready || folder !== this.folder) throw Error('Library changed')
+    const previous = this.patterns.get(folder)
+    if (previous?.dir === dir && previous.mode === mode) return
+    this.patterns.set(folder, { dir, mode })
+    try { await this.persist() }
+    catch (error) {
+      if (previous) this.patterns.set(folder, previous)
+      else this.patterns.delete(folder)
+      throw error
+    }
+  }
   private queues: DayQueue[] = []
   private selection?: Saved['selection']
   private opening?: Promise<void>
@@ -61,6 +78,7 @@ export default class CodingPlugin extends Plugin {
 
   override async onload() {
     const saved = (await this.loadData() as Saved | null) ?? {}
+    this.patterns = new Map(Object.entries(saved.patterns ?? {}))
     this.config = loadSettings(saved.settings)
     if (!validFields(this.config.fields)) throw new Error('Invalid property mappings')
     this.queues = (saved.queues ?? []).map(queue => ({
@@ -110,7 +128,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   refreshCommands() {
-    for (const id of ['open', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
+    for (const id of ['open', 'generate-patterns', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
     this.commands()
   }
 
@@ -130,6 +148,7 @@ export default class CodingPlugin extends Plugin {
         return true
       } })
     command('open', 'Open practice', '打开练习', () => this.open())
+    command('generate-patterns', 'Generate or update pattern notes', 'Generate or update pattern notes', async () => generateDialog(this), true)
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
     command('import-library', `Import ${builtInProblems.length} algorithm problems`, `导入 ${builtInProblems.length} 道算法题`, () => this.importBuiltIn(), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
@@ -335,7 +354,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   private savedState(): Saved {
-    return { settings: { ...this.config }, selection: this.selection, queues: this.queues }
+    return { ...(this.patterns.size && { patterns: Object.fromEntries(this.patterns) }), settings: { ...this.config }, selection: this.selection, queues: this.queues }
   }
 
   private serializeSave(save: () => Promise<void>) {

@@ -18,6 +18,12 @@ Blind 75 was created by Yangshun Tay. The catalog uses the edition published by 
 
 Choose **Patterns** to browse your indexed problems by interview group or note classification. Search by title, number, pattern, or sub-pattern. Select a pattern, expand a group, and follow a problem link to open its Markdown note. Hold Ctrl or Command to open another tab. The compact layout provides a pattern picker. Progress counts distinct rated problems per pattern, including backfills. Searching does not change the queue or the notes.
 
+### Generate and refresh pattern notes
+
+Use **Generate notes** in Patterns or run **Generate or update pattern notes**. Preview a sibling folder such as `Coding/Patterns` and choose **Interview groups** or **Note classifications**. Expand each changed path to inspect the edits. The first confirmed write saves the destination and grouping for that library. Use the same mode for later updates.
+
+Use **Open note** on a pattern to write in the native editor. Keep your summaries under **My Notes**, outside the marked lists. Rerun the command after moving problems. Removing the last link leaves the heading and your notes in place. Conflicting files or edits inside marked lists stop generation. Refresh after resolving the reported path. The command never edits problem notes, grades or the daily queue.
+
 ## Choose an interview plan
 
 In **Settings → Coding Practice**, choose the learning mode and LeetCode scope, save the rules and choose whether to replan today. Upgrades keep maintenance mode unless you choose a different mode. The [catalog notes](../catalog/README.md) describe the company snapshot and lists.

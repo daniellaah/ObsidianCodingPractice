@@ -3,12 +3,15 @@ import { CheckCircle2, ChevronRight, Circle, Search } from 'lucide-react'
 import type CodingPlugin from '../main'
 import { displayTitle, type Problem } from '../model'
 import { groupProblems, searchGroups, type Grouping, type Section } from '../patterns/groups'
+import { generateDialog } from './pattern-dialog'
+import { pagePath } from '../patterns/pages'
 import { Button, Input, Progress } from './controls'
 
 const practiced = ({ problems }: Section) => problems.filter(p => p.attempts.length).length
 
 export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active: boolean }) {
-  const [mode, setMode] = useState<Grouping>('interview')
+  const [mode, setMode] = useState<Grouping>(plugin.patternLocation?.mode ?? 'interview')
+  const [, redraw] = useState(0)
   const [query, setQuery] = useState('')
   const [selected, select] = useState('')
   const [expanded, expand] = useState<Record<string, boolean>>({})
@@ -17,6 +20,10 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
   const visible = useMemo(() => searchGroups(groups, query), [groups, query])
   const current = visible.find(g => g.name === selected) ?? visible[0]
   if (!active) return null
+  let path = ''
+  try {
+    if (current && plugin.patternLocation) path = pagePath(plugin.patternLocation.dir, current.name)
+  } catch { /* Invalid names are reported during preview. */ }
   function link(p: Problem) {
     const done = !!p.attempts.length
     return <a className="cp-pattern-link internal-link" key={p.id} href={p.path} onClick={event => {
@@ -36,6 +43,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
       <select aria-label="Group by" value={mode} onChange={e => setMode(e.target.value as Grouping)}>
         <option value="interview">Interview groups</option><option value="notes">Note classifications</option>
       </select>
+      <Button onClick={() => generateDialog(plugin, mode, () => redraw(n => n + 1))}>Generate notes</Button>
     </header>
     {!current ? <div role="status" className="cp-empty">{!groups.length ? 'Import problems from the LeetCode tab to start exploring patterns.'
       : <>No matches. <Button onClick={() => setQuery('')}>Clear search</Button></>}</div> :
@@ -49,7 +57,9 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
           {visible.map(g => <option key={g.name}>{g.name}</option>)}
         </select>
         <article key={current.name}>
-          <h3>{current.name}</h3>
+          <div className="cp-pattern-heading"><h3>{current.name}</h3>
+            {path && plugin.app.vault.getFileByPath(path) && <Button onClick={() => plugin.run(() => plugin.openNote({ path }))}>Open note</Button>}
+          </div>
           <div className="cp-pattern-stats" role="status">
             {practiced(current)} of {current.problems.length} practiced
             <Progress aria-label="Pattern progress" value={100 * practiced(current) / current.problems.length}/>

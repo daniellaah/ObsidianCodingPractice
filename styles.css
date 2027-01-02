@@ -673,3 +673,13 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
   .cp-pattern-layout article { padding: 12px; }
   .cp-patterns .cp-search { margin: 0; max-width: none; }
 }
+
+.modal.cp-pattern-dialog { width: min(680px, 94vw); }
+.cp-pattern-dialog .modal-content { overflow: auto; }
+.cp-pattern-form, .cp-pattern-form label, .cp-pattern-diff { display: grid; gap: 8px; min-width: 0; }
+.cp-pattern-form { gap: 14px; overflow-wrap: anywhere; }
+.cp-pattern-form select { min-width: 0; max-width: 100%; }
+.cp-pattern-diff { max-height: 42vh; overflow: auto; font-size: var(--font-ui-small); }
+.cp-pattern-diff summary { cursor: pointer; padding: 6px; border-bottom: 1px solid var(--cp-rule); }
+.cp-pattern-diff pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--background-secondary); padding: 8px; }
+.cp-pattern-heading { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
