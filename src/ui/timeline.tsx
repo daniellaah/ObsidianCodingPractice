@@ -1,6 +1,6 @@
 import type CodingPlugin from '../main'
 import type { Problem } from '../model'
-import { ratingLabel } from '../strings'
+import { causeLabel, ratingLabel } from '../strings'
 import { durationLabel } from '../practice-session'
 import { Button } from './controls'
 
@@ -21,6 +21,7 @@ export function Timeline({ plugin, problem }: { plugin: CodingPlugin; problem: P
         <time>{a.date} {a.time}</time>
         <strong>{ratingLabel(a.rating, t)}</strong>
         {a.seconds && <span>{durationLabel(a.seconds)}</span>}
+        {a.cause && <small>{causeLabel(a.cause, t)}</small>}
         {!a.scheduled && <small>{t('Backfill','补录')}</small>}
       </li>)}
     </ol>

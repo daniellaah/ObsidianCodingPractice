@@ -7,6 +7,7 @@ import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
 import type { RatingReceipt } from './main'
 import { ratingLabel, showReviewInterval } from './strings'
 import { QueueHeading, SessionEnd } from './ui/queue-heading'
+import { CausePrompt } from './ui/cause-prompt'
 import { PracticeCard } from './ui/practice-card'
 import { Stopwatch } from './practice-session'
 import { QueuePicker } from './queue-picker'
@@ -35,6 +36,8 @@ export class PracticeView extends ItemView {
   /** The tab this view opens notes in, reused from one problem to the next. */
   private noteLeaf?: WorkspaceLeaf
   private lastReceipt?: RatingReceipt
+  private feedbackRoot?: Root
+  private receiptIndex = 0
   private ratingStatus!: HTMLElement
   private headerRoot?: Root
   private queueLabel?: HTMLElement
@@ -60,6 +63,7 @@ export class PracticeView extends ItemView {
     const pane = cardColumn.createDiv({ cls: 'cp-pane' })
     this.currentEl = pane.createEl('section', { cls: 'cp-detail', attr: { tabindex: '-1' } })
     this.ratingStatus = cardColumn.createDiv({ cls: 'cp-rating-status', attr: { role: 'status' } })
+    this.feedbackRoot = createRoot(cardColumn.createDiv({ cls: 'cp-feedback' }))
     const drawer = desk.createDiv({ cls: 'cp-queue-drawer' })
     // Queue rows take focus, not the list.
     this.list = drawer.createEl('section', { cls: 'cp-rail-list', attr: { tabindex: '-1' } })
@@ -71,8 +75,8 @@ export class PracticeView extends ItemView {
   }
 
   override async onClose() {
-    for (const root of [this.headerRoot, this.detailRoot, this.shellRoot]) root?.unmount()
-    this.headerRoot = this.detailRoot = this.shellRoot = undefined
+    for (const root of [this.headerRoot, this.detailRoot, this.shellRoot, this.feedbackRoot]) root?.unmount()
+    this.headerRoot = this.detailRoot = this.shellRoot = this.feedbackRoot = undefined
   }
 
   private button(parent: HTMLElement, label: string, action: (event: MouseEvent) => Promise<unknown>, icon?: string) {
@@ -191,6 +195,7 @@ export class PracticeView extends ItemView {
     try {
       const seconds = this.timer?.path === p.path && this.timer.id === p.id ? this.timer.clock.seconds() : 0
       if (!await this.plugin.rate(p, rating, receipt => {
+        this.receiptIndex++
         this.lastReceipt = receipt
       }, seconds ? { seconds } : undefined)) return false
       if (this.selectedId !== p.id || !this.desk.isConnected) return true
@@ -261,6 +266,9 @@ export class PracticeView extends ItemView {
       this.lastReceipt = undefined
     }
     const last = this.lastReceipt
+    this.feedbackRoot?.render(last?.saveCause && last.canUndo()
+      ? createElement(CausePrompt, { key: this.receiptIndex, plugin: this.plugin, problem: last.problem, save: last.saveCause })
+      : null)
     const label = last ? [t('Rated ', '已评 ') + displayTitle(last.problem), ratingLabel(last.rating, t),
       showReviewInterval(this.plugin.config.studyMode) && t('review in ' + last.days + 'd', last.days + ' 天后复习'),
     ].filter(Boolean).join(' · ') : ''

@@ -42,6 +42,8 @@ Wide panes put the queue on the left. Choose Focus mode to hide it and press Esc
 
 Start the timer in any mode. Pause excludes breaks. Reset or switching problems discards unsaved time. Rating from the card after at least one second adds `seconds=N` to that log entry. Older entries remain untimed.
 
+After Again or Hard, optionally choose one cause for the previous problem before the next rating. The queue advances immediately. Choosing a cause adds a `cause=` flag to that entry. If the note changed, the plugin leaves it alone.
+
 ### Learning trends in Activity
 
 Compare the last 7 or 30 days with the preceding period of equal length. Both periods use the current daily list, excluding suspended problems and backfills. The last scheduled rating per problem per day counts. Rated problems are distinct. Newly mastered problems moved into mastery between the start and end of a period. Repeated means Again or Hard on at least two days in that period. The Good or Easy review rate excludes first attempts and requires three cross-day reviews.
