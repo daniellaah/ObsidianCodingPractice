@@ -4,7 +4,13 @@ import { displayTitle, type Problem } from '../model'
 import type { Grouping, Pattern, Section } from './groups'
 import skills from '../../catalog/skills.json'
 
-export type Label = { id: string; name: string; aliases: string[] }
+export type Label = {
+  id: string; name: string; aliases: string[]
+  custom?: boolean
+  originalName?: string
+  redirects?: string[]
+  origins?: { parent: string; name: string }[]
+}
 export type Definition = Label & { version: 1; folder: string; mode: Grouping; children: Label[] }
 export type Block = { heading: number; start: number; end: number; list: string }
 export type Page = { definition: Definition; text: string; blocks: Map<string, Block>; title: number }
@@ -90,6 +96,10 @@ export function parsePage(text: string): Page {
   for (const item of [definition, ...definition.children]) {
     if (typeof item.id !== 'string' || !item.id || /\s/.test(item.id) || !Array.isArray(item.aliases) ||
       !item.aliases.every(a => typeof a === 'string')) throw Error('Invalid classification')
+    if (item.redirects && (!Array.isArray(item.redirects) || item.redirects.some(id=>typeof id !== 'string')))
+      throw Error('Invalid retired IDs')
+    if (item.origins && (!Array.isArray(item.origins) || item.origins.some(o=>typeof o.parent !== 'string' || typeof o.name !== 'string')))
+      throw Error('Invalid parent references')
     checkName(item.name)
     if (item !== definition) byName.set(item.name, item)
   }

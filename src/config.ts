@@ -73,7 +73,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function canonical(input: unknown, fields: Fields) {
   const properties = isRecord(input) ? input : {}
-  return Object.fromEntries(fieldNames.map(key => [key, properties[fields[key]]]))
+  const result = Object.fromEntries(fieldNames.map(key => [key, properties[fields[key]]]))
+  if (!Object.values(fields).includes('cp_group_overrides')) result.cp_group_overrides = properties.cp_group_overrides
+  return result
 }
 
 export function validFields(fields: Fields) {

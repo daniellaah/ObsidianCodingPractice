@@ -17,6 +17,7 @@ export type Problem = {
   /** Each sub-pattern with the pattern it belongs to: two patterns can each have a sub-pattern of one name. */
   goals: Goal[]
   explicitClassification?: boolean
+  assignments?: Record<string, string>
   /** Rated practices from the practice_log property, oldest first. */
   attempts: Attempt[]
   suspended: boolean
@@ -95,6 +96,7 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
     try { parseLink(properties.source); url = properties.source.trim() } catch { /* The note remains usable without a link. */ }
   }
   const difficulty = DIFFICULTIES.includes(properties.difficulty as Difficulty) ? properties.difficulty as Difficulty : 'Unknown'
+  const assignments = properties.cp_group_overrides
   const patterns = [...new Set(strings(properties.patterns).map(linkName).filter(Boolean))]
   const goals: Goal[] = []
   for (const link of strings(properties.subpatterns)) {
@@ -105,6 +107,8 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
     id, path, title: title.trim(), number, url, difficulty,
     problemSets: strings(properties.problem_sets), companies: strings(properties.companies),
     ...([...strings(properties.patterns), ...strings(properties.subpatterns)].some(s => s.startsWith('[[')) ? { explicitClassification: true } : {}),
+    ...(assignments && typeof assignments === 'object' && !Array.isArray(assignments) &&
+       Object.values(assignments).every(v=>typeof v === 'string') ? { assignments: assignments as Record<string,string> } : {}),
     patterns, goals, subpatterns: [...new Set(goals.map(goal => goal.name))],
     attempts: parseLog(properties.practice_log),
     suspended: properties.suspended === true,

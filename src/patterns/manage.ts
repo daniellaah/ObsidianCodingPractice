@@ -1,3 +1,4 @@
+import { restructure, type Structure } from './structure'
 import type CodingPlugin from '../main'
 import { defaultDirectory, exclusive, readLibrary, readPages, writeChange, type Preview } from './generate'
 import { groupProblems, UNCLASSIFIED } from './groups'
@@ -6,7 +7,7 @@ import { checkName, definitionFor, label, pagePath, parsePage, pathKey, renderPa
 import { validateDefinitions } from './names'
 import { renameProperties, retarget } from './references'
 
-export type Operation = { kind: 'create' | 'rename'; parent?: string; child?: string; name: string } | { kind: 'undo' }
+export type Operation = { kind: 'create' | 'rename'; parent?: string; child?: string; name: string } | { kind: 'undo' } | Structure
 export type Management = Preview & { op: Operation; selected?: string }
 
 export async function inventory(plugin: CodingPlugin) {
@@ -45,7 +46,9 @@ function renamed(value: Label, name: string) {
 
 export async function managePreview(plugin: CodingPlugin, op: Operation): Promise<Management> {
   if (op.kind === 'undo') return recovery(plugin)
-  const { folder, dir, mode, pages, occupied, problems, defs, groups } = await inventory(plugin)
+  const data = await inventory(plugin)
+  if ('target' in op || op.kind === 'delete' || op.kind === 'split') return restructure(plugin,data,op)
+  const { folder, dir, mode, pages, occupied, problems, defs, groups } = data
   const { name } = op
   checkName(name)
   if (name === UNCLASSIFIED) throw Error('Choose a name other than Uncategorized.')
@@ -53,7 +56,7 @@ export async function managePreview(plugin: CodingPlugin, op: Operation): Promis
   const child = parent?.children.find(c=>c.id === op.child)
   if ((op.parent && !parent) || (op.child && !child)) throw Error('Selection changed. Reopen the manager.')
   const def: Definition = parent ? structuredClone(parent) :
-    { ...label(name), version:1, folder, mode, children:[] }
+    { ...label(name), custom:true, version:1, folder, mode, children:[] }
   const oldPath = parent && pagePath(dir, parent.name)
   const original = oldPath ? pages.get(oldPath) : undefined
   if (original && (original.definition.id !== parent?.id || original.definition.name !== parent.name))
@@ -86,7 +89,7 @@ export async function managePreview(plugin: CodingPlugin, op: Operation): Promis
         page = parsePage(replaceDefinition(after,{ ...def, children:known }))
       } else if (before !== after) edits.set(file.path,{path:file.path,before,after})
     }
-  } else if (parent) def.children.push(label(name,parent.id))
+  } else if (parent) def.children.push({ ...label(name,parent.id), custom:true })
   const next = [...defs.filter(d=>d!==parent),def]
   validateDefinitions(next)
   const path = pagePath(dir,def.name)

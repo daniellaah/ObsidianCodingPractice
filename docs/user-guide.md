@@ -30,6 +30,14 @@ Use **Manage** on the Patterns tab or run **Manage patterns and sub-patterns**. 
 
 The manager keeps the previous operation's full file contents in `Coding Practice recovery.json` in the pattern directory. This file can include private notes and is part of the vault. Check your vault sync settings before confirming. **Undo last classification change** previews a restore and stops if a file has newer edits. Back up your vault before reorganizing it.
 
+### Move, merge, split, or delete
+
+Refresh generated pages before reorganizing a library. Choose **Move sub-pattern** to take a complete section and its notes to another pattern. Merge two patterns or two sub-patterns under one parent by choosing which should survive. Rename colliding children first. Old names remain as references so the original catalog cannot recreate a retired group on refresh.
+
+For **Split sub-pattern**, name the new section, then check the problems that should move. Keep at least one problem in the original section, which retains your summary. The new assignment is recorded in the selected problem's `cp_group_overrides` property. Keep this property reserved for the plugin. Group changes may affect future practice picks. They do not change ratings or reorder the saved queue.
+
+Only unused custom items without notes, children or inbound links can be deleted. Each action shows a preview and uses the same recovery file. Review the file changes before confirming. Undo affects only the latest operation.
+
 ## Choose an interview plan
 
 In **Settings → Coding Practice**, choose the learning mode and LeetCode scope, save the rules and choose whether to replan today. Upgrades keep maintenance mode unless you choose a different mode. The [catalog notes](../catalog/README.md) describe the company snapshot and lists.

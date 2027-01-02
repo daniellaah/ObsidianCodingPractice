@@ -11,11 +11,12 @@ export const UNCLASSIFIED = 'Uncategorized'
 const catalog = new Map(algorithmCatalog.map(row => [row.problem_id, row]))
 
 /** Derive display groups without changing the user's properties or queue. */
-export function classifications(p: Problem, mode: Grouping) {
+export function classifications(p: Problem, mode: Grouping, defs: Definition[] = []) {
   const entry = interviewEntry(p), defaults = catalog.get(p.id)
   const standard = defaults && !p.explicitClassification && p.patterns.length === 1 && defaults.patterns.length === 1 &&
-    defaults.patterns[0] === p.patterns[0] && p.goals.length === defaults.subpatterns.length &&
-    p.goals.every(g => g.pattern === p.patterns[0] && defaults.subpatterns.includes(skillName(g.name)))
+    resolveGoal(defs, { pattern:defaults.patterns[0], name:'' }).pattern === resolveGoal(defs, { pattern:p.patterns[0], name:'' }).pattern &&
+    p.goals.length === defaults.subpatterns.length && p.goals.every(g => g.pattern === p.patterns[0] &&
+      defaults.subpatterns.some(name => resolveGoal(defs, {pattern:defaults.patterns[0],name}).name === resolveGoal(defs,g).name))
   const parents = parentPatterns(p)
   const result = mode === 'interview' && standard && entry ? [{ pattern: entry.pattern, name: entry.skill }]
     : (parents.length ? parents : ['']).flatMap(pattern => {
@@ -35,8 +36,8 @@ export function groupProblems(problems: Problem[], mode: Grouping, defs: Definit
   for (const def of defs) groups.set(def.name, new Map(def.children.map(c => [c.name, new Map<string, Problem>()])))
   for (const raw of [...problems].sort((a, b) => a.number - b.number)) {
     const problem = resolveProblem(defs,raw)
-    for (const goal of classifications(resolveProblem(defs, raw, true), mode)) {
-      const { pattern, name } = resolveGoal(defs,goal)
+    for (const goal of classifications(raw, mode, defs)) {
+      const { pattern, name } = resolveGoal(defs,goal,false,raw)
       const sections = groups.get(pattern) ?? new Map<string, Map<string, Problem>>()
       const items = sections.get(name) ?? new Map<string, Problem>()
       items.set(problem.id, problem)

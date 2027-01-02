@@ -683,3 +683,5 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 .cp-pattern-diff summary { cursor: pointer; padding: 6px; border-bottom: 1px solid var(--cp-rule); }
 .cp-pattern-diff pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--background-secondary); padding: 8px; }
 .cp-pattern-heading { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.cp-pattern-form label.cp-pattern-choice { display: flex; align-items: center; padding: 5px; }
+.cp-pattern-choice:hover { background-color: var(--background-modifier-hover); }

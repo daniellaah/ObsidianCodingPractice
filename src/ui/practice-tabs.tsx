@@ -38,7 +38,7 @@ export function PracticeTabs({ plugin, desk, tab, change }: {
     <TabsContent keepMounted value="practice" className="cp-tab-panel"><div className="cp-practice-host" hidden={!plugin.ready} ref={host}/></TabsContent>
     <LibraryPanel plugin={plugin} active={tab === 'leetcode'}/>
     <TabsContent keepMounted value="patterns" className="cp-tab-panel">
-      {plugin.ready && <PatternsPanel plugin={plugin} key={plugin.folder} active={tab === 'patterns'}/>}
+      <PatternsPanel plugin={plugin} key={plugin.folder} active={plugin.ready && tab === 'patterns'}/>
     </TabsContent>
     <TabsContent keepMounted value="activity" className="cp-tab-panel">{plugin.ready && (tab === 'activity') && <ActivityPage plugin={plugin} picked={activityDate} pick={setActivityDate}/>}</TabsContent>
   </Tabs>
