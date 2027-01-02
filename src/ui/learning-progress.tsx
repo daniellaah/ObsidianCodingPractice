@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type CodingPlugin from '../main'
 import { learningTrends } from '../learning-trends'
+import { causeLabel } from '../strings'
 import { LISTS } from '../problem-lists'
 import { PatternPractice } from './pattern-practice'
 import { Button } from './controls'
@@ -11,9 +12,17 @@ export function LearningProgress({ plugin, day }: { plugin: CodingPlugin; day: s
   const [all, showAll] = useState(false)
   const problems = plugin.problems()
   const mode = plugin.patternLocation?.mode ?? 'interview'
-  const { current, previous, topics, weakCount } = useMemo(
+  const { current, previous, topics, weakCount, causes } = useMemo(
     () => learningTrends(problems, day, span, config.practiceScope, mode, patternDefinitions),
     [problems, day, span, config.practiceScope, mode, patternDefinitions])
+  const prompts = {
+    idea: t('Describe a brute-force approach before optimizing.', '先口述暴力解法，再找可优化的步骤。'),
+    algorithm: t('Compare two candidate algorithms against the constraints.', '结合题目约束比较两种候选算法。'),
+    edge: t('Write tests for the smallest legal input and boundary values.', '先写最小合法输入和边界值测试。'),
+    implementation: t('Trace a small example line by line.', '用一个小例子逐行跟踪变量变化。'),
+    complexity: t('Estimate time and space for the largest input.', '按最大输入规模估算时间和空间。'),
+    timeout: t('Set a time budget and start the timer.', '先定时间预算，再开始计时。'),
+  }
   const rate = (stats: typeof current) => stats.percent === null ? '—' : stats.percent + '%'
   const measures = [
     [t('Problems rated','已评级题目'), current.practiced, previous.practiced],
@@ -43,6 +52,17 @@ export function LearningProgress({ plugin, day }: { plugin: CodingPlugin; day: s
       <p>{t('Excludes suspended problems and backfills. Only the last rating each day counts. Newly mastered compares the start and end of each period. Repeated means Again or Hard on at least two days. Review rates exclude first attempts and need three reviews.',
         '不含暂停题和补录。每天每题取末次正式评级。新增掌握指期初未掌握、期末已掌握。反复指至少两天评为重来或吃力。复习占比不含首次评级，少于 3 次跨日复习时不显示百分比。')}</p>
     </details>
+    <h3>{t('Error causes','错因分析')} · {t(span + ' days', '近 ' + span + ' 天')}</h3>
+    {causes.length ? causes.map(({ cause, count, problems }) => {
+      const name = causeLabel(cause, t)
+      return <details className="cp-topic cp-cause-group" key={JSON.stringify([day, plugin.folder, config.practiceScope, span, cause])}>
+        <summary>{name} <small>· {count} {t('occurrences','次')} · {problems.length} {t('problems','题')}</small>
+          <span className="cp-cause-track"><span style={{ width: 100 * count / causes[0].count + '%' }}/></span>
+        </summary>
+        <p>{prompts[cause]}</p>
+        <PatternPractice plugin={plugin} pattern={{ name, problems, sections: [{ name, problems }] }}/>
+      </details>
+    }) : <p className="cp-muted">{t('No causes tagged in this period.', '这段时间没有标记错因。')}</p>}
     <h3>{t('Current weak topics','当前薄弱知识点')} · {weakCount} {t(weakCount === 1 ? 'problem' : 'problems','题')}</h3>
     {topics.length ? <>
       <p className="cp-muted">{t('Latest rating was Again. A problem can appear in several topics.',

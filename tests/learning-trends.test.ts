@@ -33,6 +33,17 @@ it('keeps future ratings out of weak topic badges and practice order without edi
   expect(problem.attempts).toHaveLength(2)
 })
 
+it('counts tagged days per cause and deduplicates drill problems within the window', () => {
+  const result = learningTrends([
+    sample(1, '01 hard cause=edge','09 again cause=edge','10 hard cause=edge','15 good'),
+    sample(2, '10 hard cause=idea','10 good','11 hard cause=edge backfill'),
+    sample(3, '10 hard cause=timeout'),
+    { ...sample(4, '10 again cause=idea'), suspended: true },
+  ], '2026-01-14', 7, 'leetcode', 'notes')
+  expect(result.causes.map(c => [c.cause, c.count, c.problems.length])).toEqual([['edge', 2, 1], ['timeout', 1, 1]])
+  expect(mastery(result.causes[0].problems[0])).toBe('learning')
+})
+
 it('limits the trend to the configured list and does not count stable mastery twice', () => {
   const stable = { ...sample(1, '01 good','09 easy','16 easy'), problemSets: ['Blind75'] }
   const result = learningTrends([stable,sample(2,'16 again')], '2026-01-16', 7, 'blind75', 'notes')

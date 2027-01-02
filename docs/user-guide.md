@@ -48,6 +48,8 @@ After Again or Hard, optionally choose one cause for the previous problem before
 
 Compare the last 7 or 30 days with the preceding period of equal length. Both periods use the current daily list, excluding suspended problems and backfills. The last scheduled rating per problem per day counts. Rated problems are distinct. Newly mastered problems moved into mastery between the start and end of a period. Repeated means Again or Hard on at least two days in that period. The Good or Easy review rate excludes first attempts and requires three cross-day reviews.
 
+Error causes count the final scheduled rating per problem each day. Expand a cause to see a practice tip and start a drill with distinct problems.
+
 Current weak topics use the latest scheduled rating through today, regardless of the trend window or selected calendar date. They follow the saved Patterns grouping, defaulting to interview groups. Expand a topic to open notes or add eligible weak problems to today’s queue.
 
 ### Generate and refresh pattern notes
