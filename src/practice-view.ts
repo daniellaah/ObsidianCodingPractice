@@ -27,7 +27,7 @@ export class PracticeView extends ItemView {
   private selectedId = ''
   private selectionDay = ''
   private selectionFolder = ''
-  private timer?: { path: string; clock: Stopwatch }
+  private timer?: { path: string; id: string; clock: Stopwatch }
   private focused = false
   private submitting = false
   private dragged = ''
@@ -189,7 +189,7 @@ export class PracticeView extends ItemView {
     const successor = at < 0 ? undefined : pending[at + 1]
     this.submitting = true
     try {
-      const seconds = this.timer?.path === p.path ? this.timer.clock.seconds() : 0
+      const seconds = this.timer?.path === p.path && this.timer.id === p.id ? this.timer.clock.seconds() : 0
       if (!await this.plugin.rate(p, rating, receipt => {
         this.lastReceipt = receipt
       }, seconds ? { seconds } : undefined)) return false
@@ -268,8 +268,9 @@ export class PracticeView extends ItemView {
   }
 
   private drawProblem(p: Problem) {
-    if (this.timer?.path !== p.path) this.timer = { path: p.path, clock: new Stopwatch() }
-    return createElement(PracticeCard, { key: p.path, clock: this.timer.clock, plugin: this.plugin, problem: p,
+    if (this.timer?.path !== p.path || this.timer.id !== p.id)
+      this.timer = { path: p.path, id: p.id, clock: new Stopwatch() }
+    return createElement(PracticeCard, { key: JSON.stringify([p.path, p.id]), clock: this.timer.clock, plugin: this.plugin, problem: p,
       rate: rating => this.plugin.run(() => this.submit(p, rating)),
       openNote: tab => this.plugin.run(() => this.revealNote(p, tab)),
     })

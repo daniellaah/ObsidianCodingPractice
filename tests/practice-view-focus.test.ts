@@ -56,6 +56,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('keeps a timer only while both path and problem identity match', async () => {
+  const original = view['drawProblem'](problems[0]).props.clock!
+  vi.spyOn(original, 'seconds').mockReturnValue(35)
+  expect(view['drawProblem']({ ...problems[0] }).props.clock).toBe(original)
+  const replacement = { ...problems[1], path: problems[0].path }
+  const rate = vi.spyOn(view['plugin'], 'rate')
+  view['selectedId'] = replacement.id
+  await view.submit(replacement, 'hard')
+  expect(rate.mock.calls[0][3]).toBeUndefined()
+  expect(view['drawProblem'](replacement).props.clock!.seconds()).toBe(0)
+})
+
 it('leaves focus mode on Escape or session completion without changing selection', () => {
   const desk = view['desk']
   view['focused'] = true
