@@ -79,3 +79,12 @@ it('does not reuse a different pattern with the same sanitized filename', async 
   files.set(path,files.get(path)!.replace('A / B','A - B'))
   await expect(previewNotes(plugin,dir,'notes')).rejects.toThrow('collision')
 })
+
+it('retains inferred Design links on refresh for problems added without a parent', async () => {
+  const { files, plugin, problems } = sample([981])
+  const path = problems[0].path
+  files.set(path, files.get(path)!.replace(/^patterns:.*$/m, ''))
+  await applyNotes(plugin,await previewNotes(plugin,dir,'interview'))
+  expect(files.get(dir+'/Design.md')).toContain('981.')
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+})

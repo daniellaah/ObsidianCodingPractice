@@ -89,9 +89,11 @@ export async function previewNotes(plugin: CodingPlugin, dir: string, mode: Grou
   const unresolved = new Set(problems.filter(p => !p.patterns.length || p.patterns.includes(UNCLASSIFIED)).map(p => p.number))
   if (unresolved.size) {
     for (const [path, page] of pages) {
-      for (const { list } of page.blocks.values()) {
+      const group = groups.find(g => g.name === page.definition.name)
+      for (const [name, { list }] of page.blocks) {
+        const retained = new Set(group?.sections.find(s => s.name === name)?.problems.map(p => p.number))
         for (const match of list.matchAll(/^- (?:\[\[.*?\||\[)(\d+)\. /gm)) {
-          if (unresolved.has(Number(match[1]))) throw Error('Resolve missing parent for #' + match[1] + ' before refreshing ' + path)
+          if (unresolved.has(Number(match[1])) && !retained.has(Number(match[1]))) throw Error('Resolve missing parent for #' + match[1] + ' before refreshing ' + path)
         }
       }
     }
