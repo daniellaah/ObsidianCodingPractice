@@ -1,11 +1,13 @@
 import { mastery } from './mastery'
-import { addDays, type Problem } from './model'
+import { addDays, type Cause, type Problem } from './model'
 import { groupProblems, type Grouping } from './patterns/groups'
 import type { Definition } from './patterns/pages'
 import { inList, type List } from './problem-lists'
 import { dailyRatings } from './shadow'
 
-function period(problems: Problem[], start: string, end: string) {
+type CauseGroup = { cause: Cause; count: number; problems: Problem[] }
+
+function period(problems: Problem[], start: string, end: string, causes?: Map<Cause, CauseGroup>) {
   let practiced = 0, mastered = 0, repeated = 0, reviews = 0, positive = 0
   for (const problem of problems) {
     const days = dailyRatings(problem.attempts, end)
@@ -13,8 +15,17 @@ function period(problems: Problem[], start: string, end: string) {
     if (first < 0) continue
     practiced++
     if (mastery({ attempts: days }) === 'mastered' && mastery({ attempts: days.slice(0, first) }) !== 'mastered') mastered++
+    const tagged = new Set<Cause>()
     let difficult = 0
     for (let i = first; i < days.length; i++) {
+      const cause = days[i].cause
+      if (causes && cause) {
+        const group = causes.get(cause) ?? { cause, count: 0, problems: [] as Problem[] }
+        group.count++
+        if (!tagged.has(cause)) group.problems.push({ ...problem, attempts: days })
+        tagged.add(cause)
+        causes.set(cause, group)
+      }
       const good = days[i].rating === 'good' || days[i].rating === 'easy'
       if (!good) difficult++
       if (i === 0) continue // First scheduled attempt is not a review.
@@ -37,8 +48,11 @@ export function learningTrends(problems: Problem[], today: string, span: number,
     .map(section => ({ name: group.name, sections: [section], problems: section.problems })))
     .sort((a,b) => b.problems.length - a.problems.length || a.name.localeCompare(b.name) ||
       a.sections[0].name.localeCompare(b.sections[0].name))
+  const causes = new Map<Cause, CauseGroup>()
+  const current = period(pool, start, today, causes)
   return {
-    current: period(pool, start, today),
+    current,
+    causes: [...causes.values()].sort((a,b) => b.count - a.count || a.cause.localeCompare(b.cause)),
     previous: period(pool, addDays(start, -span), addDays(start, -1)),
     topics, weakCount: weak.length,
   }
