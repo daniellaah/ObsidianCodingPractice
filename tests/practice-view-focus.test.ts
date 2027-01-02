@@ -56,6 +56,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('records a deliberate outcome even without a timer and clears it on a new card', async () => {
+  const card = view['drawProblem'](problems[0])
+  view.renderCurrent = vi.fn()
+  card.props.mark!('assisted')
+  expect(view['drawProblem'](problems[0]).props.outcome).toBe('assisted')
+  const rate = vi.spyOn(view['plugin'], 'rate')
+  await view.submit(problems[0], 'good')
+  expect(rate.mock.calls[0][3]).toMatchObject({ outcome: 'assisted' })
+  expect(view['drawProblem'](problems[1]).props.outcome).toBeUndefined()
+})
+
 it('keeps a timer only while both path and problem identity match', async () => {
   const original = view['drawProblem'](problems[0]).props.clock!
   vi.spyOn(original, 'seconds').mockReturnValue(35)

@@ -12,7 +12,8 @@ import { Menu, Notice } from 'obsidian'
 import type CodingPlugin from '../main'
 import { addDays, awaitsFirstSchedule, calendarWeeks, DIFFICULTIES, displayTitle, lastPracticed, review, type Problem } from '../model'
 import { filterMembers, libraryMembers, noLibraryFilters, type LibraryFilters, type LibrarySort, type List } from '../library'
-import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
+import { durationLabel } from '../practice-session'
+import { causeLabel, outcomeLabel, difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../strings'
 import { AddProblemModal } from '../add'
 import { Badge, Button, Input, Tabs, TabsContent, TabsList, TabsTrigger } from './controls'
 
@@ -387,12 +388,13 @@ function ActivityPage({ plugin, picked, pick }: { plugin: CodingPlugin; picked: 
     return () => observer.disconnect()
   }, [date, compact])
   const rows = plugin.problems().filter(p => p.attempts.some(attempt => attempt.date === date))
-  return <section className="cp-page"><header className="cp-page-heading"><h2>{t('Activity','练习活动')}</h2><span className="cp-muted">{start} — {day}</span></header>
-    <dl className="cp-metrics">{[[t('Current streak','当前连续天数'),a.streak],[t('Longest streak','最长连续天数'),a.longest],[t('Active days','练习天数'),a.days],[t('Attempts','练习次数'),a.practices]].map(([label,value]) =>
-      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  return <section className="cp-page"><header className="cp-page-heading"><h2>{t('Activity','练习活动')}</h2><span className="cp-muted">{day}</span></header>
     <LearningProgress plugin={plugin} day={day}/>
     <section className="cp-calendar-card"><div className="cp-page-heading"><h3>{t('Practice calendar','练习日历')}</h3>
       <button type="button" className="cp-button" aria-pressed={compact} onClick={() => setCompact(!compact)}>{t('12-week view','12 周视图')}</button></div>
+      <p className="cp-muted">{t('All problems','全部题目')} · {start} — {day}</p>
+    <dl className="cp-metrics">{[[t('Current streak','当前连续天数'),a.streak],[t('Longest streak','最长连续天数'),a.longest],[t('Active days','练习天数'),a.days],[t('Attempts','练习次数'),a.practices]].map(([label,value]) =>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="cp-calendar-grid"><div className="cp-weekdays" aria-hidden="true">{t('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(s => <span key={s}>{s}</span>)}</div>
       <div className="cp-calendar-scroll" ref={calendar}><div className="cp-weeks" data-compact={compact}>{weeks.map(week => <div key={week[0]} className="cp-week"><small>{week.some(d => d.endsWith('-01')) ? Number(week.find(d=>d.endsWith('-01'))!.slice(5,7)) : ''}</small>{week.map(d => {
         const n = a.perDay[d] ?? 0
@@ -419,7 +421,12 @@ function ActivityPage({ plugin, picked, pick }: { plugin: CodingPlugin; picked: 
     </section>
     <section className="cp-records"><div className="cp-page-heading"><h3>{t('Practice records','练习记录')}</h3>
       <input type="date" aria-label={t('Practice date','练习日期')} min={start} max={day} value={date} onChange={e=>pick(e.target.value)}/></div>
-    {rows.map(p => <div key={p.id} className="cp-log-row"><NoteLink plugin={plugin} problem={p}/><span>{p.attempts.filter(at=>at.date===date).map(at=>ratingLabel(at.rating,t)).join(' · ')}</span></div>)}
+    {rows.map(p => <div key={p.id} className="cp-log-row"><NoteLink plugin={plugin} problem={p}/><div>
+      {p.attempts.filter(at => at.date === date).map((at, index) => <span key={index}>{[
+        at.time, ratingLabel(at.rating,t), at.outcome && outcomeLabel(at.outcome,t),
+        at.seconds && durationLabel(at.seconds), at.cause && causeLabel(at.cause,t), !at.scheduled && t('Backfill','补录'),
+      ].filter(Boolean).join(' · ')}</span>)}
+    </div></div>)}
     {!rows.length && <p className="cp-muted">{t('No ratings on this day.', '当天没有评级记录。')}</p>}
     </section>
     <InterviewProgress plugin={plugin}/>

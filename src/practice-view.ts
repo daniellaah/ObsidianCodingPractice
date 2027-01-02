@@ -1,7 +1,7 @@
 import { ItemView, Menu, setIcon, type ViewStateResult, type WorkspaceLeaf } from 'obsidian'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { RATINGS, awaitsFirstSchedule, daysBetween, displayTitle, review, type Problem, type Rating, type Today } from './model'
+import { RATINGS, awaitsFirstSchedule, daysBetween, displayTitle, review, type Outcome, type Problem, type Rating, type Today } from './model'
 import type CodingPlugin from './main'
 import { PracticeTabs, type PracticeTab } from './ui/practice-tabs'
 import type { RatingReceipt } from './main'
@@ -29,7 +29,7 @@ export class PracticeView extends ItemView {
   private selectedId = ''
   private selectionDay = ''
   private selectionFolder = ''
-  private timer?: { path: string; id: string; clock: Stopwatch }
+  private session?: { path: string; id: string; clock: Stopwatch; outcome?: Outcome }
   private focused = false
   private submitting = false
   private dragged = ''
@@ -194,11 +194,12 @@ export class PracticeView extends ItemView {
     const successor = at < 0 ? undefined : pending[at + 1]
     this.submitting = true
     try {
-      const seconds = this.timer?.path === p.path && this.timer.id === p.id ? this.timer.clock.seconds() : 0
+      const session = this.session?.path === p.path && this.session.id === p.id ? this.session : undefined
+      const seconds = session?.clock.seconds(), outcome = session?.outcome
       if (!await this.plugin.rate(p, rating, receipt => {
         this.receiptIndex++
         this.lastReceipt = receipt
-      }, seconds ? { seconds } : undefined)) return false
+      }, seconds || outcome ? { seconds: seconds || undefined, outcome } : undefined)) return false
       if (this.selectedId !== p.id || !this.desk.isConnected) return true
       // A hidden Electron window can stop delivering animation frames. The incoming card
       // animates in CSS; advancing a saved rating must only depend on queue state.
@@ -244,7 +245,7 @@ export class PracticeView extends ItemView {
     if (p) {
       this.detailRoot?.render(this.drawProblem(p))
     } else {
-      this.timer = undefined
+      this.session = undefined
       const card = this.plugin.ready && !this.plugin.pending().length ? createElement(SessionEnd, {
         t: this.plugin.t, folder: this.plugin.folder, emptyLibrary: !this.plugin.problems().length, done: this.plugin.today().plan.done.length,
         skipped: this.plugin.today().skipped.length,
@@ -278,9 +279,11 @@ export class PracticeView extends ItemView {
   }
 
   private drawProblem(p: Problem) {
-    if (this.timer?.path !== p.path || this.timer.id !== p.id)
-      this.timer = { path: p.path, id: p.id, clock: new Stopwatch() }
-    return createElement(PracticeCard, { key: JSON.stringify([p.path, p.id]), clock: this.timer.clock, plugin: this.plugin, problem: p,
+    if (this.session?.path !== p.path || this.session.id !== p.id)
+      this.session = { path: p.path, id: p.id, clock: new Stopwatch() }
+    const session = this.session
+    return createElement(PracticeCard, { key: JSON.stringify([p.path, p.id]), clock: session.clock,
+      outcome: session.outcome, mark: value => { session.outcome = value; this.renderCurrent() }, plugin: this.plugin, problem: p,
       rate: rating => this.plugin.run(() => this.submit(p, rating)),
       openNote: tab => this.plugin.run(() => this.revealNote(p, tab)),
     })

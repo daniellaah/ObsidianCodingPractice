@@ -11,7 +11,9 @@ export type Difficulty = (typeof DIFFICULTIES)[number]
 
 export const CAUSES = ['idea', 'algorithm', 'edge', 'implementation', 'complexity', 'timeout'] as const
 export type Cause = (typeof CAUSES)[number]
-export type PracticeDetails = { seconds?: number; cause?: Cause }
+export const OUTCOMES = ['independent', 'assisted', 'unfinished'] as const
+export type Outcome = (typeof OUTCOMES)[number]
+export type PracticeDetails = { seconds?: number; cause?: Cause; outcome?: Outcome }
 export type Attempt = PracticeDetails & { date: string; time?: string; rating: Rating; scheduled: boolean; fsrsRecall?: number }
 
 export type Problem = {
@@ -70,6 +72,10 @@ export function parseLogEntry(value: string): Attempt | null {
       const cause = CAUSES.find(c => c === flag.slice(6))
       if (cause) attempt.cause = cause
     }
+    if (flag.startsWith('outcome=')) {
+      const outcome = OUTCOMES.find(o => o === flag.slice(8))
+      if (outcome) attempt.outcome = outcome
+    }
     const duration = /^seconds=(\d+)$/.exec(flag)
     if (duration && Number.isSafeInteger(+duration[1]) && +duration[1] > 0) attempt.seconds = +duration[1]
     const recall = /^fsrs=(0\.\d{6}|1\.000000)$/.exec(flag)
@@ -81,7 +87,8 @@ export function parseLogEntry(value: string): Attempt | null {
 export function formatLogEntry(attempt: Attempt): string {
   return [attempt.date, attempt.time, attempt.rating, attempt.scheduled ? '' : 'backfill',
     attempt.fsrsRecall === undefined ? '' : 'fsrs=' + attempt.fsrsRecall.toFixed(6),
-    attempt.seconds ? 'seconds=' + attempt.seconds : '', attempt.cause ? 'cause=' + attempt.cause : ''].filter(Boolean).join(' ')
+    attempt.seconds ? 'seconds=' + attempt.seconds : '', attempt.cause ? 'cause=' + attempt.cause : '',
+    attempt.outcome ? 'outcome=' + attempt.outcome : ''].filter(Boolean).join(' ')
 }
 
 /** Rated practices from a practice_log value. Entries the plugin cannot read are left alone and not counted. */

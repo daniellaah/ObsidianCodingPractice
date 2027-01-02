@@ -90,13 +90,13 @@ it.each([false, true])('saves timed ratings and undoes them in an empty or copie
   const p = plugin.problems()[0]
   const before = v.read(p.path)
   let receipt!: RatingReceipt
-  await plugin.rate(p, 'hard', r => { receipt = r }, { seconds: 127 })
+  await plugin.rate(p, 'hard', r => { receipt = r }, { seconds: 127, outcome: 'assisted' })
   expect(v.read(p.path)).toContain('seconds=127')
   const next = props(v.read(p.path)).next_review
   await receipt.saveCause!('edge')
   expect(props(v.read(p.path)).next_review).toBe(next)
   await expect(receipt.saveCause!('algorithm')).rejects.toThrow()
-  expect((await v.start()).problems()[0].attempts.at(-1)?.cause).toBe('edge')
+  expect((await v.start()).problems()[0].attempts.at(-1)).toMatchObject({ cause: 'edge', outcome: 'assisted' })
   expect((await v.start()).problems()[0].attempts.at(-1)?.seconds).toBe(127)
   await receipt.undo()
   expect(v.read(p.path)).toBe(before)

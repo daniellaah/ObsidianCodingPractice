@@ -8,6 +8,7 @@ import { dailyRatings } from './shadow'
 type CauseGroup = { cause: Cause; count: number; problems: Problem[] }
 
 function period(problems: Problem[], start: string, end: string, causes?: Map<Cause, CauseGroup>) {
+  let marked = 0, independent = 0, seconds = 0
   let practiced = 0, mastered = 0, repeated = 0, reviews = 0, positive = 0
   for (const problem of problems) {
     const days = dailyRatings(problem.attempts, end)
@@ -18,7 +19,10 @@ function period(problems: Problem[], start: string, end: string, causes?: Map<Ca
     const tagged = new Set<Cause>()
     let difficult = 0
     for (let i = first; i < days.length; i++) {
-      const cause = days[i].cause
+      const { outcome, cause } = days[i]
+      seconds += days[i].seconds ?? 0
+      if (outcome) marked++
+      if (outcome === 'independent') independent++
       if (causes && cause) {
         const group = causes.get(cause) ?? { cause, count: 0, problems: [] as Problem[] }
         group.count++
@@ -35,6 +39,7 @@ function period(problems: Problem[], start: string, end: string, causes?: Map<Ca
     if (difficult >= 2) repeated++
   }
   return { start, end, practiced, mastered, repeated, reviews, positive,
+    marked, independent, seconds, independentRate: marked ? Math.round(100 * independent / marked) : null,
     percent: reviews < 3 ? null : Math.round(100 * positive / reviews) }
 }
 
