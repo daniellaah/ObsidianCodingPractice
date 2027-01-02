@@ -9,11 +9,17 @@ import type { Definition, Label } from './pages'
 
 type Replacement = { from: number; to: number; text: string }
 function replace(text: string, edits: Replacement[]) {
+  if (!edits.length) return text
+  const hasProperties = !!splitNote(text)
   let limit = text.length
   for (const e of edits.sort((a,b)=>b.from-a.from)) {
     if (e.to > limit || e.from < 0) throw Error('Overlapping metadata edits')
     text = text.slice(0,e.from) + e.text + text.slice(e.to)
     limit = e.from
+  }
+  if (hasProperties) {
+    const updated = splitNote(text)
+    if (!updated || parseDocument(updated.yaml).errors.length) throw Error('Property edit would produce invalid YAML')
   }
   return text
 }
@@ -37,6 +43,7 @@ export function renameProperties(text: string, fields: Fields, parent: Definitio
     if (old.startsWith('[[')) continue
     if (!named(child ?? parent, child ? skillName(old) : old)) continue
     if (child && parents.items.length > 1) throw Error('Resolve multiple parents for ' + old + ' before renaming it.')
+    if (item.type?.startsWith('BLOCK')) throw Error('Use a single-line classification or link before renaming')
     edits.push({ from:note.header.length + item.range[0], to:note.header.length + item.range[1], text:JSON.stringify(name) })
   }
   return replace(text,edits)
@@ -88,6 +95,7 @@ export function retarget(app: App, file: TFile, text: string, target: Target) {
       if (!isScalar(item) || !item.range || typeof item.value !== 'string' || !item.value.includes('[['+ref.link))
         throw Error('Check property link in ' + file.path)
       const changed = item.value.replace('[[' + ref.link,'[[' + next)
+      if (item.type?.startsWith('BLOCK')) throw Error('Use a single-line classification or link before renaming')
       edits.push({ from:note.header.length+item.range[0], to:note.header.length+item.range[1], text:JSON.stringify(changed) })
     }
   }

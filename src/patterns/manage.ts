@@ -26,6 +26,14 @@ export async function inventory(plugin: CodingPlugin) {
     }
   }
   validateDefinitions(defs)
+  const paths = new Set<string>()
+  for (const def of defs) {
+    const path = pagePath(dir,def.name)
+    const owner = pages.get(path)?.definition
+    if (paths.has(pathKey(path)) || (occupied.has(pathKey(path)) && owner?.id !== def.id))
+      throw Error('Name collision: ' + path)
+    paths.add(pathKey(path))
+  }
   return { folder, dir, mode, pages, occupied, problems, defs, groups }
 }
 
@@ -48,6 +56,8 @@ export async function managePreview(plugin: CodingPlugin, op: Operation): Promis
     { ...label(name), version:1, folder, mode, children:[] }
   const oldPath = parent && pagePath(dir, parent.name)
   const original = oldPath ? pages.get(oldPath) : undefined
+  if (original && (original.definition.id !== parent?.id || original.definition.name !== parent.name))
+    throw Error('Incorrect pattern page: ' + oldPath)
   const edits = new Map<string, Change>()
   const paths = new Set(problems.map(p=>p.path))
   let page = original

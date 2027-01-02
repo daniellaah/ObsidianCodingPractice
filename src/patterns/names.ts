@@ -14,7 +14,7 @@ export function resolveGoal(defs: Definition[] = [], goal: Goal, original = fals
 }
 
 export function resolveProblem(defs: Definition[] = [], p: Problem, original = false): Problem {
-  if (!defs.length) return p
+  if (!defs.length && p.goals.every(g => g.name === skillName(g.name))) return p
   const patterns = p.patterns.map(pattern => resolveGoal(defs,{ pattern, name: '' },original).pattern)
   const goals = p.goals.map(g => resolveGoal(defs,g,original))
   return { ...p, patterns, goals, subpatterns: [...new Set(goals.map(g => g.name))] }

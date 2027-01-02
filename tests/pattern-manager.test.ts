@@ -102,3 +102,31 @@ it('rejects stale previews and recovers partial writes after a failure', async (
   for (const [path,text] of old) expect(files.get(path)).toBe(text)
   expect(files.has(next)).toBe(false)
 })
+
+it('rejects different classifications sharing a sanitized path before any management edit', async () => {
+  const { plugin, files, problems, apply } = await setup([200])
+  await apply({kind:'create', name:'A / B'})
+  const first = dir+'/A - B.md'
+  files.set(first,files.get(first)!+'My handwritten introduction.')
+  files.set('Journal.md','[[Coding/Patterns/A - B]]')
+  files.set(problems[0].path,files.get(problems[0].path)!.replace('Graph','A - B'))
+  const before = new Map(files)
+  await expect(managePreview(plugin,{kind:'rename',parent:'pattern/A%20-%20B',name:'C'})).rejects.toThrow('collision')
+  expect(files).toEqual(before)
+})
+
+it('uses identical English labels before and after the first generation on older imports', async () => {
+  const {plugin,files,problems} = sample([173])
+  const p = problems[0]
+  files.set(p.path,files.get(p.path)!.replace('Lazy BST Iteration','BST 惰性迭代'))
+  await applyNotes(plugin,await previewNotes(plugin,dir,'interview'))
+  expect(files.get(dir+'/Design.md')).toContain('Lazy BST Iteration')
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+})
+
+it('never consumes the rating property following a multiline scalar', async () => {
+  const { plugin } = await setup()
+  const parent = (await inventory(plugin)).defs[0]
+  const text = '---\npatterns:\n  - |-\n    Graph\npractice_log: ["2026-03-04 good"]\n---\n'
+  expect(() => renameProperties(text,defaultFields,parent,undefined,'Trees')).toThrow('single-line')
+})
