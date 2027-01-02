@@ -32,7 +32,7 @@ The mastery rate divides mastered problems by practiced problems. Each problem c
 
 Choose **Patterns** to browse your indexed problems by interview group or note classification. Search by title, number, pattern, or sub-pattern. Select a pattern, expand a group, and follow a problem link to open its Markdown note. Hold Ctrl or Command to open another tab. The compact layout provides a pattern picker. Progress counts distinct rated problems per pattern, including backfills. Searching does not change the queue or the notes.
 
-Sort patterns and sub-patterns by name, most weak problems, or lowest mastery. Rates with too few samples appear last when sorting by mastery. Search narrows the list without changing group totals.
+Sort patterns and sub-patterns by name, most weak problems, lowest mastery, or last practice date. Least recently practiced puts unpracticed groups first. Rates with too few samples appear last when sorting by mastery. Search narrows the list without changing group totals.
 
 Choose a pattern and optionally a sub-pattern. **Targeted practice** adds up to three search matches to the front of today’s queue. It prioritizes weak, learning, unpracticed, familiar and mastered problems in that order, oldest practice first within a level. **Select problems** lets you pick a batch or select all eligible matches in the same order. Changing the group or search resets selection. Both actions skip queued, completed today, skipped, suspended or conflicting problems and leave automatic rules unchanged.
 

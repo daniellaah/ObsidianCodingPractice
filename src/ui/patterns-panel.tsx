@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronRight, Search } from 'lucide-react'
 import type CodingPlugin from '../main'
-import { displayTitle, type Problem } from '../model'
+import { displayTitle, lastPracticed, type Problem } from '../model'
 import { groupProblems, searchGroups, type Grouping } from '../patterns/groups'
 import { openManager } from './pattern-manager'
 import { generateDialog } from './pattern-dialog'
@@ -12,14 +12,22 @@ import { PatternPractice } from './pattern-practice'
 import { MasteryIcon, masteryLabels } from './mastery'
 import type { Translate } from '../strings'
 
-function GroupStats({ summary, t, compact = false }: { summary: ReturnType<typeof masterySummary>; t: Translate; compact?: boolean }) {
+function groupSummary(problems: Problem[]) {
+  const last = problems.reduce((day, p) => lastPracticed(p) > day ? lastPracticed(p) : day, '')
+  return { ...masterySummary(problems), last }
+}
+
+function GroupStats({ summary, t, compact = false, dated }: {
+  summary: ReturnType<typeof groupSummary>; t: Translate; compact?: boolean; dated: boolean
+}) {
   const { practiced, total, counts, percent } = summary
   const rate = percent === null ? t('Too few samples', '样本不足') : t('Mastery ', '掌握率 ') + percent + '%'
   const stats = <>
     <span>{t('Practiced', '已练')} {practiced}/{total}</span>
     {!compact && <Progress aria-label={t('Practice coverage','练习覆盖率')} value={total ? 100 * practiced / total : 0}/>}
     <span className="cp-weak-count" data-weak={counts.weak > 0}>{t('Weak', '薄弱')} {counts.weak}</span>
-    <span>{t('Mastered', '已掌握')} {counts.mastered}</span>
+    {dated ? <span>{t('Last practiced','上次练习')} · {summary.last || t('Never','未练')}</span>
+      : <span>{t('Mastered', '已掌握')} {counts.mastered}</span>}
     {(!compact || percent !== null) && <span>{rate}</span>}
   </>
   if (compact) return <small className="cp-section-stats">{stats}</small>
@@ -32,6 +40,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
   const { t } = plugin
   const labels = masteryLabels(t)
   const [order, setOrder] = useState('name')
+  const dated = order === 'recent' || order === 'oldest'
   const [mode, setMode] = useState<Grouping>(plugin.patternLocation?.mode ?? 'interview')
   const [, redraw] = useState(0)
   const [query, setQuery] = useState('')
@@ -40,9 +49,11 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
   const problems = active ? plugin.problems() : undefined
   const groups = useMemo(() => problems ? groupProblems(problems, mode, plugin.patternDefinitions) : [], [problems, mode, plugin.patternDefinitions])
   const ranked = useMemo(() => {
-    const summaries = new Map(groups.flatMap(g => [g, ...g.sections]).map(g => [g.problems, masterySummary(g.problems)]))
+    const summaries = new Map(groups.flatMap(g => [g, ...g.sections]).map(g => [g.problems, groupSummary(g.problems)]))
     function compare(a: { problems: Problem[] }, b: { problems: Problem[] }) {
       const left = summaries.get(a.problems)!, right = summaries.get(b.problems)!
+      if (order === 'recent') return right.last.localeCompare(left.last)
+      if (order === 'oldest') return left.last.localeCompare(right.last)
       if (order === 'weak') return right.counts.weak - left.counts.weak
       return (left.percent ?? 101) - (right.percent ?? 101)
     }
@@ -78,6 +89,8 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
         <option value="name">{t('By name','按名称')}</option>
         <option value="weak">{t('Most weak problems','薄弱题最多')}</option>
         <option value="mastered">{t('Lowest mastery','掌握率最低')}</option>
+        <option value="recent">{t('Recently practiced','最近练习优先')}</option>
+        <option value="oldest">{t('Least recently practiced','最久未练优先')}</option>
       </select>
       <Button onClick={() => generateDialog(plugin, mode, () => redraw(n => n + 1))}>{t('Generate notes','生成笔记')}</Button>
       <Button onClick={() => openManager(plugin, current?.name, name => { select(name); setQuery('') })}>{t('Manage','管理')}</Button>
@@ -87,9 +100,9 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
       <div className="cp-pattern-layout">
         <nav aria-label={t('Choose a pattern','选择题型')}>
           {visible.map(g => {
-            const { practiced, total, counts } = ranked.summaries.get(g.problems)!
+            const { practiced, total, counts, last } = ranked.summaries.get(g.problems)!
             return <Button key={g.name} variant="ghost" aria-pressed={current.name === g.name} onClick={() => select(g.name)}>
-              {g.name}<small>{counts.weak > 0 && <span className="cp-weak-count" data-weak="true">{t('Weak','薄弱')} {counts.weak}</span>} {practiced}/{total}</small>
+              {g.name}{dated ? <small>{last || t('Never','未练')}</small> : <small>{counts.weak > 0 && <span className="cp-weak-count" data-weak="true">{t('Weak','薄弱')} {counts.weak}</span>} {practiced}/{total}</small>}
             </Button>
           })}
         </nav>
@@ -100,7 +113,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
           <div className="cp-pattern-heading"><h3>{current.name}</h3>
             {path && plugin.app.vault.getFileByPath(path) && <Button onClick={() => plugin.run(() => plugin.openNote({ path }))}>{t('Open note','打开笔记')}</Button>}
           </div>
-          <GroupStats summary={ranked.summaries.get(current.problems)!} t={t}/>
+          <GroupStats summary={ranked.summaries.get(current.problems)!} t={t} dated={dated}/>
           {!!current.sections.length && <PatternPractice key={JSON.stringify([mode, current.name, query, plugin.day()])}
             plugin={plugin} pattern={current}/>}
           {!current.sections.length && <p className="cp-muted">{t('Choose Manage to create your first sub-pattern.','点击管理创建第一个子分类。')}</p>}
@@ -110,7 +123,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
             return <div key={s.name} className="cp-pattern-section">
               <Button variant="ghost" aria-expanded={open} onClick={() => expand(prev => ({ ...prev, [id]: !open }))}>
                 <ChevronRight size={15} aria-hidden="true"/>{s.name}
-                <GroupStats summary={ranked.summaries.get(s.problems)!} t={t} compact/>
+                <GroupStats summary={ranked.summaries.get(s.problems)!} t={t} dated={dated} compact/>
               </Button>
               {open && (s.matches ?? s.problems).map(link)}
               {open && !s.problems.length && <p className="cp-muted">{t('No problems assigned yet.','尚未分配题目。')}</p>}

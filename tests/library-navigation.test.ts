@@ -215,7 +215,7 @@ it('sorts by weak problems and counts multi-tagged problems once per pattern', (
   const problems = ['again','good','easy','hard'].map((rating,i) => {
     const p = parseProblem(i + '.md', { problem_id: 'leetcode:' + (90001 + i), title: 'Sample ' + i,
       patterns: [i === 3 ? 'Alpha' : 'Beta'], subpatterns: ['Main','Extra'],
-      practice_log: ['2026-01-01 good', '2026-01-09 ' + rating] })
+      practice_log: ['2026-01-01 good', (i === 3 ? '2026-01-08 ' : '2026-01-09 ') + rating] })
     if (typeof p === 'string') throw Error(p)
     return p
   })
@@ -234,6 +234,14 @@ it('sorts by weak problems and counts multi-tagged problems once per pattern', (
   expect(summary()).toContain('Mastery 67%')
   expect(document.querySelector('.cp-section-stats')!.textContent).toContain('Mastered 2')
   expect(document.querySelector('.cp-pattern-link [aria-label="Weak"]')).not.toBeNull()
+  for (const [option, date] of [['oldest','2026-01-08'], ['recent','2026-01-09']]) {
+    await act(() => {
+      sort.value = option
+      sort.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    expect(summary()).toContain(date)
+    expect(document.querySelector('.cp-section-stats')!.textContent).toContain(date)
+  }
 }))
 
 it('targets weak problems first and offers distinct eligible selections across sections', () => withLibrary(async root => {
