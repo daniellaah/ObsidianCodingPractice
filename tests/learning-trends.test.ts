@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { learningTrends } from '../src/learning-trends'
-import { parseProblem } from '../src/model'
+import { mastery } from '../src/mastery'
+import { lastPracticed, parseProblem } from '../src/model'
 
 function sample(id: number, ...log: string[]) {
   const p = parseProblem(id + '.md', { problem_id: 'leetcode:' + id, title: 'Example',
@@ -21,6 +22,15 @@ it('compares adjacent weeks, counting cross-day reviews and last scheduled corre
   expect(current).toEqual({ start: '2026-01-08', end: '2026-01-14', practiced: 3, repeated: 1, mastered: 1, reviews: 5, positive: 3, percent: 60 })
   expect(weakCount).toBe(2)
   expect(topics.map(t => [t.sections[0].name, t.problems.length])).toEqual([['BFS',2],['DFS',2]])
+})
+
+it('keeps future ratings out of weak topic badges and practice order without editing the source', () => {
+  const problem = sample(1, '01 again', '15 good')
+  const { topics } = learningTrends([problem], '2026-01-14', 7, 'leetcode', 'notes')
+  const target = topics[0].sections[0].problems[0]
+  expect(mastery(target)).toBe('weak')
+  expect(lastPracticed(target)).toBe('2026-01-01')
+  expect(problem.attempts).toHaveLength(2)
 })
 
 it('limits the trend to the configured list and does not count stable mastery twice', () => {

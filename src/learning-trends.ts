@@ -30,7 +30,8 @@ function period(problems: Problem[], start: string, end: string) {
 export function learningTrends(problems: Problem[], today: string, span: number, list: List, mode: Grouping, defs: Definition[] = []) {
   const pool = problems.filter(p => !p.suspended && inList(p, list))
   const start = addDays(today, 1 - span)
-  const weak = pool.filter(p => mastery({ attempts: p.attempts.filter(a => a.date <= today) }) === 'weak')
+  const weak = pool.map(p => ({ ...p, attempts: p.attempts.filter(a => a.date <= today) }))
+    .filter(p => mastery(p) === 'weak')
   const topics = groupProblems(weak, mode, defs).flatMap(group => group.sections
     .filter(s => s.problems.length)
     .map(section => ({ name: group.name, sections: [section], problems: section.problems })))
