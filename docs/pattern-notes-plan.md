@@ -155,9 +155,9 @@ one minute of elapsed time.
 | Problem Markdown | Personal assignments in the mapped `patterns` and `subpatterns` properties | Generation leaves files untouched. Management changes only confirmed classification values and resolved link targets. Preserve formatting, comments, property order, code, and prose. |
 | Bundled catalog | Initial tags in `catalog/problems.json`, interview classifications in `catalog/interview.json`, and Design cross-listings in `catalog/design.json` | Ship fixed IDs and English defaults. Vault-specific renames never modify the bundled files. |
 | Pattern Markdown | Stable IDs, local names, former names, grouping mode, personal notes, and generated lists | Keep classification definitions in managed frontmatter. Generation appends missing sections and refreshes marked lists. Management can change definitions, paths, and headings. |
-| Plugin `data.json` | Settings, daily queues, and the current selection | No classification or problem membership copies. Rebuild the name index from Markdown and the catalog on startup. |
+| Plugin `data.json` | Settings, pattern destination and grouping per library, daily queues, and the current selection | No classification or problem membership copies. Rebuild the name index from Markdown and the catalog on startup. |
 
-Use one managed Pattern directory per problem root. Each page owns its pattern and lists its child definitions in frontmatter. The following abbreviated example shows the result of the two renames above.
+Use one managed Pattern directory per problem root. The example shows logical fields. The implementation stores them inside a single `cp_pattern` object to isolate managed properties. Each page owns its pattern and lists its child definitions in frontmatter. The following abbreviated example shows the result of the two renames above.
 
 ```yaml
 pattern_id: graph
