@@ -56,12 +56,46 @@ it.each(['first-pass','sprint','maintenance','consolidate'] as const)('shows the
   expect(plugin.config.firstPassSkillStrategy).toBe('least-recent')
 })
 
-it('shares the study lists across wide and compact navigation without a second all-problems filter', async () => {
+async function withLibrary(test: (root: ReturnType<typeof createRoot>) => Promise<void>) {
   const dom = new Window()
   for (const key of ['window','document','navigator','HTMLElement','Element','Node','ResizeObserver','MutationObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'] as const)
     vi.stubGlobal(key, key === 'window' ? dom : dom[key])
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const root = createRoot(document.body.appendChild(document.createElement('div')))
+  try {
+    await test(root)
+  } finally {
+    await act(() => root.unmount())
+    vi.unstubAllGlobals()
+  }
+}
+
+it('adds a problem with a labeled plus and preserves unavailable and suspended states', () => withLibrary(async root => {
+  const problems = ['Available', 'Queued', 'Completed', 'Paused'].map((title, index) => {
+    const p = parseProblem(title + '.md', { problem_id: 'leetcode:' + (index + 1), title, suspended: title === 'Paused' })
+    if (typeof p === 'string') throw Error(p)
+    return p
+  })
+  const addToQueue = vi.fn().mockResolvedValue(true)
+  const plugin = {
+    t: (_en: string, zh: string) => zh, ready: true, problems: () => problems, identities: { conflicts: () => new Map() },
+    today: () => ({ day: '2026-12-30', unavailable: new Map([['leetcode:2','queued'], ['leetcode:3','done']]) }),
+    run: (action: () => Promise<void>) => action(), addToQueue,
+  } as unknown as CodingPlugin
+  await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'leetcode', change: vi.fn() })))
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.cp-row-action button')
+  expect(buttons).toHaveLength(2)
+  expect(buttons[0].title).toBe('加入今日练习队列')
+  expect(buttons[0].getAttribute('aria-label')).toContain('Available')
+  expect(buttons[0].textContent).toBe('')
+  expect(buttons[0].querySelector('svg.lucide-plus')).not.toBeNull()
+  await act(() => buttons[0].click())
+  expect(addToQueue).toHaveBeenCalledExactlyOnceWith('leetcode:1')
+  expect(buttons[1].textContent).toBe('恢复复习')
+  expect([...document.querySelectorAll('.cp-row-action span')].map(node => node.textContent)).toEqual(['已在队列', '今天已完成'])
+}))
+
+it('shares the study lists across wide and compact navigation without a second all-problems filter', () => withLibrary(async root => {
   const problems = ['leetcode:981', 'leetcode:99999'].map(id => {
     const p = parseProblem(id + '.md', { problem_id: id, title: id, problem_sets: ['NeetCode250', 'NeetCode 250', 'Custom'] })
     if (typeof p === 'string') throw Error(p)
@@ -71,57 +105,52 @@ it('shares the study lists across wide and compact navigation without a second a
     t: (en: string) => en, ready: true, problems: () => problems, identities: { conflicts: () => new Map() },
     today: () => ({ day: '2026-12-30', unavailable: new Map() }),
   } as unknown as CodingPlugin
-  try {
-    await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'leetcode', change: vi.fn() })))
-    const lists = document.querySelectorAll<HTMLSelectElement>('[aria-label="Study list"]')
-    expect(lists).toHaveLength(1)
-    const list = lists[0]
-    expect([...list.options].map(o => o.textContent!.split(' · ')[0])).toEqual(labels)
-    expect(list.options[0].textContent).toBe('LeetCode All · 2')
-    expect(document.querySelector('.cp-library-summary')!.textContent).not.toContain('Most companies first')
-    expect(document.querySelector('.cp-table tbody')!.textContent).not.toContain('Companies')
-    const choose = (key: string) => act(() => {
-      list.value = key
-      list.dispatchEvent(new window.Event('change', { bubbles: true }))
-    })
-    const count = () => document.querySelectorAll('.cp-note-link').length
-    expect(count()).toBe(2)
-    const pattern = document.querySelector<HTMLSelectElement>('select[aria-label="All patterns"]')!
-    await act(() => {
-      pattern.value = 'Design'
-      pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
-    })
-    expect(count()).toBe(1)
-    await choose('design')
-    const skill = () => document.querySelector('.cp-table td:nth-child(3)')?.textContent
-    expect(skill()).toBe('Versioned Queries')
-    expect(document.querySelector('.cp-table td .cp-muted')).toBeNull()
-    expect(list.value).toBe('design')
-    expect(count()).toBe(1)
-    await act(() => {
-      pattern.value = ''
-      pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
-    })
-    await choose('core')
-    expect(skill()).toContain('Lower and Upper Bounds')
-    expect(document.querySelector('option[value="NeetCode250"]')?.textContent).toBe('NeetCode 250')
-    expect(document.querySelector('option[value="NeetCode 250"]')?.textContent).toBe('NeetCode 250 (custom)')
-    expect(document.querySelector('option[value="Custom"]')?.textContent).toBe('Custom')
-    expect(list.value).toBe('core')
-    expect(count()).toBe(1)
-    await choose('hot100')
-    expect(list.value).toBe('hot100')
-    expect([...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Practice', 'LeetCode', 'Patterns', 'Activity'])
-    await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'patterns', change: vi.fn() })))
-    const design = document.querySelector<HTMLButtonElement>('.cp-pattern-layout nav button')!
-    await act(() => design.click())
-    expect(document.querySelector('.cp-pattern-section')!.textContent).toContain('Versioned Queries')
-    const toggle = document.querySelector<HTMLButtonElement>('.cp-pattern-section button')!
-    expect(document.querySelector('.cp-pattern-link')?.textContent).toContain('981')
-    await act(() => toggle.click())
-    expect(document.querySelector('.cp-pattern-link')).toBeNull()
-  } finally {
-    await act(() => root.unmount())
-    vi.unstubAllGlobals()
-  }
-})
+  await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'leetcode', change: vi.fn() })))
+  const lists = document.querySelectorAll<HTMLSelectElement>('[aria-label="Study list"]')
+  expect(lists).toHaveLength(1)
+  const list = lists[0]
+  expect([...list.options].map(o => o.textContent!.split(' · ')[0])).toEqual(labels)
+  expect(list.options[0].textContent).toBe('LeetCode All · 2')
+  expect(document.querySelector('.cp-library-summary')!.textContent).not.toContain('Most companies first')
+  expect(document.querySelector('.cp-table tbody')!.textContent).not.toContain('Companies')
+  const choose = (key: string) => act(() => {
+    list.value = key
+    list.dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  const count = () => document.querySelectorAll('.cp-note-link').length
+  expect(count()).toBe(2)
+  const pattern = document.querySelector<HTMLSelectElement>('select[aria-label="All patterns"]')!
+  await act(() => {
+    pattern.value = 'Design'
+    pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  expect(count()).toBe(1)
+  await choose('design')
+  const skill = () => document.querySelector('.cp-table td:nth-child(3)')?.textContent
+  expect(skill()).toBe('Versioned Queries')
+  expect(document.querySelector('.cp-table td .cp-muted')).toBeNull()
+  expect(list.value).toBe('design')
+  expect(count()).toBe(1)
+  await act(() => {
+    pattern.value = ''
+    pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  await choose('core')
+  expect(skill()).toContain('Lower and Upper Bounds')
+  expect(document.querySelector('option[value="NeetCode250"]')?.textContent).toBe('NeetCode 250')
+  expect(document.querySelector('option[value="NeetCode 250"]')?.textContent).toBe('NeetCode 250 (custom)')
+  expect(document.querySelector('option[value="Custom"]')?.textContent).toBe('Custom')
+  expect(list.value).toBe('core')
+  expect(count()).toBe(1)
+  await choose('hot100')
+  expect(list.value).toBe('hot100')
+  expect([...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Practice', 'LeetCode', 'Patterns', 'Activity'])
+  await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'patterns', change: vi.fn() })))
+  const design = document.querySelector<HTMLButtonElement>('.cp-pattern-layout nav button')!
+  await act(() => design.click())
+  expect(document.querySelector('.cp-pattern-section')!.textContent).toContain('Versioned Queries')
+  const toggle = document.querySelector<HTMLButtonElement>('.cp-pattern-section button')!
+  expect(document.querySelector('.cp-pattern-link')?.textContent).toContain('981')
+  await act(() => toggle.click())
+  expect(document.querySelector('.cp-pattern-link')).toBeNull()
+}))

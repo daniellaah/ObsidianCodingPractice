@@ -330,7 +330,7 @@
 .cp-library-progress strong { overflow-wrap: anywhere; }
 .cp-library-percent { margin-inline-start: auto; font-weight: var(--font-semibold); }
 .cp-library-progress .cp-progress { display: block; margin-block-start: 7px; }
-.cp-library-search, .cp-library-facets { display: contents; }
+.cp-library-facets { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
 .cp-library-facets :is(select, .cp-subpattern-select) { flex: 1 1 8.5rem; min-width: 0; text-overflow: ellipsis; }
 .cp-page.cp-library {
   box-sizing: border-box;
@@ -341,7 +341,7 @@
 .cp-library-panel { scroll-padding-top: calc(1.4em + 19px); }
 .cp-library .cp-table-wrap { overflow: clip; }
 .cp-library .cp-table { table-layout: fixed; }
-.cp-library .cp-table :is(th,td) { padding: 9px 10px; line-height: 1.4; vertical-align: middle; }
+.cp-library .cp-table :is(th,td) { padding: 7px 10px; line-height: 1.4; vertical-align: middle; }
 .cp-library .cp-table thead { position: sticky; top: 0; z-index: 1; }
 .cp-library .cp-table th { padding: 0; font-weight: var(--font-semibold); color: var(--text-normal); }
 .cp-library button.cp-sort {
@@ -365,27 +365,44 @@
 .cp-sort svg { flex: none; color: var(--text-muted); }
 .cp-library .cp-sort:hover { background: var(--background-modifier-hover); }
 .cp-library th[aria-sort] svg { color: var(--interactive-accent); }
-.cp-library .cp-table th:last-child { width: 7rem; }
-.cp-library .cp-table th:nth-child(2) { width: 17%; }
-.cp-library .cp-table th:nth-child(3) { width: 20%; }
+.cp-library .cp-table th:nth-child(2) { width: 16%; }
+.cp-library .cp-table th:nth-child(3) { width: 22%; }
+.cp-library .cp-table th:nth-child(4) { width: 7em; }
+.cp-library .cp-table th:nth-child(5) { width: 8em; }
+.cp-library .cp-table td:nth-child(4) { padding-inline: 5px; }
+.cp-library th:nth-child(4) .cp-sort { padding-inline: 5px; }
+.cp-library .cp-table th:last-child { width: 6.5em; }
+.cp-library .cp-table :is(th:last-child, .cp-row-action) {
+  padding-inline: 5px; text-align: center; white-space: normal; overflow-wrap: anywhere;
+}
+.cp-library .cp-row-action { font-size: var(--font-ui-smaller); }
+.cp-library .cp-row-action button { max-width: 100%; padding-inline: 6px; white-space: normal; }
+.cp-library .cp-row-action .cp-queue-add { width: 32px; height: 32px; padding: 0; }
+.cp-library .cp-queue-add svg { width: 17px; height: 17px; }
+.cp-library .cp-table tr:focus-within td { background: var(--background-secondary); }
+.cp-library .cp-table tr:is(:hover,:focus-within) .cp-queue-add {
+  color: var(--text-normal); background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
+}
 .cp-library .cp-table td { color: var(--text-muted); }
-.cp-library .cp-table td:is(:nth-child(2),:nth-child(3)) { white-space: normal; overflow-wrap: anywhere; }
+.cp-library .cp-table td:nth-child(-n+3) { white-space: normal; overflow-wrap: anywhere; }
 .cp-ui button.cp-subpattern-select {
   display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 34px; height: auto;
   padding-inline: 8px; border: 1px solid var(--cp-rule); border-radius: 6px; background: var(--background-primary);
 }
-.cp-subpattern-select .cp-subpatterns { min-width: 0; }
+.cp-subpattern-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-subpattern-select svg { flex-shrink: 0; }
 .cp-subpatterns { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; vertical-align: middle; }
-/* A shared blue palette keeps study techniques distinct from every difficulty. */
 .cp-ui .cp-badge.cp-subpattern-pill {
-  max-width: 100%; white-space: normal; overflow-wrap: anywhere;
-  color: #194c85; background: #e9f2ff; border-color: #b9d2f2;
+  display: block; max-width: 100%; padding: 1px 5px; border: 0; border-radius: 4px;
+  background: color-mix(in srgb, var(--text-normal) 7%, var(--background-primary));
+  color: var(--text-normal); line-height: 1.35; white-space: normal; overflow-wrap: anywhere;
 }
-.theme-dark .cp-ui .cp-badge.cp-subpattern-pill {
-  color: #c2ddff; background: #213a59; border-color: #496b94;
+/* Keep full names in touch layouts, keyboard-focused rows, details and menus. */
+@media (hover: hover) and (pointer: fine) {
+  .cp-ui .cp-library tr:not(:has(:focus-visible)) .cp-techniques .cp-subpattern-pill {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 }
-.cp-ui .cp-filter-chips button.cp-subpattern-filter { border-radius: 999px; }
 .cp-library .cp-table .cp-note-link { font-weight: var(--font-semibold); }
 /* Difficulty is always shown in English, as a tinted pill in LeetCode's colors. */
 .cp-ui .cp-badge.cp-difficulty { border: none; border-radius: 20px; padding: 2px 9px; font-weight: var(--font-medium); }
@@ -536,8 +553,13 @@
   .cp-library .cp-facet-toggle { display: inline-flex; }
   .cp-library .cp-library-facets:not([data-open=true]) { display: none; }
   .cp-library .cp-search { flex: 1 1 8rem; }
+  .cp-library-facets {
+    display: grid; width: 100%; gap: 7px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
   .cp-library .cp-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(5)) { display: none; }
-  .cp-library .cp-table th:nth-child(4) { width: 7rem; }
+  .cp-library .cp-table th:nth-child(4) { width: 6.5em; }
+  .cp-library .cp-table td:first-child:not(:has(details[open])) > .cp-muted { display: none; }
   .cp-library .cp-row-details { color: var(--text-muted); font-weight: normal; }
   .cp-library .cp-row-details summary { padding: 0; font-size: var(--font-ui-smaller); }
 }
@@ -548,19 +570,18 @@
 @container cp-practice-view (max-width: 250px) {
   .cp-library .cp-table th:last-child { width: 46%; }
   .cp-library .cp-table td { padding-inline: 4px; }
-  .cp-library .cp-row-action { overflow-wrap: anywhere; }
-  .cp-library .cp-row-action button { max-width: 100%; white-space: normal; }
 }
 @container cp-practice-view (min-width: 741px) {
-  .cp-library-search { display: flex; width: 100%; gap: 8px; }
-  .cp-library-facets { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
-  .cp-library .cp-table th:nth-child(2) { width: 16%; }
-  .cp-library .cp-table th:nth-child(3) { width: 18%; }
-  .cp-library .cp-table th:nth-child(4) { width: 13%; }
-  .cp-library .cp-table th:nth-child(5) { width: 16%; }
+  .cp-library .cp-search { flex-basis: 100%; }
 }
-.cp-library th:last-child { padding: 8px; }
-.cp-library td.cp-row-action { white-space: normal; }
+@container cp-practice-view (min-width: 1120px) {
+  .cp-library .cp-search { flex: 2 1 16rem; }
+  .cp-library-facets { flex: 5 1 44rem; }
+}
+.cp-library-results {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+  margin-block: 6px; min-height: 26px; font-variant-numeric: tabular-nums;
+}
 .cp-rated-today { margin: 0 0 6px; }
 .cp-pick-preview { margin-top: 12px; max-height: 28vh; overflow: auto; }
 .cp-calendar-grid { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px; --day-size: 18px; }
@@ -575,8 +596,7 @@
 .cp-line .cp-row-more { opacity: .85; width: 32px; min-height: 32px; color: var(--text-muted); }
 .cp-filter-chips, .cp-template-tools, .cp-draft-choice { display: flex; flex-wrap: wrap; gap: 6px; }
 .cp-draft-choice p { flex-basis: 100%; }
-.cp-filter-chips { margin-top: 6px; }
-.cp-ui .cp-filter-chips button { min-height: 24px; padding: 2px 6px; font-size: var(--font-ui-smaller); }
+.cp-ui .cp-filter-chips button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 24px; padding: 2px 6px; font-size: var(--font-ui-smaller); }
 .cp-template.setting-item { display: block; }
 .cp-template .setting-item-control { display: grid; justify-content: stretch; gap: 6px; margin-top: 6px; }
 .cp-template textarea { width: 100%; }

@@ -60,7 +60,7 @@ function SubpatternFilter({ label, pattern, value, names, change }: {
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
   return <Select.Root value={value} disabled={!pattern} onValueChange={name => change(name ?? '')} modal={false}>
     <Select.Trigger ref={setTrigger} className="cp-subpattern-select" aria-label={value ? label + ' · ' + value : label}>
-      {value ? <SubpatternPills goals={[{ pattern, name: value }]}/> : label}<ChevronDown size={14} aria-hidden="true"/>
+      <span>{value || label}</span><ChevronDown size={14} aria-hidden="true"/>
     </Select.Trigger>
     <Select.Portal container={trigger?.ownerDocument.body}>
       <Select.Positioner className="cp-menu-positioner" align="start" alignItemWithTrigger={false}>
@@ -164,10 +164,11 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       <option value="">{label}</option>{values.map(value => <option key={value} value={value}>{key === 'difficulty' ? difficultyLabel(value as Problem['difficulty'],t) : value}</option>)}
     </select>
   }
+  const addLabel = t('Add to today’s practice queue', '加入今日练习队列')
   function showQueueMenu(problem: Problem, row: HTMLTableRowElement, x: number, y: number) {
     const status = plugin.queueStatus(problem)
     const menu = new Menu()
-    menu.addItem(item => item.setTitle(status ? queueStatusLabel(status,t) : t('Add to practice queue','加入练习队列'))
+    menu.addItem(item => item.setTitle(status ? queueStatusLabel(status,t) : addLabel)
       .setIcon('list-plus').setDisabled(!!status).onClick(() => plugin.run(() => addRow(problem))))
     if (problem.suspended) menu.addItem(item => item.setTitle(t('Resume reviews','恢复复习')).setIcon('play')
       .onClick(() => plugin.run(() => plugin.suspend(problem))))
@@ -180,7 +181,8 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
     const status = unavailable.get(problem.id)
     if (problem.suspended) return <Button title={t('Reviews suspended','已暂停复习')} onClick={() => plugin.run(() => plugin.suspend(problem))}>{t('Resume','恢复复习')}</Button>
     return status ? <span>{queueStatusLabel(status,t)}</span>
-      : <Button aria-label={t('Add to queue · ','加入队列 · ') + displayTitle(problem)} onClick={() => plugin.run(() => addRow(problem))}>{t('Add','加入')}</Button>
+      : <Button className="cp-queue-add" variant="ghost" title={addLabel} aria-label={addLabel + ' · ' + displayTitle(problem)}
+          onClick={() => plugin.run(() => addRow(problem))}><Plus aria-hidden="true"/></Button>
   }
   function resetFilters() {
     setFilters(noLibraryFilters()); chooseSet(''); chooseScope(''); setLimit(libraryPageSize)
@@ -232,9 +234,8 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
         </div>
       </section>
       <div className="cp-filters">
-        <div className="cp-library-search"><div className="cp-search"><Search size={16}/><Input type="search" aria-label={t('Search problems', '搜索题库')}
+        <div className="cp-search"><Search size={16}/><Input type="search" aria-label={t('Search problems', '搜索题库')}
           placeholder={t('Number, title, pattern or company', '搜索题号、标题、Pattern 或公司')} value={filters.search} onChange={e => change('search',e.target.value)}/></div>
-          {filtered && <Button variant="ghost" onClick={resetFilters}>{t('Reset filters', '清除筛选')}</Button>}</div>
         <Button className="cp-facet-toggle" aria-expanded={facetsOpen} onClick={() => setFacetsOpen(!facetsOpen)}>
           {t('Filters', '筛选')} ({Object.values({...filters,search:'',scope,set}).filter(Boolean).length})
         </Button>
@@ -259,17 +260,20 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
             <option value="">{t('All sets','全部题单')}</option>{sets.map(s => <option key={s} value={s}>{setLabel(s, t)}</option>)}</select>}
         </div>
       </div>
-      {filtered && <div className="cp-filter-chips" aria-label={t('Active filters','已用筛选')}>
-        {Object.entries(filters).filter(([,v]) => v).map(([key,value]) => {
-          const label = facetLabels[key as keyof LibraryFilters] + ' · ' + (key === 'difficulty' ? difficultyLabel(value as Problem['difficulty'],t) : value)
-          return <Button key={key} className={key === 'subpattern' ? 'cp-subpattern-filter' : undefined} aria-label={t('Remove ','移除 ') + label} onClick={() => change(key as keyof LibraryFilters,'')}>
-            {key === 'subpattern' ? <>{facetLabels.subpattern} · <SubpatternPills goals={[{ pattern: filters.pattern, name: value }]}/></> : label} ×
-          </Button>
-        })}
-        {scope && <Button onClick={() => chooseScope('')}>{{weak:t('Again or Hard','重来或吃力'),unscheduled:t('Awaiting first schedule','待首次排期'),due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
-        {set && <Button onClick={() => switchPool(list)}>{setLabel(set, t)} ×</Button>}
-      </div>}
-      <p className="cp-muted" role="status">{t(matches.length + ' shown', '匹配 ' + matches.length + ' 道题')}</p>
+      <div className="cp-library-results">
+        <span className="cp-muted" role="status">{t(matches.length + ' shown', '匹配 ' + matches.length + ' 道题')}</span>
+        {filtered && <div className="cp-filter-chips" aria-label={t('Active filters','已用筛选')}>
+          {Object.entries(filters).filter(([,v]) => v).map(([key,value]) => {
+            const label = facetLabels[key as keyof LibraryFilters] + ' · ' + (key === 'difficulty' ? difficultyLabel(value as Problem['difficulty'],t) : value)
+            return <Button key={key} aria-label={t('Remove ','移除 ') + label} onClick={() => change(key as keyof LibraryFilters,'')}>
+              {label} ×
+            </Button>
+          })}
+          {scope && <Button onClick={() => chooseScope('')}>{{weak:t('Again or Hard','重来或吃力'),unscheduled:t('Awaiting first schedule','待首次排期'),due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
+          {set && <Button onClick={() => switchPool(list)}>{setLabel(set, t)} ×</Button>}
+          <Button variant="ghost" onClick={resetFilters}>{t('Reset filters', '清除筛选')}</Button>
+        </div>}
+      </div>
     </header>
     {matches.length > 0 ? <div className="cp-table-wrap" ref={results}><table className="cp-table"><thead><tr>
       {columns.map(([column, label]) => {
@@ -310,7 +314,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
         </details>
       </td>
       <td>{p.patterns.join(' · ') || '—'}</td>
-      <td><SubpatternPills goals={p.goals}/></td>
+      <td className="cp-techniques"><SubpatternPills goals={p.goals}/></td>
       <td><DifficultyBadge difficulty={p.difficulty}/></td>
       <td>{lastPracticed(p) || t('New', '未练')}</td><td className="cp-row-action">{rowAction(p)}</td>
     </tr>)}</tbody></table>
@@ -318,7 +322,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
       {!problems.length ? <>{t('Import problems above or add a link to start.', '可在上方导入题单或按链接新增题目。')}
         <Button onClick={() => plugin.openSettings()}>{t('Problem folder', '题库目录')} · {plugin.folder}</Button></>
         : !pool.length ? <>{LISTS[list]} · {t('0 members', '0 道题')} <Button onClick={() => { resetFilters(); switchPool('leetcode') }}>{t('View all ', '查看全部 ') + problems.length}</Button></>
-        : <>{t('No matching problems', '没有匹配的题目')} <Button onClick={resetFilters}>{t('Clear filters','清除筛选')}</Button></>}
+        : t('No matching problems', '没有匹配的题目')}
     </div>}
   </section>
 }

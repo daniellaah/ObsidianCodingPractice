@@ -14,7 +14,9 @@ it('renders each technique as a separate sub-pattern pill, preserving literal cu
       { pattern: 'Personal', name: 'Sorting & selection' },
     ],
   }))
-  expect([...root.querySelectorAll('.cp-subpattern-pill')].map(el => el.textContent))
+  const pills = [...root.querySelectorAll('.cp-subpattern-pill')]
+  expect(pills.map(el => el.getAttribute('title'))).toEqual(pills.map(el => el.textContent))
+  expect(pills.map(el => el.textContent))
     .toEqual(['Linked-list merge & updates', 'DFS', 'DSU', 'Divide & Conquer', 'Sorting & selection'])
 })
 
