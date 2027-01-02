@@ -142,7 +142,9 @@ Focus the active **Practice**, **LeetCode**, **Patterns** or **Activity** tab an
 
 Select **LeetCode Design** in the library or daily practice settings for 40 design problems. In **LeetCode All**, filter by **Design** and then a sub-pattern to find problems such as Time Based Key-Value Store alongside their original tags. The filter also includes personal Design tags. The curated list shares notes and ratings with other lists.
 
-Open **LeetCode** for data structures and algorithms. Choose a study list above the coverage bar. The library keeps your search and filters when you switch tabs. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **Add** in its row to put it first in today’s pending queue.
+Open **LeetCode** for data structures and algorithms. Choose a study list above the coverage bar. The library keeps your search and filters when you switch tabs. The coverage figure counts problems practiced in that selection. Search by number or title and narrow the results by pattern, sub-pattern, company, difficulty or review status. These filters affect the table. Daily automatic picks follow the scope in settings. Click a title to open the Markdown note, or click **+** in its row to put it first in today’s pending queue.
+
+Filter by the mastery icons above the table. Counts reflect search and other filters before applying review status. Due includes overdue problems and excludes suspended ones.
 
 NeetCode 250 problems use individual technique labels such as DFS, BST and Traversal. A problem can have several labels or an empty list when the pattern is sufficient. The plugin uses your personal labels as written in the note properties.
 

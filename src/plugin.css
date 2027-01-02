@@ -706,3 +706,26 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 .cp-pattern-options { max-height: min(28vh, 230px); overflow: auto; padding: 4px; border: 1px solid var(--cp-rule); border-radius: 8px; }
 .cp-pattern-options input { flex-shrink: 0; }
 .cp-pattern-form .cp-pattern-options .cp-pattern-choice { min-height: 32px; }
+
+/* Shared mastery legend and row markers. Shape carries the meaning without color. */
+.cp-mastery-icon { display: inline-flex; flex: none; color: var(--text-muted); }
+.cp-mastery-icon[data-level="weak"] { color: var(--text-error, #c44b51); }
+.cp-mastery-icon[data-level="learning"] { color: var(--color-orange, #ba741d); }
+.cp-mastery-icon[data-level="familiar"] { color: var(--color-blue, #397cc9); }
+.cp-mastery-icon[data-level="mastered"] { color: var(--color-green, #16846a); }
+.cp-library-title { display: flex; align-items: baseline; gap: 7px; }
+.cp-library-title .cp-mastery-icon { align-self: flex-start; margin-top: 2px; }
+.cp-library-title .cp-note-link { min-width: 0; }
+.cp-mastery-filters { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; flex: 1 1 auto; }
+.cp-ui .cp-mastery-filters .cp-button {
+  padding: 4px 7px; font-size: var(--font-ui-smaller); min-height: 28px; gap: 4px;
+}
+.cp-ui .cp-mastery-filters .cp-button[aria-pressed=true] {
+  color: var(--text-normal); font-weight: var(--font-semibold);
+  background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
+}
+.cp-library-results .cp-filter-chips { flex-basis: 100%; }
+@container cp-practice-view (max-width: 740px) {
+  .cp-library .cp-row-details { margin-inline-start: 22px; }
+  .cp-ui .cp-mastery-filters .cp-button { padding-inline: 5px; }
+}
