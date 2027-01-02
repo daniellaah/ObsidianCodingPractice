@@ -61,3 +61,21 @@ it('generates a repeatable full catalog with 40 Design links', async () => {
   expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
   await expect(previewNotes(plugin,dir,'notes')).rejects.toThrow('mode')
 },15000)
+
+it('protects an existing list even if only one problem loses its classification', async () => {
+  const { files, plugin, problems } = sample([200,994])
+  await applyNotes(plugin,await previewNotes(plugin,dir,'interview'))
+  const path = problems.find(p => p.number === 200)!.path
+  files.set(path,files.get(path)!.replace('patterns: ["Graph"]','patterns: []'))
+  await expect(previewNotes(plugin,dir,'interview')).rejects.toThrow('missing parent for #200')
+  expect(files.get(graph)).toContain('Number of Islands')
+})
+
+it('does not reuse a different pattern with the same sanitized filename', async () => {
+  const { files, plugin, problems } = sample([200])
+  const path = problems[0].path
+  files.set(path,files.get(path)!.replace('Graph','A / B'))
+  await applyNotes(plugin,await previewNotes(plugin,dir,'notes'))
+  files.set(path,files.get(path)!.replace('A / B','A - B'))
+  await expect(previewNotes(plugin,dir,'notes')).rejects.toThrow('collision')
+})

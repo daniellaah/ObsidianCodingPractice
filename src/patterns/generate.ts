@@ -86,12 +86,21 @@ export async function previewNotes(plugin: CodingPlugin, dir: string, mode: Grou
     if (p.patterns.length > 1 && p.goals.length && !p.explicitClassification)
       warnings.push(p.path + ' — using first parent ' + p.patterns[0])
   }
-  if (pages.size && problems.some(p => !p.patterns.length) && problems.length && groups.every(g => g.name === UNCLASSIFIED))
-    throw Error('Resolve missing parent classifications before clearing all lists.')
+  const unresolved = new Set(problems.filter(p => !p.patterns.length || p.patterns.includes(UNCLASSIFIED)).map(p => p.number))
+  if (unresolved.size) {
+    for (const [path, page] of pages) {
+      for (const { list } of page.blocks.values()) {
+        for (const match of list.matchAll(/^- (?:\[\[.*?\||\[)(\d+)\. /gm)) {
+          if (unresolved.has(Number(match[1]))) throw Error('Resolve missing parent for #' + match[1] + ' before refreshing ' + path)
+        }
+      }
+    }
+  }
   const used = new Set<string>()
   for (const group of groups) {
     if (group.name === UNCLASSIFIED) continue
     const path = pagePath(dir, group.name)
+    if (pages.has(path) && pages.get(path)!.definition.name !== group.name) throw Error('Name collision: ' + path)
     if (used.has(pathKey(path)) || (!pages.has(path) && occupied.has(pathKey(path)))) throw Error('Name collision: ' + path)
     used.add(pathKey(path))
   }
