@@ -1,8 +1,8 @@
-# LeetCode Pattern Notes Development Plan
+# LeetCode Pattern Notes and Classification Management
 
-**Draft for review** · Based on [PR #101](https://github.com/daniellaah/ObsidianCodingPractice/pull/101) at `cc883e1`. The proposed generation command has not been implemented.
+**Draft for review** · Based on [PR #101](https://github.com/daniellaah/ObsidianCodingPractice/pull/101) at `cc883e1`. Both commands below are proposed features.
 
-Open `Graph.md` to review your own explanations of graph problems, then follow a link to practice a specific problem. When you move a problem or change its classification, refresh the lists without losing your notes.
+Open `Graph.md` to review your explanations and follow a link to practice a problem. Rename Graph to Graph Algorithms or a sub-pattern to Flood Fill from the library. Keep your summaries, links, and practice history through each change.
 
 ## Decisions for review
 
@@ -11,10 +11,40 @@ Open `Graph.md` to review your own explanations of graph problems, then follow a
 | How should problems be grouped? | Default to interview sub-patterns. Offer **Use note classifications** for a directory organized by personal tags. | #200 appears once under **Grid Search and Connected Components** by default. With note classifications, it appears under DFS, BFS, and DSU. |
 | Where should classifications live? | Keep personal classifications in each problem's Markdown properties. Use the bundled catalog for suggested groupings. | Editing a problem note changes its grouping on the next refresh. There is no second copy of personal classifications in plugin data. |
 | When should pages change? | Run **Generate or update pattern notes**, review a preview, then confirm. | Opening the vault, editing a note, or recording a rating never triggers a write to a pattern page. |
+| How should I reorganize classifications? | Open **Manage patterns and sub-patterns** from the LeetCode library or command palette. The first release supports creating and renaming both levels. | A rename can change a file name, heading, classification properties, and link targets in one reviewed operation. |
+| What stays fixed when a name changes? | Give each pattern and sub-pattern an immutable ID. Keep parent relationships separate from names. | Renaming Graph / DFS leaves Tree / DFS alone. Existing ratings stay attached to the same LeetCode IDs. |
 
 **Language rule** — Use English for all generated content, including file names, headings, sub-pattern names, prompts, link labels, placeholders, and diagnostics. Leave personal notes in their original language. Never translate or rewrite user-authored text. If a custom label needs an English display name, request one in the preview and preserve the original property. Use the real file path as the link target even when its name is in another language.
 
-The [English sub-pattern list](pattern-notes-labels.md) covers all 161 groups, with a problem count and an example for each. The bundled catalog currently contains Chinese skill labels. During implementation, use the reviewed English names for new imports and generated headings. Keep the same problem IDs, group memberships, and Design cross-listings. For previously imported notes, show proposed English display names in the preview and leave the original files unchanged.
+The [English sub-pattern list](pattern-notes-labels.md) covers all 161 groups, with a problem count and an example for each. The bundled catalog currently contains Chinese skill labels. Use the reviewed English names for new imports and generated headings unless the vault has a saved English name for that ID. Keep the same problem IDs, group memberships, and Design cross-listings. Generating pages for existing notes leaves their original properties unchanged.
+
+## Manage patterns and sub-patterns
+
+The manager shows a searchable tree with problem counts, the source of each classification, and the linked page or heading. Select a row to see affected problems and available actions. **Create pattern** is available even in an empty library. Each action opens a preview with **Cancel** and **Apply changes**.
+
+| Priority | Action | Result after confirmation |
+| --- | --- | --- |
+| P0 · First release | Create a pattern | Assign a new ID and create an English Markdown page with space for personal notes. Keep it even with zero problems. |
+| P0 · First release | Create a sub-pattern | Choose a parent, create an ID, and append an empty section. Optionally select problems to assign. Show each property edit and preserve unrelated assignments. |
+| P0 · First release | Rename a pattern | Rename its file and top-level heading. Update matching metadata, resolved links, and filter labels. Retain all child IDs and summaries. |
+| P0 · First release | Rename a sub-pattern | Update its second-level heading, matching metadata, links, and filter labels within the selected parent. Preserve the section's position and body. |
+| P1 | Move a sub-pattern | Choose a new parent. Move the entire section with its ID, notes, and links. Preview how assignments and future group rotation will change. |
+| P1 | Merge patterns or sub-patterns | Choose a surviving ID at the same level. Redirect references, deduplicate memberships, and resolve child-name collisions. Keep both sets of notes in separate, labeled sections until the user consolidates them. |
+| P1 | Delete an unused classification | Allow deletion only for a custom item with no problems, children, inbound references, or personal content. Show what will be removed and provide recovery. Protect built-in items. |
+| P2 | Split a sub-pattern | Choose destinations for each problem. Show unassigned and overlapping selections. Keep the original summary intact until the user chooses where it belongs. |
+
+### Example rename preview
+
+Assume the sample vault below contains #200, #695, and #994. First rename **Graph** to **Graph Algorithms**, then rename **Grid Search and Connected Components** to **Flood Fill**.
+
+| Preview item | Pattern rename | Sub-pattern rename |
+| --- | --- | --- |
+| Page or heading | `Graph.md` → `Graph Algorithms.md` and the corresponding H1 | Only the selected H2 changes to `Flood Fill` |
+| Problem properties | Three matching `patterns` entries change from `Graph` to `Graph Algorithms` | Zero property edits when #200 and #695 only store technique tags. Keep DFS, BFS, and DSU. Update an explicit matching sub-pattern if present. |
+| Links and filters | Retarget links to the renamed page, including heading fragments. Keep the selected filter active. | Retarget links to that heading. Keep #994 under Multi-Source BFS. |
+| Next refresh | Reuse the renamed page and its existing sections | List #200 and #695 under Flood Fill. Do not recreate the old heading. |
+
+The preview distinguishes **problems in the group** from **files that will change**. It lists old and new paths, property and link edits, unchanged inferred memberships, conflicts, and a per-file diff. Canceling either operation makes no changes.
 
 ## What the vault will look like
 
@@ -67,16 +97,37 @@ one minute of elapsed time.
 <!-- coding-practice:end -->
 ```
 
-## Data ownership
+## Data ownership and stable IDs
 
-| Location | Contents | Generator access |
+**Generate or update pattern notes** reads problem files and refreshes generated lists. **Manage patterns and sub-patterns** can also edit classification properties and link targets after explicit confirmation. Neither command changes ratings, review dates, suspension status, queue order, or problem IDs.
+
+| Location | Contents | Write boundaries |
 | --- | --- | --- |
-| Problem Markdown | `problem_id`, title, personal classifications, `practice_log`, `next_review`, suspension status, and solutions | Read the ID, title, classifications, and path through the current index and property mappings. Leave every problem file unchanged. |
-| Bundled catalog | Initial tags in `catalog/problems.json`, interview classifications in `catalog/interview.json`, and Design additions and cross-listings in `catalog/design.json` | Look up English labels by LeetCode number. |
-| Pattern Markdown | Personal introduction, notes per sub-pattern, generated problem lists, generator version, pattern identity, and grouping mode | Create pages and append new sections. In existing sections, replace only the marked list contents. |
-| Plugin `data.json` | Settings, daily queues, and the current selection | No writes. Personal classifications, summaries, problem links, and ratings remain available in Markdown without the plugin. |
+| Problem Markdown | Personal assignments in the mapped `patterns` and `subpatterns` properties | Generation leaves files untouched. Management changes only confirmed classification values and resolved link targets. Preserve formatting, comments, property order, code, and prose. |
+| Bundled catalog | Initial tags in `catalog/problems.json`, interview classifications in `catalog/interview.json`, and Design cross-listings in `catalog/design.json` | Ship fixed IDs and English defaults. Vault-specific renames never modify the bundled files. |
+| Pattern Markdown | Stable IDs, local names, former names, grouping mode, personal notes, and generated lists | Keep classification definitions in managed frontmatter. Generation appends missing sections and refreshes marked lists. Management can change definitions, paths, and headings. |
+| Plugin `data.json` | Settings, daily queues, and the current selection | No classification or problem membership copies. Rebuild the name index from Markdown and the catalog on startup. |
 
-For example, #200 already has the following properties. The first release requires no changes to them.
+Use one managed Pattern directory per problem root. Each page owns its pattern and lists its child definitions in frontmatter. The following abbreviated example shows the result of the two renames above.
+
+```yaml
+pattern_id: graph
+pattern_name: Graph Algorithms
+former_names: [Graph]
+subpatterns:
+  - id: graph.grid-search
+    name: Flood Fill
+    former_names: [Grid Search and Connected Components]
+  - id: graph.multi-source-bfs
+    name: Multi-Source BFS
+```
+
+- Treat IDs as opaque. Never derive an ID from a new heading, path, or parent. A move changes the owning page and keeps the child ID. Generate unique IDs for custom items. A merge retains a redirect from the retired ID to the survivor.
+- Resolve a classification by explicit link or stable ID first, then by an unambiguous name within its parent. Account for former names when matching bundled defaults. Block collisions with current or former names in the same scope. Allow the same child name under different parents.
+- Resolve local names before catalog defaults for generation, future imports, library search, filters, and practice cards. Reuse classification IDs for grouping and rotation in `src/model.ts` and `src/interview.ts`. A name-only change must preserve group membership, tie-breaking, and pending selections. Structural changes can affect future picks, which the manager must preview.
+- When a user manually changes a file name or heading, surface the mismatch and offer a reviewed rename. Never silently recreate the old page or infer a merge from a text match.
+
+For example, #200 starts with the following properties. Generating pattern notes requires no migration.
 
 ```yaml
 problem_id: "leetcode:200"
@@ -89,16 +140,25 @@ subpatterns: ["DFS", "BFS", "DSU"]
 Include every uniquely identified LeetCode note in the current problem folder, including suspended and unpracticed problems. Ignore the current list, filters, and daily queue. Omit catalog entries without a matching note. Pattern pages have no `problem_id` and never enter the practice queue.
 
 1. **Use note classifications.** Keep explicit parent and child relationships. Use **Uncategorized** within a pattern for a problem with no sub-pattern. Show problems with no parent in the preview for review.
-2. **Use interview sub-patterns.** For a single-parent note whose classification exactly matches its bundled defaults, use the `pattern` and `skill` from `interviewEntry`. Display technique tags after the problem link when they add information. Preserve custom classifications, explicit links, multiple parents, and additional LeetCode problems. When the source is uncertain, prefer the note and flag the difference in the preview.
+2. **Use interview sub-patterns.** For a single-parent note matching its bundled defaults after resolving IDs and former names, use the interview classification from `interviewEntry` with its current local name. Display technique tags after the problem link when they add information. Preserve custom classifications, explicit links, multiple parents, and additional LeetCode problems. When the source is uncertain, prefer the note and flag the difference in the preview.
 3. **Resolve multiple parents.** Treat Tree / DFS and Graph / DFS as separate groups. Never assign every sub-pattern to every parent. If a plain text label is ambiguous, show the plugin's first-parent interpretation for confirmation. Keep any remaining parent under its own **Uncategorized** heading.
 4. **Include LeetCode Design.** In interview mode, add the secondary Design groups from `designSkill`. For example, #981 appears under **Lower and Upper Bounds** in Binary Search and **Versioned Queries** in Design. In note mode, use only the note's classifications. Deduplicate by ID within each section and sort by problem number. Every occurrence links to the same note and rating history.
 
 The 607 bundled problems have 17 primary patterns and 158 primary pattern/sub-pattern pairs. Including 11 Design cross-listings yields 161 pairs and 40 distinct Design problems. The actual output depends on imported notes and personal classifications. Among the original 250 notes, 18 have default patterns that omit the interview pattern, 3 have multiple parents, and 32 lack a sub-pattern. The preview should surface these cases. For example, #121 has **Sliding Window** in the original tags and **Greedy** in the interview catalog.
 
-## Protecting personal notes
+## Safe changes and recovery
+
+### Management operations
+
+1. **Validate the entire change.** Check the full index, mapped fields, duplicate IDs, ambiguous parents, name collisions, and destination paths. Include inbound links from outside the problem folder. Block the operation if any required edit is unresolved or a target already exists. Show the affected paths and how to resolve each conflict.
+2. **Edit precise references.** Resolve wiki links, Markdown links, embeds, and heading fragments in the source note's context. Preserve custom link text and aliases. Never replace matching words in prose, code blocks, examples, or another parent's classifications. Test with Obsidian's automatic link updates both enabled and disabled. Include every automatic edit in the preview and prevent duplicate rewrites.
+3. **Back up and recheck.** After confirmation, save the original paths and exact contents of affected files, plus a list of new paths, in a recoverable vault-local backup outside the indexed folders. Recheck each file against the preview before writing. A stale preview requires a new review.
+4. **Verify or recover.** Track completed edits, rebuild the index, resolve updated links, and compare memberships and practice state with the preview. On interruption or failure, stop further edits and offer to restore the recorded files. Also offer **Undo last classification change** after success. If a file has since changed, show a conflict and preserve the newer content. Verify recovery after a restart.
+
+### Generating and refreshing lists
 
 1. **Preview before writing.** Show the destination, grouping mode, added and removed problems per page, classification differences, unresolved labels, and a text diff. Cancellation creates no files or folders. Keep output inside the vault and separate from the problem folder. Map `Heap / Priority Queue` to `Heap - Priority Queue.md`, retaining the original page heading. Reject path traversal, reserved names, and collisions after case folding or normalization. Leave unrelated files untouched.
-2. **Limit changes to managed lists.** Each marker pair carries a stable group ID and a digest of the last generated list. Append new sections at the end. Preserve existing headings, frontmatter, prose, code blocks, section order, and line endings. Never remove pages or sections automatically.
+2. **Limit changes to managed content.** Each marker pair carries a stable group ID and a digest of the last generated list. Append new sections at the end and add their definitions to managed frontmatter. Preserve existing headings, user properties, prose, code blocks, section order, and line endings. Never remove pages or sections automatically.
 3. **Detect conflicts.** Ignore markers in code blocks. Skip a page if a list was edited manually, markers are missing or malformed, headings disagree with group IDs, groups are duplicated, or the selected mode differs from the page mode. Recheck inputs and destination contents at write time using Obsidian's file processing API. Require a new preview after concurrent changes.
 4. **Prevent accidental removals.** Block affected removals while indexing is incomplete, a read has failed, or identities or group assignments are unresolved. An empty vault produces no writes. Check existing generated pages as well as current groups. When the last problem leaves a group, explicitly preview the proposed empty list and preserve the user's notes. Report every completed and failed path after a partial write.
 5. **Make refresh repeatable.** Build links from actual vault paths, including moved files and duplicate titles. A second run with the same inputs must report zero changes and write nothing.
@@ -107,11 +167,13 @@ The 607 bundled problems have 17 primary patterns and 158 primary pattern/sub-pa
 
 | Phase | Deliverable | Acceptance criteria |
 | --- | --- | --- |
-| 1. Read-only preview | Reuse `src/model.ts`, `src/interview.ts`, and the current library index. Keep grouping and diff logic independent of the UI. Register the command in `src/main.ts`. | Compare both modes for #200, #695, and #994. Flag #121 and #75 for review. Verify both #981 links point to one file. Cancel without writing. |
-| 2. Create and refresh | Implement path checks, the English template, marker parsing, and updates limited to generated lists. | Follow each link, rename and move a problem, change its classifications, and empty a section. Confirm a repeat run changes nothing. Verify handwritten text in any language remains byte-identical and conflicted pages are skipped. |
-| 3. Regression testing | Add automated tests, user documentation, and recovery instructions. | Test an empty vault, the three-problem example, a full import, and a disposable copy with ratings. Verify all 40 Design problems, English generated output, and unchanged problem files, queues, and settings. |
-| Separate future review | Consider links from problems to headings such as `[[Coding/Patterns/Graph#Grid Search and Connected Components|Grid Search and Connected Components]]` and a dedicated `techniques` field. | Verify property mapping, filters, and scheduling before proposing a per-note preview, backup, migration, and rollback process. |
+| P0.1 · Identity and preview | Add fixed catalog IDs, local name resolution, and a shared preview for both commands. Reuse the current library index. | Compare both modes for #200, #695, and #994. Flag #121 and #75 for review. Verify both #981 links point to one file. Cancel without writing. |
+| P0.2 · Generate and refresh | Implement path checks, English templates, managed definitions, and list updates. | Move a problem, change its classification, and empty a section. Repeat with zero changes. Verify problem files and personal notes in any language remain byte-identical. |
+| P0.3 · Create and rename | Add the manager to the library and register both commands in `src/main.ts`. Implement scoped property edits, link updates, conflict checks, backups, and undo. | Create an empty parent and child, then assign a problem. Run the two example renames. Rename Graph / DFS without affecting Tree / DFS. Test collisions, mapped fields, undo, and interruption after a partial write. |
+| P0.4 · Release checks | Add automated tests, user documentation, and recovery instructions. Test an empty vault, the sample, a full import, and a disposable history copy. | Restart, regenerate, and reimport after a rename. Verify local names persist, filters work, 40 Design problems remain, and ratings, review dates, queue order, and next picks match the pre-rename baseline. Restore the backup and compare original paths and bytes. |
+| P1 · Reorganize | Add move, merge, and guarded deletion. | Move a section with personal notes, merge overlapping lists, verify redirects, and reject deletion of referenced or nonempty items. Undo each successful operation. |
+| P2 · Split | Add problem-by-problem assignment to multiple destinations. | Account for every source problem, resolve overlaps explicitly, and verify the original summary survives. |
 
 Use Node.js 24 and run `npm ci`, `npm run verify`, and `git diff --exit-code -- styles.css`. Check reading view and link navigation in Obsidian. Test malformed markers, concurrent edits, interrupted writes, and cross-platform file names. Link the implementation PR to its issue and record the tested commit, results, manual checks, and upgrade impact. Obtain independent review and passing Linux, macOS, and Windows checks on the final commit.
 
-The first release excludes background synchronization, automatic summaries, reverse updates from generated lists to problem notes, and scheduling changes.
+The first release excludes background synchronization, automatic summaries, edits inferred from generated lists, and changes to scheduling rules. Automatically adding new backlinks to every problem or migrating technique labels into a new field would require a separate review.
