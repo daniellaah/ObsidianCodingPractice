@@ -36,7 +36,11 @@ Sort patterns and sub-patterns by name, most weak problems, lowest mastery, or l
 
 Choose a pattern and optionally a sub-pattern. **Targeted practice** adds up to three search matches to the front of today’s queue. It prioritizes weak, learning, unpracticed, familiar and mastered problems in that order, oldest practice first within a level. **Select problems** lets you pick a batch or select all eligible matches in the same order. Changing the group or search resets selection. Both actions skip queued, completed today, skipped, suspended or conflicting problems and leave automatic rules unchanged.
 
-### Learning trends in Activity
+### Practice workspace
+
+Wide panes put the queue on the left. Choose Focus mode to hide it and press Escape to return. Expand Practice history on the card for individual ratings, including same-day changes and backfills. Review notes opens the note and targets its History heading when available.
+
+## Learning trends in Activity
 
 Compare the last 7 or 30 days with the preceding period of equal length. Both periods use the current daily list, excluding suspended problems and backfills. The last scheduled rating per problem per day counts. Rated problems are distinct. Newly mastered problems moved into mastery between the start and end of a period. Repeated means Again or Hard on at least two days in that period. The Good or Easy review rate excludes first attempts and requires three cross-day reviews.
 

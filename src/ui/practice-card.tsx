@@ -6,6 +6,7 @@ import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '.
 import { ratingDescription, ratingLabel, relativeDay, showReviewInterval, type Translate } from '../strings'
 import { displayGrouping } from '../patterns/names'
 import { heat, interviewEntry } from '../interview'
+import { Timeline } from './timeline'
 import { Badge, Button } from './controls'
 
 export function ProblemLink({ url, label, compact }: { url: string; label: string; compact?: boolean }) {
@@ -136,6 +137,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
         <details key={'hints-' + problem.id} className="cp-muted"><summary>{t('Study hints', '查看题型提示')}</summary>
           {pattern(problem)} · {skill(problem)} · {t('Companies', '公司数')} {heat(problem)}
         </details>}
+      <Timeline plugin={plugin} problem={problem}/>
     </div>
     <div className="cp-rating-bar" aria-busy={busy}>
       {last && <p className="cp-rated-today">{t('Rated today', '今天已评')} · {ratingLabel(last.rating,t)} · {t('Rating again adds a record.', '再次评级将追加一条记录。')}</p>}

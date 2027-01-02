@@ -87,6 +87,19 @@ it('keeps first-pass hints collapsed and hides review predictions until review m
   expect(document.querySelectorAll('[role="timer"]')).toHaveLength(1)
 })
 
+it('collapses earlier ratings, keeps same-day entries and shows backfills newest first', async () => {
+  const practice_log = ['2026-01-01 again backfill', '2026-01-02 09:30 hard', '2026-01-02 11:00 good']
+  await show({ ...leetcode, practice_log })
+  const history = document.querySelector<HTMLDetailsElement>('.cp-timeline')!
+  expect(history.open).toBe(false)
+  expect(history.querySelectorAll('li')).toHaveLength(3)
+  expect(history.querySelector('li')?.textContent).toContain('11:00')
+  expect(history.querySelector('li:last-child')?.textContent).toContain('补录')
+  history.open = true
+  await show(leetcode)
+  expect(document.querySelector('.cp-timeline')).toBeNull()
+})
+
 it('leaves out an unknown difficulty', async () => {
   await show({ ...leetcode, difficulty: undefined })
   expect(document.querySelector('.cp-card-face .cp-difficulty')).toBeNull()
