@@ -30,6 +30,7 @@ export function ProblemLink({ url, label, compact }: { url: string; label: strin
       // On macOS a Control-click produces a context menu instead of a click.
       if (e.ctrlKey && e.button === 0) {
         e.preventDefault()
+        e.stopPropagation()
         press.current.controlMenu = true
       }
     }}

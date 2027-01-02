@@ -8,6 +8,7 @@ import { defaultSettings } from '../src/config'
 import { studySkill } from '../src/interview'
 import { parseProblem } from '../src/model'
 import { PracticeSettings } from '../src/settings'
+import { ProblemLink } from '../src/ui/practice-card'
 import { LearningProgress } from '../src/ui/learning-progress'
 import { PracticeTabs } from '../src/ui/practice-tabs'
 
@@ -160,6 +161,17 @@ it('shares the study lists across wide and compact navigation without a second a
   expect(document.querySelector('.cp-pattern-link')?.textContent).toContain('981')
   await act(() => toggle.click())
   expect(document.querySelector('.cp-pattern-link')).toBeNull()
+}))
+
+it('keeps Control-click on the source link separate from the row menu', () => withLibrary(async root => {
+  const menu = vi.fn()
+  await act(() => root.render(createElement('div', { onContextMenu: menu },
+    createElement(ProblemLink, { compact: true, label: 'Source', url: 'https://leetcode.com/problems/two-sum/' }))))
+  const link = document.querySelector('.cp-source-link')!
+  link.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, ctrlKey: true, button: 0 }))
+  expect(menu).not.toHaveBeenCalled()
+  link.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, button: 2 }))
+  expect(menu).toHaveBeenCalledOnce()
 }))
 
 it('keeps mastery shortcuts, row markers and the review dropdown in sync', () => withLibrary(async root => {
