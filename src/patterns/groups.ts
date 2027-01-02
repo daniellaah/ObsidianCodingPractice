@@ -1,3 +1,5 @@
+import type { Definition } from './pages'
+import { resolveGoal, resolveProblem } from './names'
 import { algorithmCatalog, designSkill, interviewEntry, skillName } from '../interview'
 import { parentPatterns, type Problem } from '../model'
 
@@ -28,10 +30,13 @@ export function classifications(p: Problem, mode: Grouping) {
 
 function alphabetical(a: Section, b: Section) { return a.name.localeCompare(b.name, 'en') }
 
-export function groupProblems(problems: Problem[], mode: Grouping): Pattern[] {
+export function groupProblems(problems: Problem[], mode: Grouping, defs: Definition[] = []): Pattern[] {
   const groups = new Map<string, Map<string, Map<string, Problem>>>()
-  for (const problem of [...problems].sort((a, b) => a.number - b.number)) {
-    for (const { pattern, name } of classifications(problem, mode)) {
+  for (const def of defs) groups.set(def.name, new Map(def.children.map(c => [c.name, new Map<string, Problem>()])))
+  for (const raw of [...problems].sort((a, b) => a.number - b.number)) {
+    const problem = resolveProblem(defs,raw)
+    for (const goal of classifications(resolveProblem(defs, raw, true), mode)) {
+      const { pattern, name } = resolveGoal(defs,goal)
       const sections = groups.get(pattern) ?? new Map<string, Map<string, Problem>>()
       const items = sections.get(name) ?? new Map<string, Problem>()
       items.set(problem.id, problem)

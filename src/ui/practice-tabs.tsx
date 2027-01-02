@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Select } from '@base-ui/react/select'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'lucide-react'
-import { companiesFor, heat, interviewEntry, studyGrouping } from '../interview'
+import { displayGrouping, resolveGoal, resolveProblem } from '../patterns/names'
+import { companiesFor, heat, interviewEntry } from '../interview'
 import { InterviewProgress } from './interview-progress'
 import { builtInProblems } from '../import-library'
 import { inList, LIST_KEYS, isBuiltInSet, LISTS, setLabel } from '../problem-lists'
@@ -114,10 +115,17 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
   }, [list, set, filters, scope, sort])
   const { day, unavailable } = plugin.today()
   const heading = t('LeetCode library', 'LeetCode 题库')
-  const { pattern: studyPattern, skill: studySkill } = studyGrouping(list)
+  const { pattern: studyPattern, skill: studySkill } = displayGrouping(list, plugin.patternDefinitions)
   const ids = useMemo(() => new Set(problems.map(p => p.id)), [problems])
   const missing = builtInProblems.some(p => !ids.has(p.id))
-  const pool = useMemo(() => libraryMembers(problems, list), [problems, list])
+  const pool = useMemo(() => libraryMembers(problems, list).map(p => resolveProblem(plugin.patternDefinitions, p)), [problems, list, plugin.patternDefinitions])
+  useEffect(() => {
+    if (!plugin.patternDefinitions?.length) return
+    setFilters(previous => {
+      const goal = resolveGoal(plugin.patternDefinitions, { pattern: previous.pattern, name: previous.subpattern })
+      return { ...previous, pattern: goal.pattern, subpattern: goal.name }
+    })
+  }, [plugin.patternDefinitions])
   const sets = useMemo(() => unique(pool.flatMap(p => p.problemSets)), [pool])
   const members = useMemo(() => set ? pool.filter(p => p.problemSets.includes(set)) : pool, [set, pool])
   const practiced = members.filter(p => p.attempts.length > 0).length
@@ -178,7 +186,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
     setFilters(noLibraryFilters()); chooseSet(''); chooseScope(''); setLimit(libraryPageSize)
   }
   function switchPool(key: List, subset = '') {
-    const target = key === list ? pool : libraryMembers(problems, key)
+    const target = key === list ? pool : libraryMembers(problems, key).map(p => resolveProblem(plugin.patternDefinitions,p))
     const next = subset ? target.filter(p => p.problemSets.includes(subset)) : target
     setFilters(previous => {
       const pattern = next.some(p => p.patterns.includes(previous.pattern)) ? previous.pattern : ''

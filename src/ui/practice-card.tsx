@@ -4,7 +4,8 @@ import { Keymap, Notice, setTooltip } from 'obsidian'
 import type CodingPlugin from '../main'
 import { displayTitle, RATINGS, reviewAfter, type Problem, type Rating } from '../model'
 import { ratingDescription, ratingLabel, relativeDay, showReviewInterval, type Translate } from '../strings'
-import { heat, interviewEntry, studyGrouping } from '../interview'
+import { displayGrouping } from '../patterns/names'
+import { heat, interviewEntry } from '../interview'
 import { Badge, Button } from './controls'
 
 function ProblemLink({ url, label }: { url: string; label: string }) {
@@ -102,7 +103,7 @@ export function PracticeCard({ plugin, problem, openNote, rate }: {
   const day = plugin.day()
   const last = problem.attempts.filter(attempt => attempt.scheduled && attempt.date === day).at(-1)
   const copyPrompt = t('Copy practice prompt', '复制练习提示词')
-  const { pattern, skill } = studyGrouping(plugin.config.practiceScope)
+  const { pattern, skill } = displayGrouping(plugin.config.practiceScope, plugin.patternDefinitions)
   const openNoteLabel = t('Open note', '打开笔记')
   return <>
     <div className="cp-card-face">

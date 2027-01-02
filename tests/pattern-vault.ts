@@ -25,7 +25,8 @@ export function sample(numbers?: number[]) {
     create: async (path:string, text:string) => { if (files.has(path)) throw Error('Exists'); files.set(path,text) },
     process: async (f:{path:string}, callback:(text:string)=>string) => files.set(f.path,callback(files.get(f.path)!)),
   }
-  const plugin = { ready:true, folder, config:{...defaultSettings,folder}, app:{vault}, identities:{conflicts:()=>new Map()},
-    problems:()=>problems, rememberPatterns: async () => {} } as unknown as CodingPlugin
+  const plugin = { ready:true, folder, config:{...defaultSettings,folder}, app:{vault, fileManager:{trashFile: async (file:{path:string}) => files.delete(file.path)},
+      metadataCache:{ getFileCache:()=>({}), getFirstLinkpathDest: (target:string) => file(target+'.md') }}, identities:{conflicts:()=>new Map()},
+    problems:()=>problems, rememberPatterns: async () => {}, refreshPatterns: async () => {} } as unknown as CodingPlugin
   return { files, plugin, problems, vault }
 }
