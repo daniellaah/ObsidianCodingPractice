@@ -1,6 +1,6 @@
 import { skillStrategyLabels, studyModeLabels } from './strings'
 import { companyOptions } from './interview'
-import { DSA_LISTS, LISTS, scopeLabel } from './problem-lists'
+import { LISTS } from './problem-lists'
 import { Modal, Notice, PluginSettingTab, Setting, normalizePath, type ButtonComponent, type SettingDefinitionRender } from 'obsidian'
 import { defaultSettings, fieldNames, promptTemplate, queueRules, sameRules, type Settings } from './config'
 import { practicePrompt } from './notes'
@@ -151,20 +151,17 @@ export class PracticeSettings extends PluginSettingTab {
         save()
         this.refreshSettings()
       })))
-    const scheduled = this.plugin.scheduledRules
-    const baseline = queueRules(scheduled?.rules ?? s)
+    const baseline = queueRules(s)
     const draft = this.draft ?? { ...baseline }
-    rows = section('Daily practice · DSA', '每日出题 · DSA')
-    const saveDescription = scheduled
-      ? t('Editing the rules scheduled for ' + scheduled.from + '.', '正在编辑将于 ' + scheduled.from + ' 生效的规则。')
-      : t('Save changes, then choose whether to replan today’s queue.', '保存规则后可选择是否重排今天的队列。')
+    rows = section('Daily practice', '每日出题')
+    const saveDescription = t('Save changes, then choose whether to replan today’s queue.', '保存规则后可选择是否重排今天的队列。')
     let saveButton: ButtonComponent | undefined
     const invalid = new Set<string>()
     const updateSave = () => {
       this.draft = draft
-      saveButton?.setDisabled(invalid.size > 0 || (!scheduled && sameRules(draft, baseline)))
+      saveButton?.setDisabled(invalid.size > 0 || sameRules(draft, baseline))
     }
-    const numeric = (key: 'reviewLimit' | 'newLimit' | 'mlReviewLimit' | 'mlNewLimit', en: string, zh: string, min: number, max: number, desc?: string) =>
+    const numeric = (key: 'reviewLimit' | 'newLimit', en: string, zh: string, min: number, max: number, desc?: string) =>
       row(en, zh, setting => setting.addText(input => {
         input.inputEl.type = 'number'
         input.inputEl.min = String(min)
@@ -184,14 +181,9 @@ export class PracticeSettings extends PluginSettingTab {
         }
         input.inputEl.oninput = edit
       }), desc)
-    let mlScopeRow: Setting | undefined
-    const mlScopeDescription = () => draft.studyMode === 'first-pass' && draft.pauseMl
-      ? t('ML is paused for the first pass. Your limits are preserved. Resume ML in the DSA section.', '首轮期间已暂停 ML，以下配额仍会保存。可在上方 DSA 设置中恢复。')
-      : t('Choose from imported ML problems. Set both limits to 0 to pause this track.', '只从已导入的 ML 题中选题。两项上限均设为 0 即可暂停此方向。')
-    const policy = <K extends 'practiceScope' | 'mlScope' | 'mixPolicy' | 'firstPassSkillStrategy' | 'sprintSkillStrategy'>(key: K, en: string, zh: string,
-      desc: string, options: Record<Exclude<Limits[K], 'catalog'>, string> & { catalog?: string }) =>
+    const policy = <K extends 'practiceScope' | 'mixPolicy' | 'firstPassSkillStrategy' | 'sprintSkillStrategy'>(key: K, en: string, zh: string,
+      desc: string, options: Record<Limits[K], string>) =>
       row(en, zh, setting => {
-        if (key === 'mlScope') mlScopeRow = setting
         setting.addDropdown(d => d.addOptions(options).setValue(draft[key]).onChange(value => {
           draft[key] = value as Limits[K]
           updateSave()
@@ -208,15 +200,11 @@ export class PracticeSettings extends PluginSettingTab {
     })), t('First pass rotates the least recently practiced patterns before choosing new questions within them. Consolidation reviews due problems, weakest first. Maintenance uses due dates. Sprint can rehearse not-yet-due problems.',
       '首轮从本轮未练题中先选最久没练的 Pattern，每个先出一道。巩固只复习到期题，重来、吃力优先。长期保持按到期日复习。冲刺可提前练习，优先目标公司。'))
     policy('practiceScope', 'Daily practice scope', '每日练习范围',
-      t('These limits apply only to algorithm problems.', '以下配额只用于算法题，不占用 ML 名额。'), {
-        ...DSA_LISTS, all: scopeLabel('all', t),
-        ...(baseline.practiceScope === 'catalog' ? { catalog: scopeLabel('catalog', t) } : {}),
-      })
-    const toggle = (key: 'hotFirst' | 'hideHints' | 'pauseMl', en: string, zh: string) =>
+      t('Choose which problems to include in daily practice.', '选择每日自动出题所用的题单。'), LISTS)
+    const toggle = (key: 'hotFirst' | 'hideHints', en: string, zh: string) =>
       row(en, zh, setting => setting.addToggle(input => input.setValue(draft[key]).onChange(value => {
         draft[key] = value
         updateSave()
-        if (key === 'pauseMl') mlScopeRow?.setDesc(mlScopeDescription())
       })))
     if (draft.studyMode === 'first-pass') {
       row('First pass policy', '首轮策略', setting => setting.addDropdown(d => d.addOptions({
@@ -234,7 +222,6 @@ export class PracticeSettings extends PluginSettingTab {
           updateSave()
           this.refreshSettings()
         })), draft.passFrom)
-      toggle('pauseMl', 'Pause daily and extra ML picks during first pass', '首轮期间暂停 ML 每日出题和追加练习')
     }
     if (draft.studyMode !== 'maintenance') {
       row('Prioritize company', '优先目标公司', setting => setting.addDropdown(d => {
@@ -255,34 +242,26 @@ export class PracticeSettings extends PluginSettingTab {
     if (draft.studyMode !== 'first-pass') numeric('reviewLimit', 'Daily review limit', '每日复习题上限', 0, 10000,
       draft.studyMode === 'maintenance' ? t('Reviews start with the earliest due date.', '先选到期日最早的复习题。') : undefined)
     if (draft.studyMode !== 'consolidate') numeric('newLimit', 'Daily new problem limit', '每日新题上限', 0, 10000)
-    const patterns = (key: 'patternLimit' | 'mlPatternLimit') => row('Maximum patterns for new problems', '每日新题最多覆盖几个 Pattern', setting => setting.addText(input => {
+    if (draft.studyMode !== 'consolidate') row('Maximum patterns for new problems', '每日新题最多覆盖几个 Pattern', setting => setting.addText(input => {
       input.inputEl.type = 'number'
       input.inputEl.min = '1'
-      input.setPlaceholder(t('Unlimited', '不限')).setValue(draft[key] ? String(draft[key]) : '')
+      input.setPlaceholder(t('Unlimited', '不限')).setValue(draft.patternLimit ? String(draft.patternLimit) : '')
       input.onChange(raw => {
         const value = Number(raw)
         if (input.inputEl.validity.badInput || (raw !== '' && (!Number.isSafeInteger(value) || value < 1))) {
-          invalid.add(key)
+          invalid.add('patternLimit')
           issue(input.inputEl, t('Enter a positive whole number or leave blank.', '请输入正整数，或留空。'),
-            baseline[key] ? String(baseline[key]) : '')
+            baseline.patternLimit ? String(baseline.patternLimit) : '')
         } else {
-          invalid.delete(key)
-          draft[key] = value
+          invalid.delete('patternLimit')
+          draft.patternLimit = value
         }
         updateSave()
       })
     }))
-    if (draft.studyMode !== 'consolidate') patterns('patternLimit')
-    rows = section('Daily practice · ML Coding', '每日出题 · ML Coding')
-    policy('mlScope', 'ML problem set', 'ML 题单', mlScopeDescription(), {
-      all: scopeLabel('all', t, 'ml'), mlCore30: LISTS.mlCore30, mlCoding60: LISTS.mlCoding60, llmCoding20: LISTS.llmCoding20,
-    })
-    numeric('mlReviewLimit', 'Daily ML review limit', '每日 ML 复习题上限', 0, 10000)
-    numeric('mlNewLimit', 'Daily new ML problem limit', '每日 ML 新题上限', 0, 10000)
-    patterns('mlPatternLimit')
     rows = section('Daily queue rules', '每日出题规则')
     policy('mixPolicy', 'Queue order', '新旧题排列方式',
-      t('Both tracks share one queue. Random order is stable for the day.', '两个方向合并为一个队列。随机顺序在当天固定。'), {
+      t('Random order is stable for the day.', '随机顺序在当天固定。'), {
         'reviews-first': t('Reviews first', '先复习后新题'), 'new-first': t('New problems first', '先新题后复习'),
         interleave: t('Alternate review and new', '复习和新题交替'), random: t('Random', '随机'),
       })

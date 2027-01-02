@@ -1,6 +1,6 @@
 import { algorithmCatalog as entries } from './interview'
 import type { Problem } from './model'
-import { parseLink, type Link } from './notes'
+import { parseLink, type Link } from './leetcode'
 
 const catalogByUrl = new Map(entries.map(entry => [entry.source.replace(/\/$/, ''), entry.problem_id]))
 const catalogById = new Map(entries.map(entry => [entry.problem_id, entry.source.replace(/\/$/, '')]))
@@ -23,12 +23,9 @@ export function identifyNote(path: string, properties: Record<string, unknown> |
   if (!properties) return
   const id = typeof properties.problem_id === 'string' ? properties.problem_id : ''
   const url = problemUrl(properties.source)
-  if (properties.problem_id === undefined && properties.practice_log === undefined && !url) return
-  const deepMl = url.startsWith('https://www.deep-ml.com/problems/')
-  // A custom note may already use a Deep-ML link from before the track existed.
-  const expected = deepMl && id.startsWith('custom:') ? id : deepMl ? 'deepml:' + url.split('/').pop()
-    : catalogByUrl.get(url) ?? (url.startsWith('https://www.fastprep.io/problems/') ? 'fastprep:' + url.split('/').pop() : '')
-  const catalogUrl = id.startsWith('deepml:') ? 'https://www.deep-ml.com/problems/' + id.slice(7) : catalogById.get(id)
+  if (!url && !id.startsWith('leetcode:')) return
+  const expected = catalogByUrl.get(url) ?? ''
+  const catalogUrl = catalogById.get(id)
   const mismatch = !!url && ((!!expected && expected !== id) || (!!catalogUrl && catalogUrl !== url))
   const editableId = properties.problem_id == null || typeof properties.problem_id === 'string'
   return { path, id, url, expected, editableId, error: parseError || (mismatch ? 'Source and problem ID disagree' : '') }

@@ -1,20 +1,18 @@
 /** What a problem note says, and what follows from it. Nothing here touches Obsidian, so it runs in tests. */
 
 import { heat, interviewPicks, inCurrentPass, targetMatch, type SkillStrategy, type StudyMode } from './interview'
-import { classifyProblem } from './classification'
-import { inList, type MlScope, type PracticeScope } from './problem-lists'
+import { parseLink, problemNumber } from './leetcode'
+import { inList, type List } from './problem-lists'
 
 export const RATINGS = ['again', 'hard', 'good', 'easy'] as const
 export type Rating = (typeof RATINGS)[number]
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard', 'Unknown'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
-export type Track = 'algorithm' | 'ml'
-export type Source = 'deepml' | 'leetcode' | 'fastprep' | 'custom'
 
 export type Attempt = { date: string; time?: string; rating: Rating; scheduled: boolean; fsrsRecall?: number }
 
 export type Problem = {
-  id: string; path: string; title: string; number: number | null; track: Track; source: Source; url: string | null
+  id: string; path: string; title: string; number: number; url: string | null
   difficulty: Difficulty; problemSets: string[]; patterns: string[]; subpatterns: string[]; companies: string[]
   /** Each sub-pattern with the pattern it belongs to: two patterns can each have a sub-pattern of one name. */
   goals: Goal[]
@@ -33,11 +31,7 @@ export const lastPracticed = (p: Pick<Problem, 'attempts'>) => p.attempts.at(-1)
 export type Review = { lastPracticed: string | null; lastRating: Rating | null; interval: number | null; nextReview: string | null }
 
 const MAX_INTERVAL = 180
-const ID = /^(?:deepml:[1-9]\d*|(?:leetcode|fastprep|custom):[A-Za-z0-9][A-Za-z0-9._-]*)$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
-const RATING_LINE = /^\s*[-*]\s+(?:Coding\s+)?rating:\s*`?(again|hard|good|easy)\b`?/i
-const SOURCE_LINE = /^\s*[-*]\s+Source:\s*`?([a-z_]+)`?\s*$/i
 /** `[[path|Name]]` gives Name; a plain string stays as written. */
 export function linkName(value: string): string {
   const link = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(value.trim())
@@ -46,72 +40,24 @@ export function linkName(value: string): string {
 }
 
 /** `[[…/Patterns/<Pattern>/<Sub-pattern>/README.md|Name]]` names its pattern; anything else falls back to the note's first pattern. */
-export function linkGoal(value: string, fallback: string, notePath: string) {
+export function linkGoal(value: string, fallback: string) {
   const link = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(value.trim())
   const path = link?.[1].replace(/\/README(?:\.md)?$/, '').split('/') ?? []
   const at = path.lastIndexOf('Patterns')
   const scoped = at >= 0 && path.length === at + 3
   const pattern = scoped ? path[at + 1] : fallback
-  const name = linkName(value)
-  // Preserve the normal display name and parent. Use the original link separately for catalog matching.
-  const relative = path[0] === '..' || path[0] === '.'
-  const folders = relative ? notePath.split('/').slice(0, -1) : []
-  let aboveRoot = false
-  for (const part of path.slice(0, -1)) {
-    if (part === '..') {
-      if (folders.length) folders.pop()
-      else aboveRoot = true
-    } else if (part && part !== '.') folders.push(part)
-  }
-  const scope = folders.lastIndexOf('Patterns')
-  const knownScope = scope < 0 || scope === folders.length - 2
-  const sourceParent = !aboveRoot && knownScope ? folders.at(-1) ?? pattern : undefined
-  return { pattern, name, sourceParent, target: path.at(-1)?.replace(/\.md$/, ''), aliased: link?.[2] !== undefined }
+  return { pattern, name: linkName(value) }
 }
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && !!item.trim()).map(item => item.trim()) : []
-
-/** Offsets refer to the original text so inserting a record preserves the rest byte for byte. */
-function* markdownLines(body: string) {
-  let fence = '', offset = 0, comment = false
-  for (const raw of body.split('\n')) {
-    const line = raw.replace(/\r$/, '')
-    const start = offset
-    offset += raw.length + 1
-    if (comment) {
-      if (line.includes('%%')) comment = false
-      continue
-    }
-    // Legacy records are top-level Markdown. Four columns of indentation introduce code examples.
-    if (/^(?: {4}| {0,3}\t)/.test(line)) continue
-    const marker = FENCE.exec(line)
-    if (marker) {
-      if (!fence) fence = marker[1]
-      else if (marker[1].startsWith(fence) && !marker[2].trim()) fence = ''
-      continue
-    }
-    if (fence) continue
-    if (line.trimStart().startsWith('%%')) {
-      comment = !line.trimStart().slice(2).includes('%%')
-      continue
-    }
-    yield { line, start }
-  }
-}
-
-function dateHeading(line: string) {
-  const day = /^## (\d{4}-\d{2}-\d{2})\s*$/.exec(line)?.[1]
-  if (!day || !Number.isFinite(utc(day)) || addDays(day, 0) !== day) return ''
-  return day
-}
 
 /** One practice_log entry: `2026-11-27 10:35 hard`, optionally followed by `backfill` and `fsrs=0.873214`. */
 const LOG_ENTRY = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?\s+(again|hard|good|easy)((?:\s+\S+)*)\s*$/i
 
 export function parseLogEntry(value: string): Attempt | null {
   const match = LOG_ENTRY.exec(value.trim())
-  if (!match || dateHeading('## ' + match[1]) !== match[1]) return null
+  if (!match || !Number.isFinite(utc(match[1])) || addDays(match[1], 0) !== match[1]) return null
   const attempt: Attempt = { date: match[1], ...(match[2] ? { time: match[2] } : {}), rating: match[3].toLowerCase() as Rating, scheduled: true }
   for (const flag of match[4].trim().split(/\s+/).filter(Boolean)) {
     if (flag.toLowerCase() === 'backfill') attempt.scheduled = false
@@ -135,63 +81,27 @@ export function parseLog(value: unknown): Attempt[] {
   }).sort((a, b) => a.date.localeCompare(b.date))
 }
 
-/** Ratings written under `# Practice History` by earlier versions, read once to fill practice_log. */
-export function legacyHistory(body: string): Attempt[] {
-  const attempts: Attempt[] = []
-  let inside = false, day = '', time = '', rating: Rating | undefined, backfill = false
-  let fsrsRecall: number | undefined
-  function flush() {
-    if (day && rating) attempts.push({ date: day, ...(time ? { time } : {}), rating, scheduled: !backfill, ...(fsrsRecall === undefined ? {} : { fsrsRecall }) })
-    fsrsRecall = undefined
-    rating = undefined
-    backfill = false
-  }
-  for (const { line } of markdownLines(body)) {
-    if (line.startsWith('# ')) {
-      flush()
-      inside = line.trimEnd() === '# Practice History'
-      day = ''
-    } else if (inside && line.startsWith('## ')) {
-      flush()
-      day = dateHeading(line)
-      time = ''
-    } else if (day) {
-      if (/^### |^\s*[-*]\s+Attempt ID:/i.test(line)) {
-        flush()
-        if (line.startsWith('### ')) time = /^### (\d{2}:\d{2})\s*$/.exec(line)?.[1] ?? ''
-      }
-      const rated = RATING_LINE.exec(line)
-      if (rated) {
-        if (rating) flush()
-        rating = rated[1].toLowerCase() as Rating
-      }
-      const forecast = /^<!-- fsrs-6-v1 recall: (0\.\d{6}|1\.000000) -->$/.exec(line)
-      if (forecast && rating) fsrsRecall = Number(forecast[1])
-      const source = SOURCE_LINE.exec(line)
-      if (source) backfill = source[1].toLowerCase() === 'historical_backfill'
-    }
-  }
-  flush()
-  return attempts.sort((a, b) => a.date.localeCompare(b.date))
-}
-
 /** Read a problem and its ratings from the mapped note properties. */
 export function parseProblem(path: string, properties: Record<string, unknown> | undefined): Problem | string {
   if (!properties) return 'no properties'
   const id = properties.problem_id
-  if (typeof id !== 'string' || !ID.test(id) || (id.startsWith('deepml:') && !Number.isSafeInteger(Number(id.slice(7))))) return 'no valid problem_id'
+  const number = problemNumber(id)
+  if (typeof id !== 'string' || number === null) return 'no valid problem_id'
   const title = properties.title
   if (typeof title !== 'string' || !title.trim()) return 'no title'
-  const [source, rest] = [id.slice(0, id.indexOf(':')) as Source, id.slice(id.indexOf(':') + 1)]
-  const url = typeof properties.source === 'string' && /^https?:\/\//.test(properties.source) ? properties.source : null
+  let url: string | null = null
+  if (typeof properties.source === 'string') {
+    try { parseLink(properties.source); url = properties.source.trim() } catch { /* The note remains usable without a link. */ }
+  }
   const difficulty = DIFFICULTIES.includes(properties.difficulty as Difficulty) ? properties.difficulty as Difficulty : 'Unknown'
-  const notePatterns = strings(properties.patterns).map(linkName)
-  const noteGoals = strings(properties.subpatterns).map(link => linkGoal(link, notePatterns[0] ?? '', path))
-  const { patterns, goals } = classifyProblem(id, notePatterns, noteGoals)
+  const patterns = [...new Set(strings(properties.patterns).map(linkName).filter(Boolean))]
+  const goals: Goal[] = []
+  for (const link of strings(properties.subpatterns)) {
+    const goal = linkGoal(link, patterns[0] ?? '')
+    if (goal.name && !goals.some(g => g.pattern === goal.pattern && g.name === goal.name)) goals.push(goal)
+  }
   return {
-    id, path, title: title.trim(), source, url, difficulty,
-    track: properties.track === 'ml' || properties.track === 'algorithm' ? properties.track : source === 'deepml' ? 'ml' : 'algorithm',
-    number: (source === 'leetcode' || source === 'deepml') && /^[1-9]\d*$/.test(rest) ? Number(rest) : null,
+    id, path, title: title.trim(), number, url, difficulty,
     problemSets: strings(properties.problem_sets), companies: strings(properties.companies),
     patterns, goals, subpatterns: [...new Set(goals.map(goal => goal.name))],
     attempts: parseLog(properties.practice_log),
@@ -199,8 +109,8 @@ export function parseProblem(path: string, properties: Record<string, unknown> |
   }
 }
 
-export const displayTitle = (problem: Pick<Problem, 'number' | 'title'> & Partial<Pick<Problem, 'id'>>) =>
-  problem.number === null ? problem.title : `${problem.id?.startsWith('deepml:') ? 'ML ' : ''}${problem.number}. ${problem.title}`
+export const displayTitle = (problem: Pick<Problem, 'number' | 'title'>) =>
+  `${problem.number}. ${problem.title}`
 
 const utc = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))
 export const daysBetween = (from: string, to: string) => Math.round((utc(to) - utc(from)) / 86_400_000)
@@ -252,12 +162,8 @@ export function reviewAfter(attempts: Attempt[], day: string, rating: Rating): R
   return review([...attempts, { date: day, rating, scheduled: true }].sort((a, b) => a.date.localeCompare(b.date)))
 }
 
-/** LeetCode and Deep-ML by number, then FastPrep and the rest by title. */
 export function libraryOrder(a: Problem, b: Problem): number {
-  const rank = (problem: Problem) => problem.source === 'leetcode' ? 0 : problem.source === 'deepml' ? 1 : problem.source === 'fastprep' ? 2 : 3
-  if (rank(a) !== rank(b)) return rank(a) - rank(b)
-  if (a.number !== null && b.number !== null && a.number !== b.number) return a.number - b.number
-  return a.title.localeCompare(b.title)
+  return a.number - b.number || a.title.localeCompare(b.title)
 }
 
 export type Activity = { perDay: Record<string, number>; streak: number; longest: number; days: number; practices: number; best: string }
@@ -299,7 +205,6 @@ export function practiceStatus(schedule: Review, stableDays: number): Status {
   return (schedule.interval ?? 0) >= stableDays ? 'stable' : 'reviewing'
 }
 
-export type Added = { id: string; on: string; folder?: string }
 
 export function awaitsFirstSchedule(problem: Problem) {
   return problem.attempts.length > 0 && !problem.attempts.some(a => a.scheduled)
@@ -307,10 +212,9 @@ export function awaitsFirstSchedule(problem: Problem) {
 export const MIX_POLICIES = ['reviews-first', 'new-first', 'interleave', 'random'] as const
 export type Limits = {
   studyMode: StudyMode; targetCompany: string; passFrom: string; rotationFrom: string
-  hotFirst: boolean; hideHints: boolean; pauseMl: boolean
+  hotFirst: boolean; hideHints: boolean
   firstPassSkillStrategy: SkillStrategy; sprintSkillStrategy: SkillStrategy
-  mlScope: MlScope; mlReviewLimit: number; mlNewLimit: number; mlPatternLimit: number
-  practiceScope: PracticeScope
+  practiceScope: List
   reviewLimit: number; newLimit: number; patternLimit: number
   mixPolicy: typeof MIX_POLICIES[number]
 }
@@ -493,42 +397,26 @@ function shuffleKey(day: string, id: string) {
   return (hash ^ (hash >>> 13)) >>> 0
 }
 
-export function trackRules(options: Limits, track: Track) {
-  if (track === 'ml') {
-    const paused = options.studyMode === 'first-pass' && options.pauseMl
-    return { practiceScope: options.mlScope, newLimit: paused ? 0 : options.mlNewLimit,
-      reviewLimit: paused ? 0 : options.mlReviewLimit, patternLimit: options.mlPatternLimit }
-  }
+export function dailyLimits(options: Limits) {
   return { practiceScope: options.practiceScope, newLimit: options.studyMode === 'consolidate' ? 0 : options.newLimit,
     reviewLimit: options.studyMode === 'first-pass' ? 0 : options.reviewLimit, patternLimit: options.patternLimit }
 }
 
-function trackPool(options: Limits, track: Track) {
-  return {
-    track, rules: trackRules(options, track), history: [] as Problem[],
-    recency: new Map<string, string>(), subRecency: new Map<string, string>(),
-    due: [] as DueCandidate[], fresh: [] as Problem[], reserved: [] as Problem[],
-    doneNew: 0, doneDue: 0, skippedNew: 0, skippedDue: 0,
-  }
-}
-
 /** The daily budgets count distinct completed questions, including after reload.
  * Explicit replanning counts all completed reviews, including early reviews. */
-export function dailyPlan(problems: Problem[], added: Added[], today: string, options: Limits,
+export function dailyPlan(problems: Problem[], today: string, options: Limits,
   skips: ReadonlyMap<string, SkipKind> = new Map(), batch?: number | 'replan', retainedFresh: ReadonlySet<string> = new Set()): Today {
   const plan: Today = { due: [], fresh: [], manual: [], done: [] }
-  const manual = new Set(added.filter(entry => entry.on === today).map(entry => entry.id))
-  const manualById = new Map<string, Problem>()
-  const pools = { algorithm: trackPool(options, 'algorithm'), ml: trackPool(options, 'ml') }
+  const rules = dailyLimits(options)
+  const firstPass = options.studyMode === 'first-pass', sprint = options.studyMode === 'sprint'
+  const recency = new Map<string, string>(), subRecency = new Map<string, string>()
+  const due: DueCandidate[] = [], fresh: Problem[] = [], reserved: Problem[] = [], history: Problem[] = []
+  let usedNew = 0, usedDue = 0
   for (const problem of problems) {
-    const pool = pools[problem.track]
-    const { recency, subRecency, reserved, due, fresh, rules } = pool
     const attempts = problem.attempts
-    const firstPass = problem.track === 'algorithm' && options.studyMode === 'first-pass'
-    const sprint = problem.track === 'algorithm' && options.studyMode === 'sprint'
     const lastDay = lastPracticed(problem)
     const inScope = inList(problem, rules.practiceScope)
-    if (inScope && lastDay && !problem.suspended) pool.history.push(problem)
+    if (inScope && lastDay && !problem.suspended) history.push(problem)
     if (lastDay) for (const key of parentPatterns(problem)) {
       for (const sub of subpatternKeys(problem, key)) {
         if (lastDay > (subRecency.get(sub) ?? '')) subRecency.set(sub, lastDay)
@@ -539,21 +427,16 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     const firstToday = attempts.findIndex(attempt => attempt.scheduled && attempt.date === today)
     if (firstToday !== -1) {
       plan.done.push(problem)
-      if (manual.has(problem.id)) continue
       if (firstPass && (!inScope || problem.suspended)) continue
-      if (!attempts.slice(0, firstToday).some(a => a.scheduled && (!firstPass || a.date >= options.passFrom))) pool.doneNew++
-      else if (batch === 'replan' || sprint) pool.doneDue++
+      if (!attempts.slice(0, firstToday).some(a => a.scheduled && (!firstPass || a.date >= options.passFrom))) usedNew++
+      else if (batch === 'replan' || sprint) usedDue++
       else {
         const prior = review(attempts.slice(0, firstToday)).nextReview
-        if (prior && prior <= today) pool.doneDue++
+        if (prior && prior <= today) usedDue++
       }
       continue
     }
     if (skips.has(problem.id) || problem.suspended) continue
-    if (manual.has(problem.id)) {
-      manualById.set(problem.id, problem)
-      continue
-    }
     if (!inScope) continue
     if (firstPass) {
       if (!inCurrentPass(problem, options)) fresh.push(problem)
@@ -563,23 +446,13 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     if (next && (sprint || next <= today)) due.push({ problem, date: next })
     else if (!next) fresh.push(problem)
   }
-  for (const id of manual) {
-    const p = manualById.get(id)
-    if (p) plan.manual.push(p)
-  }
   // Replanning keeps skips hidden, but only completed problems spend its budget.
-  if (batch === undefined && skips.size) {
-    const tracks = new Map(problems.map(p => [p.id, p.track]))
-    for (const [id, kind] of skips) {
-      const pool = pools[tracks.get(id) ?? (id.startsWith('deepml:') ? 'ml' : 'algorithm')]
-      if (kind === 'due') pool.skippedDue++
-      if (kind === 'fresh') pool.skippedNew++
-    }
+  if (batch === undefined) for (const kind of skips.values()) {
+    if (kind === 'due') usedDue++
+    if (kind === 'fresh') usedNew++
   }
   const reviewOrder = (a: DueCandidate, b: DueCandidate) => {
     if (options.studyMode === 'maintenance' || options.studyMode === 'first-pass') return byDueDate(a, b)
-    if (a.problem.track !== b.problem.track) return a.problem.track === 'algorithm' ? -1 : 1
-    if (a.problem.track === 'ml') return byDueDate(a, b)
     const weak = (p: Problem) => {
       const grade = p.attempts.filter(item => item.scheduled).at(-1)?.rating
       return grade === 'again' ? 2 : grade === 'hard' ? 1 : 0
@@ -595,29 +468,16 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
     }
     return weakness || target || popularity || byDueDate(a, b)
   }
-  const reviews: DueCandidate[] = []
-  let priorDue = 0, priorNew = 0
-  // The picker requests one track. Keep a single count even for a mixed library.
-  let remaining = typeof batch === 'number' ? batch : undefined
-  for (const pool of Object.values(pools)) {
-    const { rules, due, fresh, recency, subRecency, reserved, doneNew, doneDue, skippedNew, skippedDue } = pool
-    const maxFresh = remaining === undefined ? Math.max(0, rules.newLimit - doneNew - skippedNew)
-      : rules.newLimit ? remaining : 0
-    const selected = pool.track === 'algorithm' && options.studyMode !== 'maintenance'
-      ? interviewPicks(fresh, maxFresh, options, pool.history, reserved)
-      : selectNewProblems(fresh, maxFresh, recency, subRecency, rules.patternLimit, reserved)
-    const { reviewSlots, newSlots } = remaining === undefined
-      ? { reviewSlots: Math.max(0, rules.reviewLimit - doneDue - skippedDue), newSlots: maxFresh }
-      : extraSlots(remaining, rules, due.length, selected.length)
-    if (remaining !== undefined) remaining -= reviewSlots + newSlots
-    reviews.push(...due.sort(reviewOrder).slice(0, reviewSlots))
-    plan.fresh.push(...selected.slice(0, newSlots))
-    if (batch === undefined) {
-      priorDue += doneDue + skippedDue
-      priorNew += doneNew + skippedNew
-    }
-  }
-  plan.due = reviews.sort(reviewOrder).map(entry => entry.problem)
+  const extra = typeof batch === 'number' ? batch : undefined
+  const maxFresh = extra === undefined ? Math.max(0, rules.newLimit - usedNew) : rules.newLimit ? extra : 0
+  const selected = options.studyMode !== 'maintenance'
+    ? interviewPicks(fresh, maxFresh, options, history, reserved)
+    : selectNewProblems(fresh, maxFresh, recency, subRecency, rules.patternLimit, reserved)
+  const { reviewSlots, newSlots } = extra === undefined
+    ? { reviewSlots: Math.max(0, rules.reviewLimit - usedDue), newSlots: maxFresh }
+    : extraSlots(extra, rules, due.length, selected.length)
+  plan.due = due.sort(reviewOrder).slice(0, reviewSlots).map(entry => entry.problem)
+  plan.fresh = selected.slice(0, newSlots)
   if (options.mixPolicy === 'random') {
     plan.automaticOrder = [...plan.due, ...plan.fresh]
       .map(({ id }) => ({ id, key: shuffleKey(today, id) }))
@@ -627,6 +487,7 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
   if (options.mixPolicy === 'new-first') plan.automaticOrder = [...plan.fresh, ...plan.due].map(p => p.id)
   if (options.mixPolicy === 'interleave') {
     // A new batch or an explicit replan starts its own alternating order.
+    const priorDue = batch === undefined ? usedDue : 0, priorNew = batch === undefined ? usedNew : 0
     const ids: string[] = []
     let d = 0, n = 0
     while (d < plan.due.length && n < plan.fresh.length) {
@@ -639,10 +500,10 @@ export function dailyPlan(problems: Problem[], added: Added[], today: string, op
 }
 
 /** Manual ordering affects presentation only. The scheduler still owns membership and budgets. */
-export function orderedPending(plan: Today, ids: readonly string[] = []): Problem[] {
+export function orderedPending(plan: Today): Problem[] {
   const available = new Map([...plan.due, ...plan.fresh, ...plan.manual].map(p => [p.id, p]))
   const ordered: Problem[] = []
-  for (const id of [...ids, ...(plan.automaticOrder ?? [])]) {
+  for (const id of plan.automaticOrder ?? []) {
     const p = available.get(id)
     if (p) { ordered.push(p); available.delete(id) }
   }

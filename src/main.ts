@@ -1,25 +1,27 @@
 import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml, type WorkspaceLeaf } from 'obsidian'
 import { AddProblemModal } from './add'
-import { catalogs, importLibrary } from './import-library'
-import { canonical, defaultSettings, legacyFolder, loadSettings, promptTemplate, queueRules, sameRules, validFields, type Field, type Fields } from './config'
-import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Added, type Limits, type Problem, type Track, type Rating } from './model'
+import { builtInProblems, importLibrary } from './import-library'
+import { canonical, defaultSettings, loadSettings, promptTemplate, sameRules, validFields, type Field, type Fields } from './config'
+import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Limits, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
+import { problemNumber } from './leetcode'
 import { PracticeSettings } from './settings'
 import { nextReviewProperty, ratingConflict, ratingFields, removeRating, splitNote, trackReviewAliases, updateNote, writeProperties, type NoteChange, type RatingMappings } from './storage'
 import { errorText, queueStatusLabel, ratingLabel, showReviewInterval } from './strings'
 import { identifyNote, IdentityIndex, problemUrl, type IdentityIssue } from './identity'
 import { RatingLocks } from './practice-session'
-import { readQueue, replanQueue, startQueue, type DayQueue, type QueueRow, type Skip } from './queue'
+import { readQueue, replanQueue, startQueue, type DayQueue, type QueueRow } from './queue'
 
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
 export type RatingReceipt = {
   day: string; days: number; problem: Problem; rating: Rating; canUndo: () => boolean; undo: () => Promise<void>
 }
-type ScheduledRules = { from: string; rules: Limits }
-type Saved = { queues?: DayQueue[]; selection?: { id: string; day: string; folder: string }; scheduledRules?: ScheduledRules; skips?: (Skip & { folder?: string })[]; order?: { day: string; ids: string[]; folder?: string }; settings?: Parameters<typeof loadSettings>[0]; added?: Added[] }
-/** The sidebar view of earlier versions. Its leaves are closed on load. */
-const RETIRED_SIDEBAR = 'coding-practice'
+type Saved = {
+  queues?: DayQueue[]
+  selection?: { id: string; day: string; folder: string }
+  settings?: Partial<typeof defaultSettings>
+}
 const pause = () => new Promise<void>(resolve => window.setTimeout(resolve, 0))
 
 export default class CodingPlugin extends Plugin {
@@ -32,11 +34,7 @@ export default class CodingPlugin extends Plugin {
   identities = new IdentityIndex()
   config = { ...defaultSettings }
   private queues: DayQueue[] = []
-  private legacyAdded: Added[] = []
-  private legacySkips: (Skip & { folder: string })[] = []
-  private legacyOrder?: { day: string; folder: string; ids: string[] }
   private selection?: Saved['selection']
-  scheduledRules?: ScheduledRules
   private opening?: Promise<void>
   private importing = false
   private indexFolder?: string
@@ -64,21 +62,11 @@ export default class CodingPlugin extends Plugin {
   override async onload() {
     const saved = (await this.loadData() as Saved | null) ?? {}
     this.config = loadSettings(saved.settings)
-    if (!saved.settings?.folder && this.app.vault.getFolderByPath(legacyFolder)) this.config.folder = legacyFolder
     if (!validFields(this.config.fields)) throw new Error('Invalid property mappings')
-    if (saved.scheduledRules?.rules && /^\d{4}-\d{2}-\d{2}$/.test(saved.scheduledRules.from)) {
-      this.scheduledRules = { from: saved.scheduledRules.from, rules: queueRules(loadSettings(saved.scheduledRules.rules)) }
-      this.activateScheduledRules(this.day())
-    }
-    this.queues = saved.queues ?? []
-    this.selection = saved.selection
-    this.legacyAdded = (saved.added ?? []).map(a => ({ ...a, folder: a.folder ?? this.folder }))
-    this.legacySkips = (saved.skips ?? []).map(s => ({ ...s, folder: s.folder ?? this.folder }))
-    if (saved.order) this.legacyOrder = { ...saved.order, folder: saved.order.folder ?? this.folder }
-    else if (!saved.settings?.mixPolicy) {
-      const day = this.day(), ids = this.legacyAdded.filter(a => a.on === day && a.folder === this.folder).map(a => a.id)
-      if (ids.length) this.legacyOrder = { day, folder: this.folder, ids }
-    }
+    this.queues = (saved.queues ?? []).map(queue => ({
+      ...queue, rows: queue.rows.filter(row => problemNumber(row.id) !== null),
+    }))
+    this.selection = problemNumber(saved.selection?.id) === null ? undefined : saved.selection
     this.status = this.addStatusBarItem().createEl('button', {cls:'cp-status-button', attr:{type:'button'}})
     this.status.addClass('mod-clickable')
     this.registerDomEvent(this.status, 'click', () => this.run(() => this.open()))
@@ -108,7 +96,6 @@ export default class CodingPlugin extends Plugin {
       if (this.ready && this.lastDay !== this.day()) this.run(() => this.rollover())
     }, 15000))
     workspace.onLayoutReady(() => {
-      workspace.detachLeavesOfType(RETIRED_SIDEBAR)
       this.run(() => this.index())
     })
   }
@@ -123,7 +110,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   refreshCommands() {
-    for (const id of ['open', 'add-problem', 'import-library', 'import-ml', 'open-next', 'rebuild-properties', 'import-legacy-ratings', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
+    for (const id of ['open', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
     this.commands()
   }
 
@@ -144,11 +131,9 @@ export default class CodingPlugin extends Plugin {
       } })
     command('open', 'Open practice', '打开练习', () => this.open())
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
-    command('import-library', `Import ${catalogs.algorithm.length} algorithm problems`, `导入 ${catalogs.algorithm.length} 道算法题`, () => this.importBuiltIn(), true)
-    command('import-ml', `Import ${catalogs.ml.length} ML problems from Deep-ML`, `导入 ${catalogs.ml.length} 道 Deep-ML 题目`, () => this.importBuiltIn('ml'), true)
+    command('import-library', `Import ${builtInProblems.length} algorithm problems`, `导入 ${builtInProblems.length} 道算法题`, () => this.importBuiltIn(), true)
     command('open-next', 'Open next problem', '打开下一题', () => this.next(), true)
     command('rebuild-properties', 'Rebuild properties from history', '由记录重算属性', () => this.rebuild(), true)
-    current('import-legacy-ratings', 'Import legacy ratings from current note', '从当前题导入旧版评级', p => this.importLegacyRatings(p))
     for (const rating of RATINGS) current('rate-' + rating, 'Rate current problem · ' + rating, '给当前题评级 · ' + ratingLabel(rating, t), p => this.rateCurrent(p, rating))
     current('add-today', 'Add current problem to today', '把当前题加入今天', p => this.addToQueue(p.id))
     current('toggle-suspended', 'Suspend or resume current problem', '暂停或恢复当前题', p => this.suspend(p))
@@ -188,20 +173,14 @@ export default class CodingPlugin extends Plugin {
     const existing = this.queues.find(q => q.day === day && q.folder === folder)
     if (existing) return existing
     if (!this.ready) return { day, folder, rows: [] }
-    const order = this.legacyOrder
-    const queue = startQueue(this.problems(), this.legacyAdded.filter(a => a.folder === folder), day, folder, this.config,
-      this.legacySkips.filter(s => s.folder === folder), order?.day === day && order.folder === folder ? order.ids : [])
+    const queue = startQueue(this.problems(), day, folder, this.config)
     this.queues = [...this.queues.filter(q => q.day === day), queue]
-    this.legacyAdded = this.legacyAdded.filter(a => a.folder !== folder)
-    this.legacySkips = this.legacySkips.filter(s => s.folder !== folder)
-    if (order?.folder === folder) this.legacyOrder = undefined
     this.run(() => this.persist())
     return queue
   }
 
   today() {
     const day = this.day()
-    this.activateScheduledRules(day)
     if (this.snapshot?.day !== day || this.snapshot.folder !== this.folder) {
       const library = this.ready ? this.problems() : []
       const queue = readQueue(library, this.dayQueue(day))
@@ -265,30 +244,27 @@ export default class CodingPlugin extends Plugin {
     if (sync && this.stale.size) this.run(() => this.syncMirrors())
   }
 
-  async importBuiltIn(track: Track = 'algorithm') {
+  async importBuiltIn() {
     if (this.importing || !this.ready) return
     this.importing = true
     const generation = this.generation
     const folder = this.folder
     const current = () => generation === this.generation && folder === this.folder
     const t = this.t
-    const firstImport = track === 'algorithm' && this.config.studyMode === 'first-pass' && !this.problems().length
+    const firstImport = this.config.studyMode === 'first-pass' && !this.problems().length
     let startFirstPass = false
-    const customLinks = new Map(this.problems().filter(p => p.source === 'custom').map(p => [problemUrl(p.url), p]))
     const progress = new Notice(t('Importing problem library…', '正在导入题库…'), 0)
     try {
       const result = await importLibrary(this.app, this.folder, this.config.fields,
-        (id, url) => this.problems().find(note => note.id === id) ?? customLinks.get(url),
+        id => this.problems().find(note => note.id === id),
         (id, url) => this.identities.blockedPaths(id, url), current,
-        count => progress.setMessage(t('Importing problems · ', '正在导入题目 · ') + count + '/' + catalogs[track].length), track)
+        count => progress.setMessage(t('Importing problems · ', '正在导入题目 · ') + count + '/' + builtInProblems.length))
       if (!result || !current()) return
       const { created, reused, conflicts, conflictCount, failure } = result
       const summary = t(`Created ${created} · reused ${reused} · conflicts ${conflictCount}`, `新增 ${created} 道 · 复用 ${reused} 道 · 冲突 ${conflictCount} 道`)
       if (!conflictCount && !failure) {
         startFirstPass = firstImport && created > 0
-        const hint = track === 'ml' && created ? t('Today’s queue is unchanged. Add a problem from the ML tab to start now.',
-          '今日队列已保留。想立即练习，可在 ML 页将题目加入今天。') : ''
-        new Notice(hint ? summary + '\n' + hint : summary)
+        new Notice(summary)
         return
       }
       const message = createFragment()
@@ -359,11 +335,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   private savedState(): Saved {
-    return { settings: { ...this.config }, selection: this.selection, queues: this.queues,
-      ...(this.scheduledRules && { scheduledRules: this.scheduledRules }),
-      ...(this.legacyAdded.length ? { added: this.legacyAdded } : {}),
-      ...(this.legacySkips.length ? { skips: this.legacySkips } : {}),
-      ...(this.legacyOrder && { order: this.legacyOrder }) }
+    return { settings: { ...this.config }, selection: this.selection, queues: this.queues }
   }
 
   private serializeSave(save: () => Promise<void>) {
@@ -373,20 +345,9 @@ export default class CodingPlugin extends Plugin {
 
   persist() { return this.serializeSave(() => this.saveData(this.savedState())) }
 
-  private activateScheduledRules(day: string) {
-    if (!this.scheduledRules || this.scheduledRules.from > day) return
-    Object.assign(this.config, this.scheduledRules.rules)
-    this.scheduledRules = undefined
-    this.snapshot = undefined
-  }
-
   private async rollover() {
     this.lastDay = this.day()
-    this.activateScheduledRules(this.lastDay)
     this.queues = this.queues.filter(q => q.day === this.lastDay)
-    if (this.legacyOrder?.day !== this.lastDay) this.legacyOrder = undefined
-    this.legacyAdded = this.legacyAdded.filter(entry => entry.on === this.lastDay)
-    this.legacySkips = this.legacySkips.filter(entry => entry.on === this.lastDay)
     if (this.selection?.day !== this.lastDay) this.selection = undefined
     this.snapshot = undefined
     this.render()
@@ -397,10 +358,8 @@ export default class CodingPlugin extends Plugin {
     let saved = false
     await this.serializeSave(async () => {
       if (this.day() !== displayedDay) return
-      this.activateScheduledRules(displayedDay)
-      await this.saveData({ ...this.savedState(), settings: { ...this.config, ...rules }, scheduledRules: undefined })
+      await this.saveData({ ...this.savedState(), settings: { ...this.config, ...rules } })
       Object.assign(this.config, rules)
-      this.scheduledRules = undefined
       this.snapshot = undefined
       this.render()
       saved = true
@@ -446,7 +405,7 @@ export default class CodingPlugin extends Plugin {
   assertUnambiguous(id: string, url = '') {
     if (!this.ready) throw new Error(this.t('Please wait for the problem library to finish indexing.', '请等题库读取完成后再试。'))
     const conflicts = this.identities.blockedPaths(id, url)
-    if (conflicts.length) throw new Error(this.t('Check problem identity in DSA or ML: ', '请在 DSA 或 ML 中检查题目标识：') + conflicts.join(', '))
+    if (conflicts.length) throw new Error(this.t('Check problem identity in LeetCode: ', '请在 LeetCode 题库中检查题目标识：') + conflicts.join(', '))
   }
 
   private assertWritable(p: Pick<Problem, 'path' | 'id'>, generation: number) {
@@ -521,7 +480,7 @@ export default class CodingPlugin extends Plugin {
     }
     if (onRecorded) onRecorded({ day, days, problem: p, rating, undo, canUndo: () => this.ratings.get(file.path)?.at(-1) === entry })
     else this.undoNotice(t('Recorded', '已记录') + ' · ' + displayTitle(p) + ' · ' + ratingLabel(rating, t)
-      + (next && showReviewInterval(p.track, this.config.studyMode) ? ' · ' + t(`next review ${next} (in ${days}d)`, `下次复习 ${next}（${days} 天后）`) : ''), undo)
+      + (next && showReviewInterval(this.config.studyMode) ? ' · ' + t(`next review ${next} (in ${days}d)`, `下次复习 ${next}（${days} 天后）`) : ''), undo)
     this.renderCurrent()
   }
 
@@ -601,7 +560,6 @@ export default class CodingPlugin extends Plugin {
     let changed = false
     await this.serializeSave(async () => {
       if (!this.ready || this.day() !== day || this.folder !== folder) return
-      this.activateScheduledRules(day)
       const queue = this.dayQueue(day)
       const rows = edit(queue)
       if (!rows) return
@@ -620,17 +578,17 @@ export default class CodingPlugin extends Plugin {
     return p.suspended ? 'suspended' as const : this.today().unavailable.get(p.id)
   }
 
-  extraProblems(count: number, track: Track = 'algorithm') {
+  extraProblems(count: number) {
     if (!this.ready || !Number.isSafeInteger(count) || count < 1 || this.pending().length) return []
     const queue = this.dayQueue(this.day())
-    // Keep the full track for pattern history, but exclude all IDs already assigned today.
+    // Keep the full library for pattern history, but exclude all IDs already assigned today.
     const assigned = new Map(queue.rows.map(row => [row.id, row.kind]))
-    return orderedPending(dailyPlan(this.problems().filter(p => p.track === track), [], queue.day, this.config, assigned, count))
+    return orderedPending(dailyPlan(this.problems(), queue.day, this.config, assigned, count))
   }
 
-  async addExtraProblems(count: number, day: string, expected: string[], track: Track = 'algorithm') {
+  async addExtraProblems(count: number, day: string, expected: string[]) {
     const changed = await this.editQueue(queue => {
-      const picks = this.extraProblems(count, track)
+      const picks = this.extraProblems(count)
       if (queue.day !== day || !picks.length || picks.length !== expected.length ||
         picks.some((p, index) => p.id !== expected[index])) return
       return [...queue.rows, ...picks.map(p => ({ id: p.id, kind: 'manual' as const }))]
@@ -772,14 +730,6 @@ export default class CodingPlugin extends Plugin {
     if (p && view) view.choose(p)
     else if (p) await this.openNote(p)
     else new Notice(this.t('All done for today', '今天的练习已完成'))
-  }
-
-  async importLegacyRatings(p: Problem) {
-    const { before, after } = await this.write(p, { kind: 'migrate' })
-    new Notice(before === after
-      ? this.t('Nothing to import. Check that the log property is absent and the note contains legacy ratings.',
-        '没有可导入的评级。请核对是否已存在日志属性，以及正文是否含有旧版评级。')
-      : this.t('Imported legacy ratings from ', '已导入旧版评级：') + p.path)
   }
 
   async rebuild() {

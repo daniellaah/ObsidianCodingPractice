@@ -59,13 +59,12 @@ export function libraryRows(problems: Problem[], list: List, filters: LibraryFil
   return filterMembers(libraryMembers(problems, list), filters, sort, list)
 }
 
-export function filterMembers(members: Problem[], filters: LibraryFilters, sort?: LibrarySort, list: List = 'all'): Problem[] {
+export function filterMembers(members: Problem[], filters: LibraryFilters, sort?: LibrarySort, list: List = 'leetcode'): Problem[] {
   const { pattern, skill } = studyGrouping(list)
   const query = filters.search.trim().toLowerCase().replace(/^#(?=\d)/, '')
   const words = query.split(/\s+/)
-  const source = { deepml: 'Deep-ML', leetcode: 'LeetCode', fastprep: 'FastPrep', custom: 'Other' }
   function matchesSearch(problem: Problem) {
-    const text = [displayTitle(problem), source[problem.source], ...companiesFor(problem), pattern(problem), skill(problem), ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
+    const text = [displayTitle(problem), ...companiesFor(problem), pattern(problem), skill(problem), ...problem.patterns, ...problem.subpatterns].join(' ').toLowerCase()
     return words.every(word => text.includes(word))
   }
   return members.filter(problem => (!query || matchesSearch(problem))

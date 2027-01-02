@@ -10,13 +10,11 @@ export const SKILL_STRATEGIES = ['heat', 'least-recent', 'heat-band'] as const
 export type SkillStrategy = typeof SKILL_STRATEGIES[number]
 
 const interview: typeof base = [...base, ...design.additional]
-const originalIds = new Set(base.map(row => 'leetcode:' + row.number))
-export const inOriginalCatalog = (p: Pick<Problem, 'id'>) => originalIds.has(p.id)
 
 // Secondary Design skills extend the library without changing the primary technique in other plans.
 const designSkills = new Map([...interview.filter(row => row.pattern === 'Design'), ...design.related]
   .map(row => ['leetcode:' + row.number, row.skill]))
-export const designSkill = (p: Pick<Problem, 'id' | 'track'>) => p.track === 'algorithm' ? designSkills.get(p.id) : undefined
+export const designSkill = (p: Pick<Problem, 'id'>) => designSkills.get(p.id)
 
 const entries = new Map(interview.map(row => ['leetcode:' + row.number, row]))
 export const interviewEntry = (p: Pick<Problem, 'id'>) => entries.get(p.id)
@@ -86,7 +84,7 @@ export function interviewPicks(fresh: Problem[], count: number, rules: Limits, h
   })
   type Pick = typeof candidates[number]
   function tieBreak(a: Pick, b: Pick) {
-    return b.lists - a.lists || (a.p.number ?? Infinity) - (b.p.number ?? Infinity) || a.p.id.localeCompare(b.p.id)
+    return b.lists - a.lists || a.p.number - b.p.number || a.p.id.localeCompare(b.p.id)
   }
   // Only compare skill history inside one primary pattern.
   function withinPattern(a: Pick, b: Pick, policy: SkillStrategy) {

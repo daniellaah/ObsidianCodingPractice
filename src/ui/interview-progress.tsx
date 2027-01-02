@@ -1,14 +1,14 @@
 import type CodingPlugin from '../main'
 import { heat, inCurrentPass, studyGrouping } from '../interview'
 import { review, type Problem } from '../model'
-import { inList, LISTS, scopeLabel } from '../problem-lists'
+import { inList, LISTS } from '../problem-lists'
 import { skillStrategyLabels, studyModeLabels } from '../strings'
 import { Progress } from './controls'
 
 export function InterviewProgress({ plugin }: { plugin: CodingPlugin }) {
   const { t, config } = plugin
   const { pattern, skill } = studyGrouping(config.practiceScope)
-  const eligible = plugin.problems().filter(p => p.track === 'algorithm' && !p.suspended)
+  const eligible = plugin.problems().filter(p => !p.suspended)
   const pool = eligible.filter(p => inList(p, config.practiceScope))
   if (!pool.length) return null
   const pass = config.studyMode === 'first-pass'
@@ -25,7 +25,7 @@ export function InterviewProgress({ plugin }: { plugin: CodingPlugin }) {
     return solved.size + ' / ' + total.size
   }
   return <section className="cp-calendar-card">
-    <h3>{t('Interview preparation', '面试备战')} · {scopeLabel(config.practiceScope, t)}</h3>
+    <h3>{t('Interview preparation', '面试备战')} · {LISTS[config.practiceScope]}</h3>
     <p className="cp-muted">{studyModeLabels(t)[config.studyMode]}
       {strategy && ' · Sub-pattern · ' + (config.hotFirst ? skillStrategyLabels(t)[strategy]
         : t('Least recently practiced first (frequency off)', '最久未练优先（已关闭热门优先）'))}</p>

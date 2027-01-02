@@ -24,7 +24,7 @@ const button = () => document.querySelector<HTMLButtonElement>('.cp-card-face .c
 const status = () => document.querySelector<HTMLElement>('[role="status"]')!
 
 async function show(title: string) {
-  const problem = parseProblem(title + '.md', { title, problem_id: 'custom:' + title.replaceAll(' ', '-'), source: 'https://example.org' })
+  const problem = parseProblem(title + '.md', { title, problem_id: 'leetcode:9001', source: 'https://leetcode.com/problems/two-sum/' })
   if (typeof problem === 'string') throw Error(problem)
   await act(() => root.render(createElement(PracticeCard, { key: problem.path, plugin, problem, openNote: vi.fn(), rate: vi.fn() })))
 }

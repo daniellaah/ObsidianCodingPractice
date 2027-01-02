@@ -14,7 +14,7 @@ vi.mock('obsidian', () => ({ Modal: class {}, Menu: class {}, Notice: class {}, 
 const labels = ['LeetCode All', 'LeetCode Core', 'LeetCode Hot', 'LeetCode Design', 'LeetCode 75', 'LeetCode 100', 'LeetCode 150',
   'Blind 75', 'NeetCode 150', 'NeetCode 250']
 
-it.each(['core', 'design', 'neetcode250', 'catalog'] as const)('renders the same daily scope choices with %s saved', practiceScope => {
+it.each(['core', 'design', 'neetcode250'] as const)('renders the same daily scope choices with %s saved', practiceScope => {
   const plugin = {
     t: (_en: string, zh: string) => zh,
     config: { ...defaultSettings, practiceScope },
@@ -26,8 +26,7 @@ it.each(['core', 'design', 'neetcode250', 'catalog'] as const)('renders the same
     settingEl: el, controlEl: el, addDropdown: (draw: (d: typeof dropdown) => void) => draw(dropdown),
   } as unknown as Setting)
   const options = dropdown.addOptions.mock.calls[0][0]
-  expect(Object.values(options)).toEqual([...labels, '全部 DSA',
-    ...(practiceScope === 'catalog' ? ['LeetCode All（原始 600 题）'] : [])])
+  expect(Object.values(options)).toEqual(labels)
   expect(dropdown.setValue).toHaveBeenCalledWith(practiceScope)
   expect(options.hot100).toBe('LeetCode 100')
   expect(options.top150).toBe('LeetCode 150')
@@ -57,33 +56,13 @@ it.each(['first-pass','sprint','maintenance','consolidate'] as const)('shows the
   expect(plugin.config.firstPassSkillStrategy).toBe('least-recent')
 })
 
-it('reflects draft ML pause changes in the ML section without changing the saved limits', () => {
-  const plugin = {
-    t: (_en: string, zh: string) => zh,
-    config: { ...defaultSettings, studyMode: 'first-pass', pauseMl: true },
-  } as unknown as CodingPlugin
-  const rows = new PracticeSettings(plugin).getSettingDefinitions().flatMap(section => section.items)
-  const ml = rows.find(row => row.name === 'ML 题单')!
-  expect(ml.desc).toContain('首轮期间已暂停 ML')
-  const control = { addOptions: vi.fn().mockReturnThis(), setValue: vi.fn().mockReturnThis(), onChange: vi.fn() }
-  const el = { querySelectorAll: () => [] }
-  const draw = (render: (d: typeof control) => void) => render(control)
-  const setting = { settingEl: el, controlEl: el, addDropdown: draw, addToggle: draw, setDesc: vi.fn() }
-  ml.render(setting as unknown as Setting)
-  expect(control.addOptions.mock.calls[0][0].all).toBe('全部 ML 题目')
-  rows.find(row => row.name === '首轮期间暂停 ML 每日出题和追加练习')!.render(setting as unknown as Setting)
-  control.onChange.mock.calls.at(-1)![0](false)
-  expect(setting.setDesc).toHaveBeenCalledWith(expect.stringContaining('只从已导入的 ML 题中选题'))
-  expect(plugin.config).toMatchObject({ pauseMl: true, mlNewLimit: 1, mlReviewLimit: 2 })
-})
-
-it('shares the study lists across wide and compact navigation and keeps other DSA notes reachable', async () => {
+it('shares the study lists across wide and compact navigation without a second all-problems filter', async () => {
   const dom = new Window()
   for (const key of ['window','document','navigator','HTMLElement','Element','Node','ResizeObserver','MutationObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'] as const)
     vi.stubGlobal(key, key === 'window' ? dom : dom[key])
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const root = createRoot(document.body.appendChild(document.createElement('div')))
-  const problems = ['leetcode:981', 'leetcode:99999', 'custom:mine'].map(id => {
+  const problems = ['leetcode:981', 'leetcode:99999'].map(id => {
     const p = parseProblem(id + '.md', { problem_id: id, title: id, problem_sets: ['NeetCode250', 'NeetCode 250', 'Custom'] })
     if (typeof p === 'string') throw Error(p)
     return p
@@ -93,7 +72,7 @@ it('shares the study lists across wide and compact navigation and keeps other DS
     today: () => ({ day: '2026-12-30', unavailable: new Map() }),
   } as unknown as CodingPlugin
   try {
-    await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'dsa', change: vi.fn() })))
+    await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'leetcode', change: vi.fn() })))
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('.cp-list-switch button')]
     const compact = document.querySelector<HTMLSelectElement>('.cp-compact-pool')!
     expect(buttons.map(b => b.textContent)).toEqual(labels)
@@ -127,13 +106,7 @@ it('shares the study lists across wide and compact navigation and keeps other DS
       compact.dispatchEvent(new window.Event('change', { bubbles: true }))
     })
     expect(buttons[labels.indexOf('LeetCode 100')].getAttribute('aria-pressed')).toBe('true')
-    await act(() => document.querySelector<HTMLButtonElement>('.cp-page-heading button[aria-pressed]')!.click())
-    expect(count()).toBe(3)
-    expect(compact.value).toBe('algorithm')
-    await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'ml', change: vi.fn() })))
-    const ml = document.querySelector('[aria-label="ML library"]')!
-    expect(ml.querySelector('.cp-compact-pool option')?.textContent).toBe('All ML problems · 0')
-    expect(ml.querySelector('.cp-library-progress strong')?.textContent).toBe('Coverage for All ML problems')
+    expect([...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Practice', 'LeetCode', 'Activity'])
   } finally {
     await act(() => root.unmount())
     vi.unstubAllGlobals()

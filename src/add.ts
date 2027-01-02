@@ -1,6 +1,5 @@
 import { Modal, Notice, requestUrl } from 'obsidian'
 import { isRecord } from './config'
-import { mlProblems } from './import-library'
 import { findProblemByUrl, problemUrl } from './identity'
 import type CodingPlugin from './main'
 import { DIFFICULTIES, displayTitle, type Difficulty, type Problem } from './model'
@@ -8,7 +7,8 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { AddProblemError, queueStatusLabel } from './strings'
 import { AddForm } from './ui/add-form'
-import { FOLDERS, noteText, notePath, parseLink, type NewProblem } from './notes'
+import { problemFolder, noteText, notePath, type NewProblem } from './notes'
+import { parseLink } from './leetcode'
 
 const QUESTION = 'query q($s: String!) { question(titleSlug: $s) { questionFrontendId title difficulty } }'
 
@@ -26,7 +26,7 @@ export async function lookup(slug: string): Promise<{ number: number; title: str
   if (!question) throw new AddProblemError('unknown-slug', slug)
   if (!isRecord(question) || typeof question.title !== 'string') return null
   const number = Number(question.questionFrontendId)
-  if (!Number.isInteger(number) || number <= 0 || !question.title) return null
+  if (!Number.isSafeInteger(number) || number <= 0 || !question.title) return null
   return { number, title: question.title, difficulty: DIFFICULTIES.includes(question.difficulty as Difficulty) ? question.difficulty as Difficulty : 'Unknown' }
 }
 
@@ -34,37 +34,24 @@ export async function lookup(slug: string): Promise<{ number: number; title: str
 export async function addProblem(plugin: CodingPlugin, input: { url: string; title: string; difficulty: string; companies: string[]; queue: boolean }):
   Promise<{ problem: Pick<Problem, 'number' | 'title'>; created: boolean; queueMessage: string }> {
   const link = parseLink(input.url)
-  plugin.assertUnambiguous('', link.url.replace(/\/$/, ''))
   plugin.assertUnambiguous('', problemUrl(link.url))
   let existing = findProblemByUrl(plugin.problems(), link)
   let fresh: NewProblem | null = null
   if (!existing) {
     const title = input.title.trim()
     const difficulty = DIFFICULTIES.includes(input.difficulty as Difficulty) ? input.difficulty as Difficulty : null
-    if (link.source === 'leetcode') {
-      const found = await lookup(link.slug)
-      if (!found) throw new Error('LeetCode could not be reached for the problem number. Try again in a moment.')
-      const id = `leetcode:${found.number}`
-      existing = plugin.problems().find(problem => problem.id === id)
-      if (!existing) fresh = { id, source: 'leetcode', number: found.number, title: title || found.title, url: link.url,
-        difficulty: difficulty ?? found.difficulty, companies: input.companies }
-    } else {
-      const id = link.source + ':' + link.slug
-      existing = plugin.problems().find(problem => problem.id === id)
-      if (!existing) {
-        const entry = mlProblems.find(p => p.id === id)
-        if (!title && !entry) throw new Error(link.source === 'deepml' ? 'Enter the title for a new Deep-ML problem' : 'Enter the title for a new FastPrep problem')
-        fresh = { ...entry, id, source: link.source, number: link.source === 'deepml' ? Number(link.slug) : null,
-          title: title || entry!.title, url: link.url, difficulty: difficulty ?? entry?.difficulty ?? 'Unknown', companies: input.companies }
-      }
-    }
+    const found = await lookup(link.slug)
+    if (!found) throw new Error('LeetCode could not be reached for the problem number. Try again in a moment.')
+    const id = `leetcode:${found.number}`
+    existing = plugin.problems().find(problem => problem.id === id)
+    if (!existing) fresh = { id, number: found.number, title: title || found.title, url: link.url,
+      difficulty: difficulty ?? found.difficulty, companies: input.companies }
   }
   plugin.assertUnambiguous(fresh?.id ?? existing!.id, problemUrl(link.url))
   if (fresh) {
-    const folder = `${plugin.folder}/${FOLDERS[fresh.source]}`
+    const folder = problemFolder(plugin.folder)
     if (!plugin.app.vault.getFolderByPath(folder)) await plugin.app.vault.createFolder(folder)
     const path = notePath(plugin.folder, fresh)
-    plugin.assertUnambiguous(fresh.id, link.url.replace(/\/$/, ''))
     if (plugin.app.vault.getAbstractFileByPath(path)) throw new AddProblemError('name-conflict', path.split('/').pop()!)
     plugin.assertUnambiguous(fresh.id, problemUrl(link.url))
     await plugin.app.vault.create(path, noteText(fresh, plugin.config.fields))

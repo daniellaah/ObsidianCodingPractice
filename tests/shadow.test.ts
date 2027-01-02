@@ -29,8 +29,8 @@ describe('FSRS offline trial', () => {
   })
 
   it('records the forecast independently of the new grade, keeps it on correction and restores the prior sample on undo', () => {
-    const original = '---\nproblem_id: custom:x\ntitle: X\npractice_log:\n  - ' + one + ' good\n---\n# Notes\n'
-    const rate = (text: string, rating: Rating) => updateNote(text, 'X.md', 'custom:x', defaultSettings,
+    const original = '---\nproblem_id: leetcode:9201\ntitle: X\npractice_log:\n  - ' + one + ' good\n---\n# Notes\n'
+    const rate = (text: string, rating: Rating) => updateNote(text, 'X.md', 'leetcode:9201', defaultSettings,
       { kind: 'rate', day: two, time: '13:00', rating })
     const attempts = (text: string) => parseLog(parse(splitNote(text)!.yaml).practice_log)
     const again = rate(original, 'again'), good = rate(original, 'good')
