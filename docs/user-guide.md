@@ -46,6 +46,8 @@ After Again or Hard, optionally choose one cause for the previous problem before
 
 Expand Similar problems on the card or the previous rating to find up to three eligible problems in shared sub-patterns across the library. Unpracticed and weak problems come first. Use + to queue one. Hide hints suppresses recommendations.
 
+Compare variants in Patterns or under Similar problems. A pair appears when both notes exist and at least one matches. Open each note, discuss the changed constraint and add eligible members in the order shown.
+
 ### Learning trends in Activity
 
 Compare the last 7 or 30 days with the preceding period of equal length. Both periods use the current daily list, excluding suspended problems and backfills. The last scheduled rating per problem per day counts. Rated problems are distinct. Newly mastered problems moved into mastery between the start and end of a period. Repeated means Again or Hard on at least two days in that period. The Good or Easy review rate excludes first attempts and requires three cross-day reviews.

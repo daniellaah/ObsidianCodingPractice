@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 import { parseProblem } from '../src/model'
+import { variants } from '../src/variants'
+import { builtInProblems } from '../src/import-library'
 import { relatedProblems } from '../src/related'
 
 function problem(n: number, rating = '', pattern = 'Tree', subpatterns = ['DFS','Traversal']) {
@@ -8,6 +10,16 @@ function problem(n: number, rating = '', pattern = 'Tree', subpatterns = ['DFS',
   if (typeof p === 'string') throw Error(p)
   return p
 }
+
+it('links 18 catalog pairs in both directions, only when both notes exist', () => {
+  const pool = builtInProblems.map(item => problem(item.number))
+  const rows = variants(pool, new Set(pool.map(p => p.id)))
+  expect(rows).toHaveLength(18)
+  for (const { pair: [a,b] } of rows) {
+    expect(variants([a,b], new Set([b.id]))[0].pair).toEqual([a,b])
+    expect(variants([a], new Set([a.id]))).toEqual([])
+  }
+})
 
 it('keeps parent scope, ranks unseen and weak first and removes repeated matches', () => {
   const current = problem(90001)

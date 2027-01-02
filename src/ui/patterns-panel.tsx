@@ -8,6 +8,7 @@ import { generateDialog } from './pattern-dialog'
 import { pagePath } from '../patterns/pages'
 import { Button, Input, Progress } from './controls'
 import { mastery, masterySummary } from '../mastery'
+import { Variants } from './variants'
 import { PatternPractice } from './pattern-practice'
 import { MasteryIcon, masteryLabels } from './mastery'
 import type { Translate } from '../strings'
@@ -116,6 +117,8 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
           <GroupStats summary={ranked.summaries.get(current.problems)!} t={t} dated={dated}/>
           {!!current.sections.length && <PatternPractice key={JSON.stringify([mode, current.name, query, plugin.day()])}
             plugin={plugin} pattern={current}/>}
+          <Variants key={JSON.stringify([mode, current.name, query])} plugin={plugin}
+            visible={new Set(current.sections.flatMap(s => (s.matches ?? s.problems).map(p => p.id)))}/>
           {!current.sections.length && <p className="cp-muted">{t('Choose Manage to create your first sub-pattern.','点击管理创建第一个子分类。')}</p>}
           {current.sections.map((s, i) => {
             const id = JSON.stringify([mode, current.name, s.name, query])
