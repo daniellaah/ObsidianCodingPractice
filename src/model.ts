@@ -9,7 +9,9 @@ export type Rating = (typeof RATINGS)[number]
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard', 'Unknown'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
 
-export type PracticeDetails = { seconds?: number }
+export const CAUSES = ['idea', 'algorithm', 'edge', 'implementation', 'complexity', 'timeout'] as const
+export type Cause = (typeof CAUSES)[number]
+export type PracticeDetails = { seconds?: number; cause?: Cause }
 export type Attempt = PracticeDetails & { date: string; time?: string; rating: Rating; scheduled: boolean; fsrsRecall?: number }
 
 export type Problem = {
@@ -64,6 +66,10 @@ export function parseLogEntry(value: string): Attempt | null {
   const attempt: Attempt = { date: match[1], ...(match[2] ? { time: match[2] } : {}), rating: match[3].toLowerCase() as Rating, scheduled: true }
   for (const flag of match[4].trim().split(/\s+/).filter(Boolean)) {
     if (flag.toLowerCase() === 'backfill') attempt.scheduled = false
+    if (flag.startsWith('cause=') && (attempt.rating === 'again' || attempt.rating === 'hard')) {
+      const cause = CAUSES.find(c => c === flag.slice(6))
+      if (cause) attempt.cause = cause
+    }
     const duration = /^seconds=(\d+)$/.exec(flag)
     if (duration && Number.isSafeInteger(+duration[1]) && +duration[1] > 0) attempt.seconds = +duration[1]
     const recall = /^fsrs=(0\.\d{6}|1\.000000)$/.exec(flag)
@@ -75,7 +81,7 @@ export function parseLogEntry(value: string): Attempt | null {
 export function formatLogEntry(attempt: Attempt): string {
   return [attempt.date, attempt.time, attempt.rating, attempt.scheduled ? '' : 'backfill',
     attempt.fsrsRecall === undefined ? '' : 'fsrs=' + attempt.fsrsRecall.toFixed(6),
-    attempt.seconds ? 'seconds=' + attempt.seconds : ''].filter(Boolean).join(' ')
+    attempt.seconds ? 'seconds=' + attempt.seconds : '', attempt.cause ? 'cause=' + attempt.cause : ''].filter(Boolean).join(' ')
 }
 
 /** Rated practices from a practice_log value. Entries the plugin cannot read are left alone and not counted. */

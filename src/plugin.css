@@ -425,6 +425,10 @@
 
 .cp-card-face details { margin-top: 12px; color: var(--text-muted); }
 .cp-card-face summary { cursor: pointer; }
+.cp-feedback:empty { display: none; }
+.cp-causes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--text-muted); }
+.cp-causes span { margin-inline-end: 6px; }
+.cp-ui .cp-causes .cp-button { font-size: var(--font-ui-smaller); padding-inline: 8px; }
 .cp-stopwatch [role="timer"] { font-variant-numeric: tabular-nums; font-weight: var(--font-semibold); }
 .cp-focused .cp-stopwatch [role="timer"] { font-size: 1.25em; }
 .cp-timeline ol { max-height: 14rem; overflow-y: auto; margin: 10px 0; padding: 0 0 0 7px; }

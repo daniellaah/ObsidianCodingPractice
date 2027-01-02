@@ -92,9 +92,28 @@ it.each([false, true])('saves timed ratings and undoes them in an empty or copie
   let receipt!: RatingReceipt
   await plugin.rate(p, 'hard', r => { receipt = r }, { seconds: 127 })
   expect(v.read(p.path)).toContain('seconds=127')
+  const next = props(v.read(p.path)).next_review
+  await receipt.saveCause!('edge')
+  expect(props(v.read(p.path)).next_review).toBe(next)
+  await expect(receipt.saveCause!('algorithm')).rejects.toThrow()
+  expect((await v.start()).problems()[0].attempts.at(-1)?.cause).toBe('edge')
   expect((await v.start()).problems()[0].attempts.at(-1)?.seconds).toBe(127)
   await receipt.undo()
   expect(v.read(p.path)).toBe(before)
+})
+
+it('rejects stale cause edits, preserves the newer text and never offers tags for Good', async () => {
+  const v = fixture(), path = 'Empty/Example.md'
+  v.put(path, note('problem_id: leetcode:9201\nratings: []\n'))
+  const plugin = await v.start()
+  let receipt!: RatingReceipt
+  await plugin.rate(plugin.problems()[0], 'again', r => { receipt = r })
+  const modified = v.read(path) + 'My notes\n'
+  v.edit(path, modified)
+  await expect(receipt.saveCause!('idea')).rejects.toThrow()
+  expect(v.read(path)).toBe(modified)
+  await plugin.rate(plugin.problems()[0], 'good', r => { receipt = r })
+  expect(receipt.saveCause).toBeUndefined()
 })
 
 it('keeps a new linked note sparse through restart, rebuild, first rating and undo', async () => {

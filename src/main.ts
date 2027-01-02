@@ -8,7 +8,7 @@ import type { Grouping } from './patterns/groups'
 import { AddProblemModal } from './add'
 import { builtInProblems, importLibrary } from './import-library'
 import { canonical, defaultSettings, loadSettings, promptTemplate, sameRules, validFields, type Field, type Fields } from './config'
-import { RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Limits, type PracticeDetails, type Problem, type Rating } from './model'
+import { CAUSES, type Cause, RATINGS, activity, dailyPlan, daysBetween, displayTitle, libraryOrder, orderedPending, parseProblem, practiceDay, review, type Limits, type PracticeDetails, type Problem, type Rating } from './model'
 import { practicePrompt } from './notes'
 import { problemNumber } from './leetcode'
 import { PracticeSettings } from './settings'
@@ -21,6 +21,7 @@ import { readQueue, replanQueue, startQueue, type DayQueue, type QueueRow } from
 import { PracticeView, PRACTICE_VIEW_TYPE } from './practice-view'
 
 export type RatingReceipt = {
+  saveCause?: (cause: Cause) => Promise<void>
   day: string; days: number; problem: Problem; rating: Rating; canUndo: () => boolean; undo: () => Promise<void>
 }
 type Saved = {
@@ -506,7 +507,8 @@ export default class CodingPlugin extends Plugin {
 
   private async recordRating(p: Problem, rating: Rating, onRecorded?: (receipt: RatingReceipt) => void, details?: PracticeDetails) {
     const now = new Date(), day = practiceDay(now), t = this.t
-    const { file, before, after, fields } = await this.write(p, { kind: 'rate', day, time: now.toTimeString().slice(0, 5), rating, details })
+    const change = { kind: 'rate' as const, day, time: now.toTimeString().slice(0, 5), rating, details }
+    const { file, before, after, fields } = await this.write(p, change)
     const next = review(this.byPath.get(file.path)?.attempts ?? []).nextReview
     const days = next ? daysBetween(day, next) : 0
     const stack = this.ratings.get(file.path) ?? []
@@ -514,9 +516,29 @@ export default class CodingPlugin extends Plugin {
     this.ratings.set(file.path, [...stack.slice(-9), entry])
     const undo = async () => {
       if (this.ratings.get(file.path)?.at(-1) !== entry) throw new Error(ratingConflict)
-      await this.undoRating(file.path, after)
+      await this.undoRating(file.path, entry.after)
     }
-    if (onRecorded) onRecorded({ day, days, problem: p, rating, undo, canUndo: () => this.ratings.get(file.path)?.at(-1) === entry })
+    const canUndo = () => this.ratings.get(file.path)?.at(-1) === entry
+    const saveCause = rating !== 'again' && rating !== 'hard' ? undefined : async (cause: Cause) => {
+      const generation = this.generation
+      const ran = await this.locks.run(p.id, async () => {
+        // Replay the original atomic edit with one extra flag only while the exact result is still live.
+        const saved = await this.app.vault.process(file, current => {
+          this.assertWritable(p, generation)
+          if (!CAUSES.includes(cause) || !canUndo() || entry.after !== after || current !== after ||
+            this.pendingMappingSaves || file.path !== p.path || this.app.vault.getFileByPath(p.path) !== file ||
+            (Object.keys(fields) as Field[]).some(key => fields[key] !== this.config.fields[key])) throw new Error(ratingConflict)
+          this.assertUnambiguous(p.id, problemUrl(p.url))
+          return updateNote(before, file.path, p.id, this.config, { ...change, details: { ...details, cause } })
+        })
+        entry.after = saved
+        this.revisions.set(file, (this.revisions.get(file) ?? 0) + 1)
+        this.ingest(file, saved, false)
+        this.renderCurrent()
+      })
+      if (!ran) throw new Error(ratingConflict)
+    }
+    if (onRecorded) onRecorded({ day, days, problem: p, rating, undo, canUndo, saveCause })
     else this.undoNotice(t('Recorded', '已记录') + ' · ' + displayTitle(p) + ' · ' + ratingLabel(rating, t)
       + (next && showReviewInterval(this.config.studyMode) ? ' · ' + t(`next review ${next} (in ${days}d)`, `下次复习 ${next}（${days} 天后）`) : ''), undo)
     this.renderCurrent()
