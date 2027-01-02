@@ -1,17 +1,22 @@
 import { builtInProblems } from '../import-library'
 import { inList, LISTS } from '../problem-lists'
-import { BookOpenCheck, Check, CircleCheck, Plus } from 'lucide-react'
+import { BookOpenCheck, Check, CircleCheck, Maximize2, Minimize2, Plus } from 'lucide-react'
 import { Button, Progress } from './controls'
 import type { Translate } from '../strings'
 
-export function QueueHeading({ t, pending, done, skipped, queueId }: {
-  t: Translate; pending: number; done: number; skipped: number; queueId: string
+export function QueueHeading({ t, pending, done, skipped, queueId, focused, toggle }: {
+  t: Translate; pending: number; done: number; skipped: number; queueId: string; focused?: boolean; toggle?: () => void
 }) {
   const total = done + pending + skipped
   return <>
     <div className="cp-rail-head">
       <h2 id={queueId + '-heading'}>{t("Today's practice", '今日练习')}</h2>
       <span className="cp-count" aria-live="polite">{t('Done ', '已完成 ')}{done} / {total}{skipped > 0 && t(' · Skipped ' + skipped, ' · 已跳过 ' + skipped)}</span>
+      {!!pending && toggle && <Button className="cp-focus-toggle" variant="ghost" aria-controls={queueId}
+        aria-pressed={focused} onClick={toggle}>
+        {focused ? <Minimize2 aria-hidden="true"/> : <Maximize2 aria-hidden="true"/>}
+        {focused ? t('Exit focus', '退出专注') : t('Focus mode','专注模式')}
+      </Button>}
     </div>
     <Progress value={total ? done * 100 / total : 0} aria-label={t('Daily progress', '今日进度')} aria-valuetext={t(done + ' of ' + total + ' done', '已完成 ' + done + ' / ' + total)}/>
   </>

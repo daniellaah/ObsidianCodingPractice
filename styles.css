@@ -628,6 +628,22 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 /* Single column: today's progress, the current problem, then the rest of the queue. */
 .cp-desk.cp-stack { --cp-practice-top: clamp(14px, 4cqh, 40px); max-width: 48rem; gap: 14px; }
 .cp-stack .cp-queue-header { padding: 0 4px; }
+.cp-stack .cp-focus-toggle { margin-inline-start: auto; }
+.cp-stack.cp-focused :is(.cp-queue-drawer, .cp-difficulty, .cp-card-face details, .cp-card-copy, .cp-title-actions) { display: none; }
+.cp-focused .cp-card-face {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: clamp(12rem, 38cqh, 28rem); text-align: center; gap: 12px;
+}
+.cp-focused .cp-card-face .cp-title { text-wrap: balance; }
+.cp-focused .cp-card-tags .cp-platform-link { padding: 8px 16px; }
+@container cp-practice-view (min-width: 960px) {
+  .cp-desk.cp-stack:not(.cp-focused):has(.cp-line-select) {
+    max-width: 72rem; grid-template-columns: minmax(16rem, 30%) minmax(0, 1fr); align-items: start; gap: 20px;
+  }
+  .cp-stack .cp-queue-header { grid-column: 1 / -1; }
+  .cp-stack:not(.cp-focused):has(.cp-line-select) .cp-queue-drawer { grid-area: 2 / 1; max-height: 68cqh; overflow-y: auto; }
+  .cp-stack:not(.cp-focused):has(.cp-line-select) .cp-card-column { grid-area: 2 / 2; }
+}
 .cp-stack .cp-rail-head { justify-content: flex-start; gap: 10px; }
 .cp-stack .cp-rail-head h2 { margin: 0; font-size: var(--font-ui-large); }
 .cp-stack .cp-rail-head .cp-count { color: var(--text-muted); }
