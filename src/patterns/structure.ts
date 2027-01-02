@@ -49,6 +49,16 @@ function extract(page: Page, name: string) {
 
 /** Explicit group choices follow the problem note when it moves. */
 export function assignmentProperty(text: string, assignments: Record<string,string>) {
+  const edited = writeAssignments(text, assignments)
+  const updated = splitNote(edited)
+  if (!updated) throw Error('Invalid updated problem properties')
+  const doc = parseDocument(updated.yaml)
+  if (doc.errors.length || Object.entries(assignments).some(([key,value])=>doc.getIn(['cp_group_overrides',key]) !== value))
+    throw Error('Cannot safely save assignments in this YAML format')
+  return edited
+}
+
+function writeAssignments(text: string, assignments: Record<string,string>) {
   const note = splitNote(text)
   if (!note) throw Error('Missing problem properties')
   const doc = parseDocument(note.yaml)
@@ -56,6 +66,7 @@ export function assignmentProperty(text: string, assignments: Record<string,stri
   const existing = doc.get(prop,true)
   const json = JSON.stringify(assignments)
   if (doc.errors.length || !isMap(doc.contents)) throw Error('Invalid problem properties')
+  if (doc.contents.flow) throw Error('Use a block mapping for problem properties before adding assignments.')
   if (doc.has(prop)) {
     if (!isMap(existing) || !existing.flow || !existing.range ||
       existing.items.some(item => typeof item.value !== 'object' || !item.value || !('value' in item.value) || typeof item.value.value !== 'string'))
@@ -135,8 +146,6 @@ export async function restructure(plugin: CodingPlugin, data: Inventory, op: Str
       const before = await plugin.app.vault.read(file)
       p.assignments = { ...p.assignments, [child.id]:newChild.id }
       const after = assignmentProperty(before,p.assignments)
-      const doc = parseDocument(splitNote(after)!.yaml)
-      if (doc.errors.length || doc.getIn(['cp_group_overrides',child.id]) !== newChild.id) throw Error('Invalid split property in ' + p.path)
       edit(p.path,before,after)
     }
     warnings.push(op.problems.length + ' selected, ' + (members.length-op.problems.length) + ' remaining. The summary stays with the original section.')

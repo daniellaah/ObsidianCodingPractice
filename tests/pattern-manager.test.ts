@@ -301,3 +301,14 @@ it('rejects stale and duplicated problem choices without writing', async () => {
   }
   expect(files).toEqual(before)
 })
+
+it('leaves flow-style problem frontmatter and its ratings intact', async () => {
+  const { plugin, files, problems } = await setup([981,200])
+  const { defs } = await inventory(plugin)
+  const parent = defs.find(d=>d.name==='Graph')!
+  const problem = problems.find(p=>p.number===981)!
+  files.set(problem.path,'---\n{problem_id: "leetcode:981", title: Test, practice_log: ["2026-01-01 good"]}\n---\nPrivate notes')
+  const before = new Map(files)
+  await expect(managePreview(plugin,{kind:'create',parent:parent.id,name:'Custom',problems:[problem.id]})).rejects.toThrow('block mapping')
+  expect(files).toEqual(before)
+})
