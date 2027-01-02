@@ -68,7 +68,8 @@ export async function managePreview(plugin: CodingPlugin, op: Operation): Promis
     if (!parent || !oldPath) throw Error('Select a classification.')
     if (child) renamed(def.children.find(c=>c.id===child.id)!, name)
     else renamed(def,name)
-    const target = { path:oldPath, to:pagePath(dir,def.name), heading:child?.name, nextHeading:child ? name : undefined }
+    const target = { path:oldPath, to:pagePath(dir,def.name), heading:child?.name, nextHeading:child ? name : undefined,
+      title:parent.name, newTitle:def.name }
     for (const file of plugin.app.vault.getMarkdownFiles()) {
       const before = await plugin.app.vault.read(file)
       let after = original ? retarget(plugin.app,file,before,target) : before

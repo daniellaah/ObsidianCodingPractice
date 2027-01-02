@@ -17,6 +17,15 @@ export type Structure =
 
 type Inventory = Awaited<ReturnType<typeof inventory>>
 
+function anchors(page: Page, start = 0, end = page.text.length) {
+  const inside = new Set<string>(), outside = new Set<string>()
+  for (const { line, at } of markdownLines(page.text,page.title)) {
+    const anchor = /^#{1,6}\s+(.+)$/.exec(line)?.[1] ?? /(?:^|\s)(\^[\w-]+)$/.exec(line)?.[1]
+    if (anchor) (at >= start && at < end ? inside : outside).add(anchor.trim())
+  }
+  return { inside, outside }
+}
+
 function transfer(from: Label, to: Label) {
   to.originalName ??= to.aliases[0] ?? to.name
   to.aliases.push(from.name,...from.aliases)
@@ -32,7 +41,7 @@ function extract(page: Page, name: string) {
   const start = block.heading
   const body = page.text.indexOf('\n',start)+1
   return {
-    section:page.text.slice(start,end),
+    start, end, section:page.text.slice(start,end),
     notes:page.text.slice(body,block.start) + page.text.slice(block.end,end),
     rest:page.text.slice(0,start) + page.text.slice(end),
   }
@@ -93,7 +102,10 @@ export async function restructure(plugin: CodingPlugin, data: Inventory, op: Str
   const members = child ? group.sections.find(s=>s.name===child.name)!.problems : group.problems
   const warnings = [members.length + ' current problems. Group changes can affect future practice picks.']
   if (op.kind !== 'split') {
-    const link = {path:from, heading:child?.name, to:op.kind==='delete' ? from + '.removed' : to,
+    const range = child ? extract(source,child.name) : undefined
+    const section = range ? {start:range.start,end:range.end,...anchors(source,range.start,range.end),
+      destination:target === parent ? new Set<string>() : anchors(dest).inside} : undefined
+    const link = {section,title:parent.name,newTitle:target.name,path:from, heading:child?.name, to:op.kind==='delete' ? from + '.removed' : to,
       nextHeading:sibling?.name}
     for (const file of plugin.app.vault.getMarkdownFiles()) {
       const before = await plugin.app.vault.read(file)
@@ -149,13 +161,17 @@ export async function restructure(plugin: CodingPlugin, data: Inventory, op: Str
     const front = parseDocument(splitNote(a.text)!.yaml)
     if (!isMap(front.contents) || front.contents.items.length !== 1) throw Error('Preserve custom page properties before removing this page.')
     if (op.kind === 'delete') {
-      requireEmpty(parent,members.length,!!parent.children.length || a.text.trim() !== renderPage(parent).trim())
+      const referenced = defs.some(d=>d.children.some(c=>c.origins?.some(o=>identifies(parent,o.parent))))
+      requireEmpty(parent,members.length,referenced || !!parent.children.length || a.text.trim() !== renderPage(parent).trim())
     } else {
       transfer(parent,target)
       target.children.push(...parent.children)
-      const content = a.text.slice(a.title + ('# ' + parent.name).length)
-      const intro = a.text.slice(a.text.length - splitNote(a.text)!.body.length,a.title)
-      body.set(target,b.text+eol+eol+'### Notes from '+parent.name+eol+intro+content)
+      const firstSection = (page: Page) => markdownLines(page.text,page.title).find(l=>l.line.startsWith('## '))?.at ?? page.text.length
+      const start = firstSection(a), insert = firstSection(b)
+      const intro = a.text.slice(a.text.length - splitNote(a.text)!.body.length,a.title) +
+        a.text.slice(a.title + ('# ' + parent.name).length,start)
+      body.set(target,b.text.slice(0,insert)+eol+eol+'### Notes from '+parent.name+eol+intro+
+        eol+b.text.slice(insert)+eol+eol+a.text.slice(start))
     }
     defs.splice(defs.indexOf(parent),1)
     body.delete(parent)

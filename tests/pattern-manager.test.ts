@@ -174,6 +174,7 @@ it('merges patterns into a surviving pattern while preserving its original membe
   await apply({kind:'merge',parent:a.id,target:b.id})
   const combined = files.get(dir+'/Array & Hash.md')!
   expect(combined).toContain('My graph intro')
+  expect(combined.indexOf('My graph intro')).toBeLessThan(combined.indexOf('\n## '))
   expect(combined.match(/^- \[\[/gm)).toHaveLength(3)
   expect(files.has(graph)).toBe(false)
   expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
@@ -219,4 +220,38 @@ it('only deletes unused custom groups without content and restores both levels',
   expect(files.has(extra)).toBe(false)
   await apply({kind:'undo'})
   expect(files.has(extra)).toBe(true)
+})
+
+it('keeps custom parents still used to resolve moved assignments', async () => {
+  const { plugin, files, apply, problems } = await setup([200])
+  await apply({kind:'create',name:'Custom A'})
+  const a = parsePage(files.get(dir+'/Custom A.md')!).definition
+  await apply({kind:'create',name:'X',parent:a.id})
+  await apply({kind:'create',name:'Custom B'})
+  const b = parsePage(files.get(dir+'/Custom B.md')!).definition
+  const path = problems[0].path
+  files.set(path,files.get(path)!.replace('Graph','Custom A').replace(/^subpatterns:.*/m,'subpatterns: ["X"]'))
+  await applyNotes(plugin,await previewNotes(plugin,dir,'interview'))
+  const child = parsePage(files.get(dir+'/Custom A.md')!).definition.children[0]
+  await apply({kind:'move',parent:a.id,child:child.id,target:b.id})
+  await expect(apply({kind:'delete',parent:a.id})).rejects.toThrow('unused')
+  expect((await previewNotes(plugin,dir,'interview')).changes).toEqual([])
+})
+
+it('retargets nested headings and block IDs and keeps outgoing local links on move', async () => {
+  const { plugin, files, apply } = await setup()
+  await apply({kind:'create',name:'Traversal'})
+  const dest = dir+'/Traversal.md'
+  const a = parsePage(files.get(graph)!).definition, b = parsePage(files.get(dest)!).definition
+  files.set(graph,files.get(graph)!.replace('### My Notes','### A unique heading\nSome detail ^sample\nSee [[#Multi-Source BFS]]\n### My Notes'))
+  files.set('Journal.md','[[Graph#A unique heading]] and [[Graph#^sample]]')
+  vi.spyOn(plugin.app.metadataCache,'getFirstLinkpathDest').mockImplementation(()=>plugin.app.vault.getFileByPath(graph))
+  vi.spyOn(plugin.app.metadataCache,'getFileCache').mockImplementation(file=>({links:
+    [...files.get(file.path)!.matchAll(/\[\[((?:Graph)?#[^\]]+)\]\]/g)].map(m=>({
+      link:m[1],original:m[0],position:{start:{offset:m.index},end:{offset:m.index+m[0].length}}
+    }))
+  } as never))
+  await apply({kind:'move',parent:a.id,child:a.children[0].id,target:b.id})
+  expect(files.get(dest)).toContain('[[Coding/Patterns/Graph#Multi-Source BFS]]')
+  expect(files.get('Journal.md')).toBe('[[Coding/Patterns/Traversal#A unique heading]] and [[Coding/Patterns/Traversal#^sample]]')
 })
