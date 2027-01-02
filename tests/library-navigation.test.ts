@@ -73,10 +73,17 @@ it('shares the study lists across wide and compact navigation without a second a
   } as unknown as CodingPlugin
   try {
     await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'leetcode', change: vi.fn() })))
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.cp-list-switch button')]
-    const compact = document.querySelector<HTMLSelectElement>('.cp-compact-pool')!
-    expect(buttons.map(b => b.textContent)).toEqual(labels)
-    expect([...compact.options].map(o => o.textContent!.split(' · ')[0])).toEqual(labels)
+    const lists = document.querySelectorAll<HTMLSelectElement>('[aria-label="Study list"]')
+    expect(lists).toHaveLength(1)
+    const list = lists[0]
+    expect([...list.options].map(o => o.textContent!.split(' · ')[0])).toEqual(labels)
+    expect(list.options[0].textContent).toBe('LeetCode All · 2')
+    expect(document.querySelector('.cp-library-summary')!.textContent).not.toContain('Most companies first')
+    expect(document.querySelector('.cp-table tbody')!.textContent).not.toContain('Companies')
+    const choose = (key: string) => act(() => {
+      list.value = key
+      list.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
     const count = () => document.querySelectorAll('.cp-note-link').length
     expect(count()).toBe(2)
     const pattern = document.querySelector<HTMLSelectElement>('select[aria-label="All patterns"]')!
@@ -85,27 +92,25 @@ it('shares the study lists across wide and compact navigation without a second a
       pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
     })
     expect(count()).toBe(1)
-    await act(() => buttons[labels.indexOf('LeetCode Design')].click())
-    const hint = () => document.querySelector('.cp-muted[title]')?.getAttribute('title')
-    expect(hint()).toBe('Design · Versioned Queries')
-    expect(compact.value).toBe('design')
+    await choose('design')
+    const skill = () => document.querySelector('.cp-table td:nth-child(3)')?.textContent
+    expect(skill()).toBe('Versioned Queries')
+    expect(document.querySelector('.cp-table td .cp-muted')).toBeNull()
+    expect(list.value).toBe('design')
     expect(count()).toBe(1)
     await act(() => {
       pattern.value = ''
       pattern.dispatchEvent(new window.Event('change', { bubbles: true }))
     })
-    await act(() => buttons[1].click())
-    expect(hint()).toBe('Binary Search · Lower and Upper Bounds')
+    await choose('core')
+    expect(skill()).toContain('Lower and Upper Bounds')
     expect(document.querySelector('option[value="NeetCode250"]')?.textContent).toBe('NeetCode 250')
     expect(document.querySelector('option[value="NeetCode 250"]')?.textContent).toBe('NeetCode 250 (custom)')
     expect(document.querySelector('option[value="Custom"]')?.textContent).toBe('Custom')
-    expect(compact.value).toBe('core')
+    expect(list.value).toBe('core')
     expect(count()).toBe(1)
-    await act(() => {
-      compact.value = 'hot100'
-      compact.dispatchEvent(new window.Event('change', { bubbles: true }))
-    })
-    expect(buttons[labels.indexOf('LeetCode 100')].getAttribute('aria-pressed')).toBe('true')
+    await choose('hot100')
+    expect(list.value).toBe('hot100')
     expect([...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Practice', 'LeetCode', 'Patterns', 'Activity'])
     await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'patterns', change: vi.fn() })))
     const design = document.querySelector<HTMLButtonElement>('.cp-pattern-layout nav button')!

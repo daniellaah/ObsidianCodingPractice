@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Select } from '@base-ui/react/select'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from 'lucide-react'
 import { displayGrouping, resolveGoal, resolveProblem } from '../patterns/names'
-import { companiesFor, heat, interviewEntry } from '../interview'
+import { companiesFor, interviewEntry } from '../interview'
 import { InterviewProgress } from './interview-progress'
 import { builtInProblems } from '../import-library'
 import { inList, LIST_KEYS, isBuiltInSet, LISTS, setLabel } from '../problem-lists'
@@ -210,32 +210,25 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
     <header>
       <div className="cp-page-heading"><h2>{heading}</h2>
         <div className="cp-library-toolbar">
+          {missing && <Button onClick={() => plugin.run(() => plugin.importBuiltIn())}>
+            <Plus/>{t(`Import ${builtInProblems.length} algorithms`, `导入 ${builtInProblems.length} 道算法题`)}
+          </Button>}
           <Button variant="default" onClick={() => new AddProblemModal(plugin).open()}><Plus/>{t('Add problem', '新增题目')}</Button>
         </div>
       </div>
       <section className="cp-library-summary">
         <div className="cp-library-toolbar">
-          <div className="cp-list-switch" role="group" aria-label={t('Study list', '题单范围')}>
-            {LIST_KEYS.map(key =>
-              <Button key={key} variant="ghost" aria-pressed={list === key} onClick={() => switchPool(key)}>
-                {LISTS[key]}
-              </Button>)}
-          </div>
-          <select className="cp-compact-pool" aria-label={t('Study list', '题单范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
+          <select aria-label={t('Study list', '题单范围')} value={list} onChange={e => switchPool(e.target.value as List)}>
             {LIST_KEYS.map(key => <option key={key} value={key}>{LISTS[key]} · {counts.get(key)}</option>)}
           </select>
-          <Button variant="ghost" aria-pressed={sort?.column === 'heat'}
-            onClick={() => setSort(sort?.column === 'heat' ? undefined : { column: 'heat', direction: 'descending' })}>
-            <ArrowDown size={14}/>{t('Most companies first', '按公司数降序')}</Button>
-          {missing && <Button onClick={() => plugin.run(() => plugin.importBuiltIn())}>
-            <Plus/>{t(`Import ${builtInProblems.length} algorithms`, `导入 ${builtInProblems.length} 道算法题`)}
-          </Button>}
         </div>
         <div className="cp-library-progress">
-          <div><strong>{t('Coverage for ','题单覆盖率 · ') + (set ? setLabel(set, t) : LISTS[list])}</strong>
-            <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span></div>
+          <div>
+            <strong>{set ? setLabel(set, t) : t('Coverage', '题单覆盖率')}</strong>
+            <small>{t('Practiced', '已练')} {practiced} · {t('Not practiced', '未练')} {members.length - practiced}</small>
+            <span className="cp-library-percent">{Number(coverage.toFixed(1))}%</span>
+          </div>
           <Progress value={coverage} aria-label={t('Library coverage', '题库练习覆盖率')} aria-valuetext={practiced + ' / ' + members.length}/>
-          <small>{t('Practiced', '已练')} {practiced} · {t('Not practiced', '未练')} {members.length - practiced}</small>
         </div>
       </section>
       <div className="cp-filters">
@@ -304,14 +297,18 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
         const rect = e.currentTarget.cells[0].getBoundingClientRect()
         showQueueMenu(p, e.currentTarget, rect.left + 12, rect.bottom)
       }}>
-      <td><NoteLink plugin={plugin} problem={p}/>{interviewEntry(p) &&
-        <div className="cp-muted" title={studyPattern(p) + ' · ' + studySkill(p)}>{t('Companies', '公司数')} · {heat(p)}{!p.subpatterns.includes(studySkill(p)) && ' · ' + studySkill(p)}</div>}<details className="cp-row-details">
-        <summary>{t('Details','详情')}</summary>
-        <div className="cp-row-difficulty">{t('Difficulty','难度')} · <DifficultyBadge difficulty={p.difficulty}/></div>
-        <div>Pattern · {p.patterns.join(' · ') || '—'}</div>
-        <div>Sub-pattern · <SubpatternPills goals={p.goals}/></div>
-        <div>{t('Last practiced','上次练习')} · {lastPracticed(p) || t('New','未练')}</div>
-      </details></td>
+      <td>
+        <NoteLink plugin={plugin} problem={p}/>
+        {interviewEntry(p) && !p.subpatterns.includes(studySkill(p)) &&
+          <div className="cp-muted" title={studyPattern(p) + ' · ' + studySkill(p)}>{studySkill(p)}</div>}
+        <details className="cp-row-details">
+          <summary>{t('Details','详情')}</summary>
+          <div className="cp-row-difficulty">{t('Difficulty','难度')} · <DifficultyBadge difficulty={p.difficulty}/></div>
+          <div>Pattern · {p.patterns.join(' · ') || '—'}</div>
+          <div>Sub-pattern · <SubpatternPills goals={p.goals}/></div>
+          <div>{t('Last practiced','上次练习')} · {lastPracticed(p) || t('New','未练')}</div>
+        </details>
+      </td>
       <td>{p.patterns.join(' · ') || '—'}</td>
       <td><SubpatternPills goals={p.goals}/></td>
       <td><DifficultyBadge difficulty={p.difficulty}/></td>
