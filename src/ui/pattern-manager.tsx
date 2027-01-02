@@ -20,6 +20,7 @@ function Manager({ plugin, selected, select, close }: {
   const [section, setSection] = useState('')
   const [destination, setDestination] = useState('')
   const [picked, setPicked] = useState<string[]>([])
+  const [query, search] = useState('')
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,6 +41,9 @@ function Manager({ plugin, selected, select, close }: {
     : action === 'move' || action === 'merge-parent' ? info?.defs.filter(d=>d!==parent) : undefined
   const target = targets?.find(t=>t.id === destination) ?? targets?.[0]
   const members = info?.groups.find(g=>g.name===parent?.name)?.sections.find(s=>s.name===child?.name)?.problems ?? []
+  const choices = action === 'split' ? members : info?.problems ?? []
+  const words = query.trim().toLowerCase().replace(/^#(?=\d)/, '').split(/\s+/)
+  const filtered = choices.filter(p=>words.every(word=>(p.number + ' ' + p.title.toLowerCase()).includes(word)))
   const ready = undo || (!!info && (!needsName || !!name.trim()) && (action === 'new-parent' || !!parent)
     && (!needsChild || !!child) && (!targets || !!target) && (action !== 'split' || (picked.length>0 && picked.length<members.length)))
 
@@ -52,6 +56,7 @@ function Manager({ plugin, selected, select, close }: {
     if (action.startsWith('merge')) return {kind:'merge',parent:parentId,child:needsChild ? childId : undefined,target:to}
     if (action.startsWith('delete')) return {kind:'delete',parent:parentId,child:needsChild ? childId : undefined}
     return { kind:action.startsWith('new') ? 'create' : 'rename', name:name.trim(),
+      problems:action === 'new-child' ? picked : undefined,
       parent:action === 'new-parent' ? undefined : parentId, child:needsChild ? childId : undefined }
   }
 
@@ -77,7 +82,7 @@ function Manager({ plugin, selected, select, close }: {
     <Button onClick={close}>Close</Button>
   </div>
   return <div className="cp-pattern-form">
-    <label>Action<select disabled={busy} value={action} onChange={e=>{ setAction(e.target.value as Action); setPicked([]); setDestination(''); reset() }}>
+    <label>Action<select disabled={busy} value={action} onChange={e=>{ setAction(e.target.value as Action); search(''); setPicked([]); setDestination(''); reset() }}>
       <option value="new-parent">Create pattern</option><option value="new-child">Create sub-pattern</option>
       <option value="rename-parent">Rename pattern</option><option value="rename-child">Rename sub-pattern</option>
       <option value="move">Move sub-pattern</option><option value="merge-parent">Merge patterns</option>
@@ -99,16 +104,27 @@ function Manager({ plugin, selected, select, close }: {
         {targets.map(t=><option value={t.id} key={t.id}>{t.name}</option>)}
       </select></label>}
       {targets && !targets.length && <small>Create a different destination first.</small>}
-      {action === 'split' && <fieldset className="cp-pattern-diff"><legend>Move to the new section · {picked.length} of {members.length}</legend>
-        {members.map(p=><label key={p.id} className="cp-pattern-choice">
-          <input type="checkbox" disabled={busy} checked={picked.includes(p.id)}
-            onChange={e=>{setPicked(e.target.checked ? [...picked,p.id] : picked.filter(id=>id!==p.id));reset()}}/>
-          {p.number}. {p.title}
-        </label>)}
-        <small>Leave at least one problem in the original section. Its summary will stay there.</small>
-      </fieldset>}
-      {action.startsWith('delete') && <small>Only empty custom items without references or personal notes can be deleted.</small>}
       {needsName && <label>New name<Input value={name} disabled={busy} onChange={e=>{ setName(e.target.value); reset() }}/></label>}
+      {(action === 'split' || action === 'new-child') && <>
+        <label>{action === 'split' ? 'Move selected problems' : 'Add problems (optional)'}
+          <Input type="search" placeholder="Search by title or number" value={query} disabled={busy}
+            onChange={e=>search(e.target.value)} onKeyDown={e=>{ if (e.key==='Escape' && query) { e.stopPropagation(); search('') } }}/>
+        </label>
+        <div className="cp-pattern-heading"><small role="status">{picked.length} selected · {filtered.length} results</small>
+          {!!picked.length && <Button variant="ghost" disabled={busy} onClick={()=>{ setPicked([]); reset() }}>Clear selection</Button>}
+        </div>
+        <div className="cp-pattern-options" role="group" aria-label="Choose problems">
+          {filtered.map(p=><label key={p.id} className="cp-pattern-choice">
+            <input type="checkbox" disabled={busy} checked={picked.includes(p.id)}
+              onChange={e=>{setPicked(e.target.checked ? [...picked,p.id] : picked.filter(id=>id!==p.id));reset()}}/>
+            {p.number}. {p.title}
+          </label>)}
+          {!filtered.length && <small>No matching problems.</small>}
+        </div>
+        <small>{action === 'split' ? 'Leave at least one problem in the original section. Its summary will stay there.'
+          : 'Selected problems keep all existing classifications.'}</small>
+      </>}
+      {action.startsWith('delete') && <small>Only empty custom items without references or personal notes can be deleted.</small>}
     </>}
     {error && <p role="alert">{error}</p>}
     {busy && <div role="status">Checking files…</div>}

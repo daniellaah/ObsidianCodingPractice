@@ -1,4 +1,4 @@
-import { restructure, type Structure } from './structure'
+import { assignmentProperty, restructure, type Structure } from './structure'
 import type CodingPlugin from '../main'
 import { defaultDirectory, exclusive, readLibrary, readPages, writeChange, type Preview } from './generate'
 import { groupProblems, UNCLASSIFIED } from './groups'
@@ -7,7 +7,7 @@ import { checkName, definitionFor, label, pagePath, parsePage, pathKey, renderPa
 import { validateDefinitions } from './names'
 import { renameProperties, retarget } from './references'
 
-export type Operation = { kind: 'create' | 'rename'; parent?: string; child?: string; name: string } | { kind: 'undo' } | Structure
+export type Operation = { kind: 'create' | 'rename'; parent?: string; child?: string; name: string; problems?: string[] } | { kind: 'undo' } | Structure
 export type Management = Preview & { op: Operation; selected?: string }
 
 export async function inventory(plugin: CodingPlugin) {
@@ -96,7 +96,25 @@ export async function managePreview(plugin: CodingPlugin, op: Operation): Promis
   const path = pagePath(dir,def.name)
   if ((!original || oldPath !== path) && occupied.has(pathKey(path))) throw Error('Destination already exists: ' + path)
   if (next.some(d=>d!==def && pathKey(pagePath(dir,d.name))===pathKey(path))) throw Error('Another pattern uses this path.')
+  const picked = op.problems ?? []
+  if (picked.length) {
+    if (op.kind !== 'create' || !parent || Object.values(plugin.config.fields).includes('cp_group_overrides'))
+      throw Error('Choose a new sub-pattern and check the property mappings.')
+    const destination = def.children.at(-1)!
+    const selected = problems.filter(p=>picked.includes(p.id))
+    if (selected.length !== picked.length) throw Error('Problem selection changed. Reopen the manager.')
+    for (const p of selected) {
+      const file = plugin.app.vault.getFileByPath(p.path)
+      if (!file) throw Error('Missing problem ' + p.path)
+      const before = await plugin.app.vault.read(file)
+      p.assignments = { ...p.assignments, ['also:' + destination.id]:destination.id }
+      const after = assignmentProperty(before,p.assignments)
+      edits.set(p.path,{path:p.path,before,after})
+    }
+  }
   const group = groupProblems(problems,mode,next).find(g=>g.name===def.name)
+  if (picked.length && group?.sections.find(s=>s.name===name)?.problems.length !== picked.length)
+    throw Error('This name would include additional problems. Choose a different name.')
   let after = page ? replaceDefinition(page.text,def) : renderPage(def,group)
   if (page) {
     const eol = after.includes('\r\n') ? '\r\n' : '\n'
@@ -109,7 +127,7 @@ export async function managePreview(plugin: CodingPlugin, op: Operation): Promis
   if (original && oldPath && oldPath !== path) changes.push({path:oldPath,before:original.text,after:null})
   const count = groups.find(g=>g.name===parent?.name)
   const size = child ? count?.sections.find(c=>c.name===child.name)?.problems.length : count?.problems.length
-  return { changes, dir, folder, mode, op, selected:def.name, warnings:op.kind === 'rename' ? [(size ?? 0) + ' problems in the selected group'] : [] }
+  return { changes, dir, folder, mode, op, selected:def.name, warnings:op.kind === 'rename' ? [(size ?? 0) + ' problems in the selected group'] : picked.length ? [picked.length + ' additional assignments. Existing groups are kept.'] : [] }
 }
 
 const recoveryPath = (dir: string) => dir + '/Coding Practice recovery.json'

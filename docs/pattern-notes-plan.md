@@ -1,6 +1,6 @@
 # LeetCode Pattern Notes and Classification Management
 
-**Implementation plan** · Based on [PR #101](https://github.com/daniellaah/ObsidianCodingPractice/pull/101) at `cc883e1`. Features are listed in delivery order below.
+**Implementation plan** · Based on [PR #101](https://github.com/daniellaah/ObsidianCodingPractice/pull/101) at `cc883e1`. The shipped commands are available in the Patterns tab and command palette. See the [user guide](user-guide.md#explore-patterns) for the workflow.
 
 Open `Graph.md` to review your explanations and follow a link to practice a problem. Rename Graph to Graph Algorithms or a sub-pattern to Flood Fill from the library. Keep your summaries, links, and practice history through each change.
 
@@ -16,7 +16,7 @@ Open `Graph.md` to review your explanations and follow a link to practice a prob
 
 **Language rule** — Use English for all generated content, including file names, headings, sub-pattern names, prompts, link labels, placeholders, and diagnostics. Leave personal notes in their original language. Never translate or rewrite user-authored text. If a custom label needs an English display name, request one in the preview and preserve the original property. Use the real file path as the link target even when its name is in another language.
 
-The [English sub-pattern list](pattern-notes-labels.md) covers all 161 groups, with a problem count and an example for each. The bundled catalog currently contains Chinese skill labels. Use the reviewed English names for new imports and generated headings unless the vault has a saved English name for that ID. Keep the same problem IDs, group memberships, and Design cross-listings. Generating pages for existing notes leaves their original properties unchanged.
+The [English sub-pattern list](pattern-notes-labels.md) covers all 161 groups, with a problem count and an example for each. The catalog maps its source labels to English names in `catalog/skills.json`. Use the reviewed English names for new imports and generated headings unless the vault has a saved English name for that ID. Keep the same problem IDs, group memberships, and Design cross-listings. Generating pages for existing notes leaves their original properties unchanged.
 
 ## Patterns tab and interaction design
 
@@ -69,7 +69,7 @@ Check both themes at 320, 640, and 1024 px, including long names, keyboard-only 
 
 ## Manage patterns and sub-patterns
 
-The manager shows a searchable tree with problem counts, the source of each classification, and the linked page or heading. Select a row to see affected problems and available actions. **Create pattern** is available even in an empty library. Each action opens a preview with **Cancel** and **Apply changes**.
+The tab shows a searchable hierarchy with progress counts and linked problems. Select a pattern, then choose **Manage**. Use the action and classification pickers to select a specific operation and review its scope. **Create pattern** is available even in an empty library. Each action opens a preview with **Cancel** and **Apply changes**.
 
 | Priority | Action | Result after confirmation |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ one minute of elapsed time.
 
 | Location | Contents | Write boundaries |
 | --- | --- | --- |
-| Problem Markdown | Personal assignments in the mapped `patterns` and `subpatterns` properties | Generation leaves files untouched. Management changes only confirmed classification values and resolved link targets. Preserve formatting, comments, property order, code, and prose. |
+| Problem Markdown | Personal labels in `patterns` and `subpatterns`, plus explicit assignments and splits in `cp_group_overrides` | Generation leaves files untouched. Management changes only confirmed classification values and resolved link targets. Preserve formatting, comments, property order, code, and prose. |
 | Bundled catalog | Initial tags in `catalog/problems.json`, interview classifications in `catalog/interview.json`, and Design cross-listings in `catalog/design.json` | Ship fixed IDs and English defaults. Vault-specific renames never modify the bundled files. |
 | Pattern Markdown | Stable IDs, local names, former names, grouping mode, personal notes, and generated lists | Keep classification definitions in managed frontmatter. Generation appends missing sections and refreshes marked lists. Management can change definitions, paths, and headings. |
 | Plugin `data.json` | Settings, pattern destination and grouping per library, daily queues, and the current selection | No classification or problem membership copies. Rebuild the name index from Markdown and the catalog on startup. |

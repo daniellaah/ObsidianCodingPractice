@@ -47,8 +47,8 @@ function extract(page: Page, name: string) {
   }
 }
 
-/** Each explicit split follows the problem note, even when it moves to another folder. */
-function splitProperty(text: string, assignments: Record<string,string>) {
+/** Explicit group choices follow the problem note when it moves. */
+export function assignmentProperty(text: string, assignments: Record<string,string>) {
   const note = splitNote(text)
   if (!note) throw Error('Missing problem properties')
   const doc = parseDocument(note.yaml)
@@ -134,7 +134,7 @@ export async function restructure(plugin: CodingPlugin, data: Inventory, op: Str
       if (!file) throw Error('Missing problem ' + p.path)
       const before = await plugin.app.vault.read(file)
       p.assignments = { ...p.assignments, [child.id]:newChild.id }
-      const after = splitProperty(before,p.assignments)
+      const after = assignmentProperty(before,p.assignments)
       const doc = parseDocument(splitNote(after)!.yaml)
       if (doc.errors.length || doc.getIn(['cp_group_overrides',child.id]) !== newChild.id) throw Error('Invalid split property in ' + p.path)
       edit(p.path,before,after)

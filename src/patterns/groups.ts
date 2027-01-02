@@ -1,5 +1,5 @@
 import type { Definition } from './pages'
-import { resolveGoal, resolveProblem } from './names'
+import { additionalGoals, resolveGoal, resolveProblem } from './names'
 import { algorithmCatalog, designSkill, interviewEntry, skillName } from '../interview'
 import { parentPatterns, type Problem } from '../model'
 
@@ -35,8 +35,9 @@ export function groupProblems(problems: Problem[], mode: Grouping, defs: Definit
   const groups = new Map<string, Map<string, Map<string, Problem>>>()
   for (const def of defs) groups.set(def.name, new Map(def.children.map(c => [c.name, new Map<string, Problem>()])))
   for (const raw of [...problems].sort((a, b) => a.number - b.number)) {
-    const problem = resolveProblem(defs,raw)
-    for (const goal of classifications(raw, mode, defs)) {
+    const problem = resolveProblem(defs,raw,false,false)
+    const assignments = [...classifications(raw,mode,defs),...additionalGoals(defs,raw)]
+    for (const goal of assignments) {
       const { pattern, name } = resolveGoal(defs,goal,false,raw)
       const sections = groups.get(pattern) ?? new Map<string, Map<string, Problem>>()
       const items = sections.get(name) ?? new Map<string, Problem>()
@@ -56,7 +57,10 @@ export function searchGroups(groups: Pattern[], query: string) {
   const words = query.trim().toLowerCase().replace(/^#(?=\d)/, '').split(/\s+/)
   if (!words[0]) return groups
   return groups.flatMap(group => {
+    const matches = (text: string) => words.every(word => text.toLowerCase().includes(word))
+    if (matches(group.name)) return [group]
     const sections = group.sections.flatMap(section => {
+      if (matches(group.name + ' ' + section.name)) return [section]
       const problems = section.problems.filter(p => {
         const value = [group.name, section.name, p.number, p.title].join(' ').toLowerCase()
         return words.every(word => value.includes(word))

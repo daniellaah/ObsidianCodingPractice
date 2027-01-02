@@ -685,3 +685,6 @@ button.cp-status-button:focus-visible { outline: 2px solid var(--interactive-acc
 .cp-pattern-heading { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .cp-pattern-form label.cp-pattern-choice { display: flex; align-items: center; padding: 5px; }
 .cp-pattern-choice:hover { background-color: var(--background-modifier-hover); }
+.cp-pattern-options { max-height: min(28vh, 230px); overflow: auto; padding: 4px; border: 1px solid var(--cp-rule); border-radius: 8px; }
+.cp-pattern-options input { flex-shrink: 0; }
+.cp-pattern-form .cp-pattern-options .cp-pattern-choice { min-height: 32px; }
