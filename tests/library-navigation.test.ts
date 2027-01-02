@@ -159,3 +159,34 @@ it('shares the study lists across wide and compact navigation without a second a
   await act(() => toggle.click())
   expect(document.querySelector('.cp-pattern-link')).toBeNull()
 }))
+
+it('keeps mastery shortcuts, row markers and the review dropdown in sync', () => withLibrary(async root => {
+  const problems = [[], ['01 again'], ['01 hard'], ['01 good'], ['01 good','08 easy']].map((log,i) => {
+    const p = parseProblem(i + '.md', { problem_id: 'leetcode:' + (i + 1), title: 'Test',
+      practice_log: log.map(entry => '2026-01-' + entry) })
+    if (typeof p === 'string') throw Error(p)
+    return p
+  })
+  const plugin = {
+    t: (en: string) => en, ready: true, problems: () => problems, identities: { conflicts: () => new Map() },
+    today: () => ({ day: '2026-01-03', unavailable: new Map() }),
+  } as unknown as CodingPlugin
+  await act(() => root.render(createElement(PracticeTabs, { plugin, desk: document.createElement('div'), tab: 'leetcode', change: vi.fn() })))
+  const scope = document.querySelector<HTMLSelectElement>('[aria-label="Review status"]')!
+  const weak = document.querySelector<HTMLButtonElement>('.cp-mastery-filters [data-level="weak"]')!.closest('button')!
+  const rows = () => [...document.querySelectorAll('.cp-library-title [role="img"]')].map(el => el.getAttribute('aria-label'))
+  expect(rows()).toHaveLength(5)
+  await act(() => weak.click())
+  expect(scope.value).toBe('weak')
+  expect(rows()).toEqual(['Weak'])
+  for (const [value, expected] of [['struggling',['Weak','Learning']], ['mastered',['Mastered']], ['due',['Weak']]] as const) {
+    await act(() => {
+      scope.value = value
+      scope.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    expect(rows()).toEqual(expected)
+    expect(weak.getAttribute('aria-pressed')).toBe('false')
+  }
+  await act(() => document.querySelector<HTMLButtonElement>('.cp-mastery-filters button')!.click())
+  expect(rows()).toHaveLength(5)
+}))

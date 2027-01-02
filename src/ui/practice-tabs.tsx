@@ -14,6 +14,8 @@ import { difficultyLabel, errorText, queueStatusLabel, ratingLabel } from '../st
 import { AddProblemModal } from '../add'
 import { Badge, Button, Input, Progress, Tabs, TabsContent, TabsList, TabsTrigger } from './controls'
 
+import { levels, mastery, masterySummary } from '../mastery'
+import { MasteryIcon, masteryLabels } from './mastery'
 import { SubpatternPills } from './subpattern-pills'
 import { ShadowReport } from './shadow-report'
 
@@ -132,15 +134,25 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
   const patterns = useMemo(() => unique(members.flatMap(p => p.patterns)), [members])
   const companies = useMemo(() => unique(members.flatMap(companiesFor)), [members])
   const subpatterns = useMemo(() => unique(members.flatMap(p => p.goals.filter(g => g.pattern === filters.pattern).map(g => g.name))), [members, filters.pattern])
-  const matches = useMemo(() => filterMembers(members, filters, sort, list).filter(p => {
+  const candidates = useMemo(() => filterMembers(members, filters, sort, list), [members, filters, sort, list])
+  const { counts: levelCounts } = useMemo(() => masterySummary(candidates), [candidates])
+  const labels = masteryLabels(t)
+  const scopeLabels: Record<string, string> = {
+    ...labels, due: t('Due', '到期'), struggling: t('Again or Hard', '重来或吃力'),
+    unscheduled: t('Awaiting first schedule', '待首次排期'), suspended: t('Suspended', '已暂停'),
+  }
+  function filterStatus(value: string) {
+    chooseScope(value)
+    setLimit(libraryPageSize)
+  }
+  const matches = useMemo(() => !scope ? candidates : candidates.filter(p => {
     if (scope === 'unscheduled') return !p.suspended && awaitsFirstSchedule(p)
-    if (scope === 'new') return !p.attempts.length
-    if (scope === 'weak') return !p.suspended && ['again','hard'].includes(review(p.attempts).lastRating ?? '') && !awaitsFirstSchedule(p)
+    if (scope === 'struggling') return !p.suspended && ['again','hard'].includes(review(p.attempts).lastRating ?? '') && !awaitsFirstSchedule(p)
     if (scope === 'suspended') return p.suspended
-    if (scope !== 'due') return true
+    if (scope !== 'due') return mastery(p) === scope
     const due = review(p.attempts).nextReview
     return !p.suspended && !!due && due <= day
-  }), [members, filters, scope, day, sort, list])
+  }), [candidates, scope, day])
   useLayoutEffect(() => {
     const root = results.current?.closest('.cp-library-panel')
     const row = lastRow.current
@@ -253,13 +265,25 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
             names={subpatterns} pattern={filters.pattern} change={value => change('subpattern', value)}/>
           {dropdown('company', t('All companies','全部公司'), companies)}
           {dropdown('difficulty', t('All difficulties','全部难度'), DIFFICULTIES)}
-          <select aria-label={t('Review status', '复习状态')} value={scope} onChange={e => { chooseScope(e.target.value); setLimit(libraryPageSize) }}>
-            <option value="">{t('All review statuses', '全部复习状态')}</option><option value="unscheduled">{t('Awaiting first schedule','待首次排期')}</option><option value="due">{t('Due', '到期')}</option><option value="new">{t('Unpracticed', '未练过')}</option><option value="weak">{t('Again or Hard','重来或吃力')}</option><option value="suspended">{t('Suspended', '已暂停')}</option></select>
+          <select aria-label={t('Review status', '复习状态')} value={scope} onChange={e => filterStatus(e.target.value)}>
+            <option value="">{t('All review statuses', '全部复习状态')}</option>
+            {Object.entries(scopeLabels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
           {sets.some(s => !isBuiltInSet(s)) && <select aria-label={t('Problem set','题单')} value={set} onChange={e => switchPool(list, e.target.value)}>
             <option value="">{t('All sets','全部题单')}</option>{sets.map(s => <option key={s} value={s}>{setLabel(s, t)}</option>)}</select>}
         </div>
       </div>
       <div className="cp-library-results">
+        <div className="cp-mastery-filters" role="group" aria-label={t('Filter by mastery or due date','按掌握程度或到期日筛选')}>
+          <Button variant="ghost" aria-pressed={!scope} onClick={() => filterStatus('')}>{t('All','全部')}</Button>
+          {levels.map(level => <Button key={level} variant="ghost" aria-pressed={scope === level}
+            onClick={() => filterStatus(scope === level ? '' : level)}>
+            <MasteryIcon level={level}/>{labels[level]} <span>{levelCounts[level]}</span>
+          </Button>)}
+          <Button variant="ghost" aria-pressed={scope === 'due'} onClick={() => filterStatus(scope === 'due' ? '' : 'due')}>
+            {scopeLabels.due}
+          </Button>
+        </div>
         <span className="cp-muted" role="status">{t(matches.length + ' shown', '匹配 ' + matches.length + ' 道题')}</span>
         {filtered && <div className="cp-filter-chips" aria-label={t('Active filters','已用筛选')}>
           {Object.entries(filters).filter(([,v]) => v).map(([key,value]) => {
@@ -268,7 +292,7 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
               {label} ×
             </Button>
           })}
-          {scope && <Button onClick={() => chooseScope('')}>{{weak:t('Again or Hard','重来或吃力'),unscheduled:t('Awaiting first schedule','待首次排期'),due:t('Due','到期'),new:t('Unpracticed','未练过'),suspended:t('Suspended','已暂停')}[scope]} ×</Button>}
+          {scope && <Button onClick={() => filterStatus('')}>{scopeLabels[scope]} ×</Button>}
           {set && <Button onClick={() => switchPool(list)}>{setLabel(set, t)} ×</Button>}
           <Button variant="ghost" onClick={resetFilters}>{t('Reset filters', '清除筛选')}</Button>
         </div>}
@@ -301,7 +325,10 @@ function Library({ plugin }: { plugin: CodingPlugin }) {
         showQueueMenu(p, e.currentTarget, rect.left + 12, rect.bottom)
       }}>
       <td>
-        <NoteLink plugin={plugin} problem={p}/>
+        <div className="cp-library-title">
+          <MasteryIcon level={mastery(p)} labels={labels}/>
+          <NoteLink plugin={plugin} problem={p}/>
+        </div>
         <details className="cp-row-details">
           <summary>{t('Details','详情')}</summary>
           <div className="cp-row-difficulty">{t('Difficulty','难度')} · <DifficultyBadge difficulty={p.difficulty}/></div>
