@@ -24,6 +24,12 @@ Use **Generate notes** in Patterns or run **Generate or update pattern notes**. 
 
 Use **Open note** on a pattern to write in the native editor. Keep your summaries under **My Notes**, outside the marked lists. Rerun the command after moving problems. Removing the last link leaves the heading and your notes in place. Conflicting files or edits inside marked lists stop generation. Refresh after resolving the reported path. The command never edits problem notes, grades or the daily queue.
 
+### Manage patterns and sub-patterns
+
+Use **Manage** on the Patterns tab or run **Manage patterns and sub-patterns**. Choose the action, select the pattern and optional sub-pattern, then enter an English name. Preview every change. A pattern rename creates the new page, updates explicit properties and resolved incoming links, and moves the old page to the trash. An inferred sub-pattern can be renamed without replacing the problem's technique tags.
+
+The manager keeps the previous operation's full file contents in `Coding Practice recovery.json` in the pattern directory. This file can include private notes and is part of the vault. Check your vault sync settings before confirming. **Undo last classification change** previews a restore and stops if a file has newer edits. Back up your vault before reorganizing it.
+
 ## Choose an interview plan
 
 In **Settings → Coding Practice**, choose the learning mode and LeetCode scope, save the rules and choose whether to replan today. Upgrades keep maintenance mode unless you choose a different mode. The [catalog notes](../catalog/README.md) describe the company snapshot and lists.

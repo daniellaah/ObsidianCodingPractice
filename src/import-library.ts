@@ -1,4 +1,6 @@
 import type { App } from 'obsidian'
+import type { Definition } from './patterns/pages'
+import { resolveGoal } from './patterns/names'
 import { algorithmCatalog as entries } from './interview'
 import type { Fields } from './config'
 import { DIFFICULTIES, type Problem } from './model'
@@ -16,7 +18,7 @@ export const builtInProblems = entries.map(entry => {
 /** Existing notes only receive missing list memberships. */
 export async function importLibrary(app: App, folder: string, fields: Fields,
   findNote: (id: string) => Problem | undefined, blockedPaths: (id: string, url: string) => string[],
-  current: () => boolean, progress: (processed: number) => void) {
+  current: () => boolean, progress: (processed: number) => void, defs: Definition[] = []) {
   let created = 0, reused = 0, conflictCount = 0
   let failure: { path: string; message: string } | undefined
   const conflicts: string[] = []
@@ -53,7 +55,10 @@ export async function importLibrary(app: App, folder: string, fields: Fields,
       } else {
         const path = activePath
         if (app.vault.getAbstractFileByPath(path)) { conflictCount++; conflicts.push(path); continue }
-        await app.vault.create(path, noteText(problem, fields))
+        const parent = problem.patterns[0]
+        const patterns = problem.patterns.map(pattern => resolveGoal(defs, { pattern, name: '' }).pattern)
+        const subpatterns = problem.subpatterns.map(name => resolveGoal(defs, { pattern: parent, name }).name)
+        await app.vault.create(path, noteText({ ...problem, patterns, subpatterns }, fields))
         created++
       }
     }

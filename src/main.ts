@@ -1,4 +1,8 @@
 import { FileView, Menu, Notice, Plugin, TFile, debounce, getLanguage, parseYaml, type WorkspaceLeaf } from 'obsidian'
+import type { Definition } from './patterns/pages'
+import { readPages } from './patterns/generate'
+import { resolveProblem } from './patterns/names'
+import { openManager } from './ui/pattern-manager'
 import { generateDialog } from './ui/pattern-dialog'
 import type { Grouping } from './patterns/groups'
 import { AddProblemModal } from './add'
@@ -36,6 +40,13 @@ export default class CodingPlugin extends Plugin {
   readonly locks = new RatingLocks()
   identities = new IdentityIndex()
   config = { ...defaultSettings }
+  patternDefinitions: Definition[] = []
+  async reloadPatternNames() {
+    const root = this.folder, location = this.patternLocation
+    const definitions = location ? [...(await readPages(this, location.dir)).pages.values()].map(page => page.definition) : []
+    if (root === this.folder) { this.patternDefinitions = definitions; this.invalidate() }
+  }
+  async refreshPatterns() { await this.index() }
   private patterns = new Map<string, { dir: string; mode: Grouping }>()
   get patternLocation() { return this.patterns.get(this.folder) }
   async rememberPatterns(folder: string, dir: string, mode: Grouping) {
@@ -128,7 +139,7 @@ export default class CodingPlugin extends Plugin {
   }
 
   refreshCommands() {
-    for (const id of ['open', 'generate-patterns', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
+    for (const id of ['open', 'manage-patterns', 'generate-patterns', 'add-problem', 'import-library', 'open-next', 'rebuild-properties', 'add-today', 'toggle-suspended', 'copy-practice', ...RATINGS.map(r => 'rate-' + r)]) this.removeCommand(id)
     this.commands()
   }
 
@@ -148,6 +159,7 @@ export default class CodingPlugin extends Plugin {
         return true
       } })
     command('open', 'Open practice', '打开练习', () => this.open())
+    command('manage-patterns', 'Manage patterns and sub-patterns', 'Manage patterns and sub-patterns', async () => openManager(this), true)
     command('generate-patterns', 'Generate or update pattern notes', 'Generate or update pattern notes', async () => generateDialog(this), true)
     command('add-problem', 'Add a problem by link', '按链接新增题目', async () => new AddProblemModal(this).open(), true)
     command('import-library', `Import ${builtInProblems.length} algorithm problems`, `导入 ${builtInProblems.length} 道算法题`, () => this.importBuiltIn(), true)
@@ -248,7 +260,8 @@ export default class CodingPlugin extends Plugin {
     const parts = splitNote(text)
     let properties: Record<string, unknown> | undefined
     try { if (parts) properties = canonical(parseYaml(parts.yaml) ?? {}, this.config.fields) } catch { /* Invalid YAML is not indexed. */ }
-    const p = parseProblem(file.path, properties)
+    const parsed = parseProblem(file.path, properties)
+    const p = typeof parsed === 'string' ? parsed : resolveProblem(this.patternDefinitions, parsed, true)
     const identityChanged = this.identities.set(file.path, identifyNote(file.path, properties, typeof p === 'string' ? p : ''))
     if (typeof p === 'string') {
       if (this.byPath.delete(file.path) || identityChanged) this.invalidate()
@@ -277,7 +290,7 @@ export default class CodingPlugin extends Plugin {
       const result = await importLibrary(this.app, this.folder, this.config.fields,
         id => this.problems().find(note => note.id === id),
         (id, url) => this.identities.blockedPaths(id, url), current,
-        count => progress.setMessage(t('Importing problems · ', '正在导入题目 · ') + count + '/' + builtInProblems.length))
+        count => progress.setMessage(t('Importing problems · ', '正在导入题目 · ') + count + '/' + builtInProblems.length), this.patternDefinitions)
       if (!result || !current()) return
       const { created, reused, conflicts, conflictCount, failure } = result
       const summary = t(`Created ${created} · reused ${reused} · conflicts ${conflictCount}`, `新增 ${created} 道 · 复用 ${reused} 道 · 冲突 ${conflictCount} 道`)
@@ -316,6 +329,12 @@ export default class CodingPlugin extends Plugin {
     this.byPath.clear()
     this.stale.clear()
     this.invalidate()
+    this.patternDefinitions = []
+    if (this.patternLocation) {
+      try { await this.reloadPatternNames() }
+      catch (error) { new Notice(String(error)) }
+      if (generation !== this.generation) return
+    }
     const files = this.app.vault.getMarkdownFiles().filter(file => this.inIndexedFolder(file.path))
     for (let i = 0; i < files.length; i += 20) {
       if (generation !== this.generation) return

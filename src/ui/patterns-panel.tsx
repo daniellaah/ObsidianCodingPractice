@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronRight, Circle, Search } from 'lucide-react'
 import type CodingPlugin from '../main'
 import { displayTitle, type Problem } from '../model'
 import { groupProblems, searchGroups, type Grouping, type Section } from '../patterns/groups'
+import { openManager } from './pattern-manager'
 import { generateDialog } from './pattern-dialog'
 import { pagePath } from '../patterns/pages'
 import { Button, Input, Progress } from './controls'
@@ -16,7 +17,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
   const [selected, select] = useState('')
   const [expanded, expand] = useState<Record<string, boolean>>({})
   const problems = active ? plugin.problems() : undefined
-  const groups = useMemo(() => problems ? groupProblems(problems, mode) : [], [problems, mode])
+  const groups = useMemo(() => problems ? groupProblems(problems, mode, plugin.patternDefinitions) : [], [problems, mode, plugin.patternDefinitions])
   const visible = useMemo(() => searchGroups(groups, query), [groups, query])
   const current = visible.find(g => g.name === selected) ?? visible[0]
   if (!active) return null
@@ -44,6 +45,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
         <option value="interview">Interview groups</option><option value="notes">Note classifications</option>
       </select>
       <Button onClick={() => generateDialog(plugin, mode, () => redraw(n => n + 1))}>Generate notes</Button>
+      <Button onClick={() => openManager(plugin, current?.name, name => { select(name); setQuery('') })}>Manage</Button>
     </header>
     {!current ? <div role="status" className="cp-empty">{!groups.length ? 'Import problems from the LeetCode tab to start exploring patterns.'
       : <>No matches. <Button onClick={() => setQuery('')}>Clear search</Button></>}</div> :
@@ -62,7 +64,7 @@ export function PatternsPanel({ plugin, active }: { plugin: CodingPlugin; active
           </div>
           <div className="cp-pattern-stats" role="status">
             {practiced(current)} of {current.problems.length} practiced
-            <Progress aria-label="Pattern progress" value={100 * practiced(current) / current.problems.length}/>
+            <Progress aria-label="Pattern progress" value={current.problems.length ? 100 * practiced(current) / current.problems.length : 0}/>
           </div>
           {current.sections.map((s, i) => {
             const id = JSON.stringify([mode, current.name, s.name, query])

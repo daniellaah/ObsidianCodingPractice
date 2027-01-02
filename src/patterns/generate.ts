@@ -1,4 +1,5 @@
 import type CodingPlugin from '../main'
+import { validateDefinitions } from './names'
 import { canonical } from '../config'
 import { parseProblem } from '../model'
 import { splitNote } from '../storage'
@@ -40,6 +41,7 @@ export async function readPages(plugin: CodingPlugin, dir: string) {
       pages.set(file.path, page)
     } catch (error) { throw Error(file.path + ' — ' + String(error)) }
   }
+  validateDefinitions([...pages.values()].map(p => p.definition))
   return { pages, occupied }
 }
 
@@ -79,7 +81,7 @@ export async function previewNotes(plugin: CodingPlugin, dir: string, mode: Grou
   const folder = plugin.folder
   const { pages, occupied } = await readPages(plugin, dir)
   const problems = await readLibrary(plugin)
-  const groups = groupProblems(problems, mode)
+  const groups = groupProblems(problems, mode, [...pages.values()].map(page => page.definition))
   const warnings: string[] = [], changes: Change[] = []
   for (const p of problems) {
     if (!p.patterns.length) warnings.push(p.path + ' — missing parent')
@@ -163,5 +165,6 @@ export function applyNotes(plugin: CodingPlugin, preview: Preview) {
       try { await writeChange(plugin, change, folder); done.push(change.path) }
       catch (error) { throw Error(String(error) + ' · Completed: ' + (done.join(', ') || 'none') + '. Refresh and retry.') }
     }
+    await plugin.reloadPatternNames?.()
   })
 }
